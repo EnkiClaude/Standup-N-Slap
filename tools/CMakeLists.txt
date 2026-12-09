@@ -1,0 +1,2 @@
+add_executable(ssn_render_demo render_demo.cpp)
+target_link_libraries(ssn_render_demo PRIVATE ssn_dsp)

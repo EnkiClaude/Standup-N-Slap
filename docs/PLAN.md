@@ -1,6 +1,6 @@
 # Standup-N-Slap — Development Plan
 
-A physically modelled upright (double) bass instrument plugin in VST3, AU (and CLAP and Standalone). It specialises in jazz pizzicato and rockabilly and swing slap, including the percussive and noise layers that make a real upright convincing.
+A physically modelled upright (double) bass instrument plugin in **VST3, AU and CLAP**. It is open source under **AGPLv3**. It specialises in jazz pizzicato and rockabilly and swing slap, including the percussive and noise layers that make a real upright convincing.
 
 The evidence and sources behind every number in this plan are in [`RESEARCH.md`](RESEARCH.md).
 
@@ -37,6 +37,7 @@ The evidence and sources behind every number in this plan are in [`RESEARCH.md`]
 - Orchestral arco realism. Arco is planned as phase 7, a stretch goal.
 - Electric bass.
 - A full sample library. Samples are used only as optional residual transients.
+- A Standalone application. The formats are VST3, AU and CLAP only.
 - An AAX build. Possible later, but it needs Avid SDK and PACE signing.
 
 ---
@@ -46,10 +47,10 @@ The evidence and sources behind every number in this plan are in [`RESEARCH.md`]
 | Area | Decision | Why |
 |---|---|---|
 | Language | C++20 | Real-time DSP, and the JUCE ecosystem |
-| Framework | **JUCE 8.x/9.x** with CMake, starting from the **Pamplejuce** template | VST3, AU and Standalone come out of the box, with CI, pluginval, signing and notarisation recipes |
+| Framework | **JUCE 9.0.7** with plain CMake and FetchContent (CI and signing recipes follow the Pamplejuce template) | VST3 and AU come out of the box; pluginval, signing and notarisation are well documented |
 | CLAP | `clap-juce-extensions` | JUCE still has no native CLAP. Pin to a version that works with our JUCE |
 | VST3 SDK | Bundled through JUCE. The SDK is MIT-licensed since 3.8 | No GPL obligations from VST3 |
-| Licence | Decide before the first public build: JUCE AGPLv3 (open-source product) **or** JUCE Starter/Indie commercial licence | Starter is free up to about $20k/yr revenue. Verify the terms on juce.com |
+| Licence | **Decided: open source, AGPLv3** (`LICENSE`) | Matches JUCE's open-source licence; the VST3 SDK (MIT) and clap-juce-extensions (MIT) are compatible |
 | DSP prototyping | Python (numpy/scipy/numba) notebooks in `research/` | Fast iteration on the physics before writing C++ |
 | SIMD | `xsimd`, or JUCE `dsp::SIMDRegister` | Modal and FDTD banks are vectorisable |
 | Tests | Catch2 unit tests, a golden-render regression harness, pluginval (strictness 10), `auval` | Real-time-safety checks and audio regressions |
@@ -276,12 +277,11 @@ Each variation is within ±2–5 %. This replaces sampled round-robins, so repea
 
 ```
 Standup-N-Slap/
-├── CMakeLists.txt                 # Pamplejuce-derived
+├── CMakeLists.txt                 # fetches JUCE 9.0.7, clap-juce-extensions, Catch2
 ├── cmake/                         # JUCE / CLAP fetch, compiler flags
 ├── source/
-│   ├── PluginProcessor.{h,cpp}
-│   ├── PluginEditor.{h,cpp}
-│   ├── dsp/
+│   ├── plugin/                    # PluginProcessor / PluginEditor (JUCE)
+│   ├── dsp/                       # ssn_dsp: no JUCE types allowed
 │   │   ├── strings/               # IStringModel, ModalString, FdtdString, DwgString
 │   │   ├── collision/             # barrier, penalty/IEQ-SAV solvers
 │   │   ├── exciters/              # pluck, slap pull, hand slap, hammer, ghost
@@ -293,6 +293,7 @@ Standup-N-Slap/
 │   └── ui/
 ├── resources/                     # body IRs, residual grains, presets, SVGs
 ├── tests/                         # Catch2: DSP unit tests, golden renders, RT-safety
+├── tools/                         # offline renderers (ssn_render_demo)
 ├── research/                      # Python prototypes, analysis notebooks, measurement scripts
 ├── docs/                          # PLAN.md, RESEARCH.md, design notes
 └── .github/workflows/             # build, test, pluginval, release
@@ -304,11 +305,20 @@ Standup-N-Slap/
 
 Each phase ends with a **listening review** and **acceptance criteria**.
 
-### Phase 0 — Foundation (≈ 1 week)
-- Set up the Pamplejuce-based skeleton: VST3, AU, CLAP and Standalone with a sine "string" per MIDI note.
-- CI on all three operating systems, running pluginval at strictness 10 and `auval` on macOS.
-- Decide the licence (JUCE AGPL vs. commercial) and the plugin IDs and manufacturer code.
-- **Accept:** CI is green and the plugin loads in Reaper, Logic and Ableton, passing pluginval and auval.
+### Phase 0 — Foundation (≈ 1 week) — **in progress**
+- [x] Licence: AGPLv3. Plugin IDs: manufacturer `Snsl`, plugin `Ssb1`, CLAP ID `com.standupnslap.bass`.
+- [x] CMake skeleton (JUCE 9.0.7 and clap-juce-extensions through FetchContent). Targets: VST3, AU and CLAP.
+- [x] Framework-agnostic `ssn_dsp` library: a four-string `BassEngine`, a "lowest position" string allocator, and a waveguide string (the Eco core). The waveguide string uses a Jaffe–Smith tuned allpass, a T60-calibrated loss filter, a pluck-position comb and a soft-finger low-pass.
+- [x] Catch2 tests:
+  - tuning within ±1 cent from 41 to 392 Hz at 44.1, 48 and 96 kHz;
+  - fundamental T60 within ±1.5 dB;
+  - release damping;
+  - stability at extreme parameter values;
+  - same-string monophony.
+- [x] pluginval at strictness 10 passes on the Linux VST3.
+- [x] `ssn_render_demo` offline renderer for listening reviews.
+- [x] GitHub Actions on Linux, macOS (universal) and Windows: build, run tests, pluginval, `auval`, render the demo, and upload the plugins.
+- [ ] **Accept:** CI green on all three operating systems; the plugin loads in Reaper, Logic, Ableton and Bitwig (CLAP).
 
 ### Phase 1 — Research prototypes and reference data (≈ 2–3 weeks)
 - **Python prototypes** of all three string cores:
@@ -418,9 +428,29 @@ Each phase ends with a **listening review** and **acceptance criteria**.
 
 ---
 
-## 9. Measurement campaign (recommended, needs a real bass)
+## 9. Data strategy without a physical instrument
 
-These recordings close the gaps marked **[est]** in RESEARCH.md and supply body IRs and residual grains.
+**Decision:** the team has no access to a real upright bass. The **[est]** values in RESEARCH.md are closed by these means instead, in order of preference:
+
+1. **Published measurements.**
+   - Read in full: Askenfelt ch. 15 (Rossing 2010), Askenfelt STL-QPSR 1982, Fleischer "Basses I/II", Brown 2004, Guettler et al. JASA 2008/2012, Ducceschi/Bilbao ICA 2016.
+   - Put the numbers into `research/data/published_params.yaml`, with citations.
+2. **Freely licensed isolated-note recordings,** used for analysis only. *Check every licence before use; nothing is shipped in the plugin.*
+   - Candidates: University of Iowa Musical Instrument Samples (double bass arco/pizz), Philharmonia Orchestra sound samples (double bass pizz and Bartók pizz), and freesound.org CC0 slap and upright clips.
+   - Analysis scripts in `research/analysis/` extract per-partial T60, inharmonicity B, pitch glide, two-stage decay, click spectra and long-term average spectrum (LTAS).
+3. **Commercial reference recordings** (listening list, RESEARCH.md §7). Used only for blind A/B comparisons and LTAS matching. Never redistributed.
+4. **Designed body IRs.** Synthesise the body from the modal table (A0, B1, T1, C3 plus fitted modes) and a noise-shaped, exponentially decaying dense tail above 400 Hz. Tune them by LTAS matching against items 2 and 3.
+5. **Procedural transients.** Hand-slap clack, skin squeak and winding noise are synthesised procedurally (shaped noise plus resonators), not sampled. The fingerboard click comes from the collision model itself.
+6. **Community measurement kit** (open-source advantage). Ship `research/measurement/` with sweep and impulse-capture scripts and a protocol, so bassists can contribute body IRs and slap recordings under CC0 or CC-BY. The protocol is the one originally planned:
+   - bridge excitation by impact hammer or shaker in two directions, with the strings damped and mics at the bridge, the f-hole and the neck;
+   - single-note decays at three velocities;
+   - isolated pull-clicks, hand slaps and snaps at several action heights;
+   - slides, hammer-ons and releases;
+   - a wolf-tone scan.
+
+### Original measurement plan (kept for contributors)
+
+These recordings would close the gaps marked **[est]** in RESEARCH.md and supply body IRs and residual grains.
 
 1. **Body impulse responses.**
    - Excite the bridge with an impact hammer, or with a small shaker driven by sine sweeps.
@@ -455,14 +485,14 @@ Scripts for capture (sweep generation, deconvolution) and analysis go in `resear
 | Low notes sound weak because of the realistic missing fundamental | High | Medium | "Floor / end pin" and "Fundamental restore" controls; pickup blend (piezo/magnetic carry the fundamental) |
 | JUCE licence or price changes | Low | Medium | Decide the licence in Phase 0; keep the DSP framework-agnostic (no JUCE types in `dsp/`) |
 | CLAP wrapper incompatible with the JUCE version | Medium | Low | Pin versions; CLAP is optional for v1 |
-| No access to a real bass for measurements | Medium | Medium | Use published values (RESEARCH.md) plus reference recordings; hire a bassist and studio for one day |
+| No access to a real bass for measurements (**confirmed**) | Certain | Medium | §9 data strategy: published data, freely licensed recordings, designed IRs, procedural transients, community measurement kit |
 | Trademark or likeness issues in preset names | Low | Medium | Use generic names; describe styles, not artists, in shipped presets |
 
 ---
 
 ## 11. Immediate next steps
 
-1. Confirm the licence model (open source under AGPL, or commercial) and the target formats (VST3 + AU + CLAP + Standalone?).
-2. Phase 0: create the Pamplejuce-based skeleton and CI on branch `claude/modest-darwin-bapp91`.
-3. Phase 1: start the Python prototypes in `research/`, beginning with the modal string plus fingerboard collision, because it is the highest-risk and highest-value piece.
+1. Get CI green on macOS and Windows; check the AU with `auval` and the CLAP in Bitwig and Reaper.
+2. Phase 1: Python prototypes in `research/`, starting with the modal string plus fingerboard collision. It is the highest-risk and highest-value piece.
+3. Phase 1: collect freely licensed reference notes (§9, item 2) and write the analysis scripts.
 4. Read the papers listed in RESEARCH.md §8 in full. Several were only seen in abstracts because of network restrictions.

@@ -1,8 +1,40 @@
 # Standup-N-Slap
 
-A physically modelled upright (double) bass instrument plugin (VST3 / AU / CLAP / Standalone), focused on jazz pizzicato and rockabilly/swing slap — pitched fingerboard click, hand-slap clack, fingerboard buzz, slides, ghost notes and the rest of the upright's percussive vocabulary.
+An open-source, physically modelled upright (double) bass instrument plugin in **VST3, AU and CLAP**. It is built for jazz pizzicato and rockabilly/swing slap, including:
+
+- the pitched fingerboard click;
+- the hand-slap clack;
+- fingerboard buzz, slides, ghost notes;
+- the rest of the upright's percussive vocabulary.
 
 - [Development plan](docs/PLAN.md)
 - [Research summary & sources](docs/RESEARCH.md)
 
-Status: planning.
+**Status:** Phase 0 (foundation). The plugin builds and plays a four-string waveguide bass with a "lowest position" string allocator. Slap, collision, the body and the pickup models arrive in Phases 1–4.
+
+## Building
+
+Requirements:
+- CMake ≥ 3.25 and a C++20 compiler.
+- Git. JUCE 9.0.7, clap-juce-extensions and Catch2 are fetched automatically.
+- Linux only: `libasound2-dev libfreetype-dev libfontconfig1-dev libx11-dev libxext-dev libxi-dev libxrandr-dev libxinerama-dev libxcursor-dev libxcomposite-dev libgl1-mesa-dev`.
+
+```sh
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+# macOS universal: add -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
+
+Plugins land in `build/source/plugin/StandupNSlap_artefacts/Release/{VST3,AU,CLAP}`.
+
+To build only the DSP library, the tests and the offline renderer (fast, no JUCE):
+
+```sh
+cmake -S . -B build-dsp -DSSN_BUILD_PLUGIN=OFF && cmake --build build-dsp
+./build-dsp/tools/ssn_render_demo demo.wav
+```
+
+## Licence
+
+AGPL-3.0-only, see [LICENSE](LICENSE). Uses JUCE (AGPLv3), the VST3 SDK (MIT) and clap-juce-extensions (MIT).
