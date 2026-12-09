@@ -181,6 +181,30 @@ Full analysis: [`research/data/USER_SAMPLE_FINDINGS.md`](../../research/data/USE
 
 It contains **no slap**, so the slap-specific conclusions in §2.1 still rest on the simulation reference alone.
 
-### 6.2 Freely licensed corpus
+### 6.2 Freely licensed corpus (161 files, 211 analysed notes)
 
-_To be filled in from `research/data/REFERENCE_FINDINGS.md`._
+**Sources** (licences quoted in `research/data/manifest.yaml`; audio fetched by `fetch_corpus.py`, never committed):
+- Philharmonia (CC BY-SA 3.0);
+- VSCO-2 CE (CC0);
+- Sonatina Symphonic Orchestra (CC Sampling+);
+- Sneakybass (CC0: pizz, snap, col legno, ghost, muted, fingering and release noise).
+
+**No true slap recording was reachable.** Full results: [`research/data/REFERENCE_FINDINGS.md`](../../research/data/REFERENCE_FINDINGS.md); loadable values: `research/data/reference_params.yaml`.
+
+| Measured | Corpus | Prototype / assumption | Verdict |
+|---|---|---|---|
+| Inharmonicity B | median 1.4e-4 (E 9.6e-5, A 1.2e-4, D 1.2e-4, G 1.6e-4); steel set 3.3e-4 | 1.0–1.8e-4 (steel) | ✓ defaults confirmed |
+| Pitch glide, E string | +10…15 c early, +28 c at 50 ms, τ ≈ 50 ms; soft +8…14 c, loud +23…26 c | modal/FDTD +26 c on a hard steel E | ✓ magnitude and velocity scaling match |
+| Glide, other strings | ≈ 0 c | +5…20 c | ✗ model a bit high on A/G. Check EA (axial stiffness) per string in Phase 2 |
+| T60 by band | 30–60 Hz 5.9 s · 120–250 Hz 3.9 s · 0.5–1 kHz 2.6 s · 1–2 kHz 1.3 s · 2–4 kHz 0.68 s | steel curve ≈ 5.4 / 3.1 / 1.0 / 0.6 / 0.3 s | ≈. Some reverb inflation (VSCO). With the user's dark recording at the other extreme, **T60(f) must be a user-facing material control**, not a fixed table |
+| Two-stage decay | clear on partial 1 in 8 % of notes (22 % on G); knee ≈ 0.84 s / −28 dB; stages 1.6 s → 7.8 s | always present (vertical polarisation 0.3× T60) | ≈. Make the vertical/horizontal excitation mix and the bridge coupling parameters, not constants |
+| Missing fundamental | E fundamental ≈ 15 dB below partial 2; partial 2 strongest in 19 of 26 notes | radiation high-pass below A0 | ✓ |
+| Body coupling | low partials beat ±20–40 cents at 10–15 Hz near 100–125 Hz | body is an output filter only | ✗ **Phase 4: couple string and body two-way** (the same mechanism as the wolf) |
+| Muted pizz | broadband T60 1.5 s vs 3.5 s open | mute = added damping | ✓ calibration target for the mute amount |
+| **Snap (Bartók) click** | **−2.5 dB re note**, 28 ms, **2–3 impacts**, flat to 16 kHz, centroid 9.7 kHz | FDTD: 2 contacts in 8–20 ms; click −30…−38 dB at the mic via the bridge alone | Contact count ✓. **Click level ✗ by about 30 dB: strong confirmation that the fingerboard/neck radiation path (§4.3) is essential.** A pitched rattle was not observed in the snap; the click is broadband |
+| Col legno | 62 ms, −18 dB, centroid 4.9 kHz | — | target for a Phase 7 exciter |
+
+**Net effect on the decision:**
+- **No change to the hybrid recommendation.**
+- It raises the priority of two Phase 4 items, the fingerboard radiation path and the two-way string–body coupling.
+- It adds a check on the tension-modulation stiffness of the upper strings in Phase 2.

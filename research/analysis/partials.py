@@ -134,8 +134,19 @@ def estimate_f0(x: np.ndarray, fs: int, f0_hint: float | None = None,
             if sc > best[0]:
                 best = (sc, c, Bg)
     score, c, Bg = best
-    return {"f0": float(c), "B_grid": Bg, "score": score,
-            "segment": (i0 / fs, i1 / fs)}
+    out = {"f0": float(c), "f0_coarse": float(c), "B_grid": Bg, "score": score,
+           "segment": (i0 / fs, i1 / fs)}
+    # refine: the max-filtered score has a plateau ~ one main lobe wide, so
+    # fit the actual partial peaks (stiff-string law) and keep that f0 if
+    # it stays close to the coarse value
+    pk = measure_peaks(seg, fs, c, Bg, n_max=20, fcap=min(fs / 2 - 100, max(fcap, 25 * c)))
+    if len(pk["n"]) >= 3:
+        inh = fit_inharmonicity(pk["n"], pk["freq"])
+        if np.isfinite(inh["f0"]) and abs(common.cents(inh["f0"], c)) < 60:
+            out["f0"] = inh["f0"]
+            if np.isfinite(inh["B"]) and inh["B"] > 0:
+                out["B_grid"] = float(min(inh["B"], 2e-3))
+    return out
 
 
 # --------------------------------------------------------------------------
@@ -180,32 +191,46 @@ def measure_peaks(seg: np.ndarray, fs: int, f0: float, B: float = 0.0,
 
 
 def fit_inharmonicity(n: np.ndarray, fn: np.ndarray, weights=None,
-                      n_iter: int = 3, reject_cents: float = 15.0) -> dict:
+                      n_iter: int = 6, reject_min_cents: float = 4.0) -> dict:
     """Fit f_n = n f0 sqrt(1 + B n^2).
 
     Squaring gives (f_n/n)^2 = f0^2 + f0^2 B n^2, linear in n^2, so a
-    weighted linear least-squares fit yields f0 and B directly. Outliers
-    (> ``reject_cents`` from the fit) are dropped iteratively.
+    linear least-squares fit yields f0 and B directly. Real instruments have
+    individual partials pulled by body/bridge modes (tens of cents on the
+    low strings), so the fit is made robust: after each pass, partials whose
+    residual exceeds max(``reject_min_cents``, 3 x 1.4826 x MAD) are dropped
+    (at least 4 are kept). ``weights`` defaults to uniform - SNR weighting
+    lets one strong but mode-pulled partial dominate.
     """
     n = np.asarray(n, float)
     fn = np.asarray(fn, float)
     w = np.ones_like(n) if weights is None else np.asarray(weights, float)
     keep = np.ones(len(n), bool)
     f0 = B = np.nan
+
+    def solve(k):
+        y = (fn[k] / n[k]) ** 2
+        A = np.vstack([np.ones(k.sum()), n[k] ** 2]).T
+        sw = np.sqrt(w[k])
+        coef, *_ = np.linalg.lstsq(A * sw[:, None], y * sw, rcond=None)
+        f = float(np.sqrt(max(coef[0], 1e-12)))
+        return f, float(coef[1] / coef[0])
     for _ in range(n_iter):
         if keep.sum() < 3:
             break
-        y = (fn[keep] / n[keep]) ** 2
-        A = np.vstack([np.ones(keep.sum()), n[keep] ** 2]).T
-        sw = np.sqrt(w[keep])
-        coef, *_ = np.linalg.lstsq(A * sw[:, None], y * sw, rcond=None)
-        f0 = float(np.sqrt(max(coef[0], 1e-12)))
-        B = float(coef[1] / coef[0])
+        f0, B = solve(keep)
         resid = common.cents(fn, partial_freq(n, f0, B))
-        new_keep = np.abs(resid) < reject_cents
+        mad = np.median(np.abs(resid[keep] - np.median(resid[keep])))
+        thr = max(reject_min_cents, 3 * 1.4826 * mad)
+        new_keep = np.abs(resid) < thr
+        if new_keep.sum() < min(4, len(n)):
+            new_keep = np.zeros(len(n), bool)
+            new_keep[np.argsort(np.abs(resid))[:min(4, len(n))]] = True
         if np.array_equal(new_keep, keep):
             break
         keep = new_keep
+    if keep.sum() >= 3:
+        f0, B = solve(keep)
     resid = common.cents(fn, partial_freq(n, f0, B)) if np.isfinite(f0) else np.full(len(n), np.nan)
     return {"f0": f0, "B": B, "n_used": int(keep.sum()),
             "resid_cents_rms": float(np.sqrt(np.mean(resid[keep] ** 2))) if keep.any() else np.nan,
@@ -376,7 +401,7 @@ def fit_t60_curve(freqs, t60s) -> dict:
     """Fit T60(f) = T0 / (1 + (f/fc)^p) in the log domain."""
     f = np.asarray(freqs, float)
     T = np.asarray(t60s, float)
-    ok = np.isfinite(f) & np.isfinite(T) & (T > 0)
+    ok = np.isfinite(f) & np.isfinite(T) & (T > 0) & (T < 60)
     if ok.sum() < 3:
         return {"T0": np.nan, "fc": np.nan, "p": np.nan, "n": int(ok.sum())}
     f, T = f[ok], T[ok]
@@ -384,8 +409,10 @@ def fit_t60_curve(freqs, t60s) -> dict:
     def resid(q):
         T0, fc, p = np.exp(q[0]), np.exp(q[1]), q[2]
         return np.log(T0 / (1 + (f / fc) ** p)) - np.log(T)
-    q0 = [np.log(T.max()), np.log(np.median(f)), 1.5]
-    r = optimize.least_squares(resid, q0, bounds=([-5, np.log(5), 0.3], [5, np.log(20000), 6]),
+    lo, hi = [-5, np.log(5), 0.3], [5, np.log(20000), 6]
+    q0 = np.clip([np.log(T.max()), np.log(np.median(f)), 1.5],
+                 np.array(lo) + 1e-6, np.array(hi) - 1e-6)
+    r = optimize.least_squares(resid, q0, bounds=(lo, hi),
                                loss="soft_l1", f_scale=0.3)
     return {"T0": float(np.exp(r.x[0])), "fc": float(np.exp(r.x[1])), "p": float(r.x[2]),
             "n": int(ok.sum()), "resid_log_rms": float(np.sqrt(np.mean(r.fun ** 2)))}
@@ -408,13 +435,13 @@ def analyze_partials(x: np.ndarray, fs: int, f0_hint: float | None = None,
     pk = measure_peaks(seg, fs, f0, est["B_grid"], n_max=40, fcap=min(fs / 2 - 100, 6000))
     inh = {"f0": f0, "B": np.nan, "n_used": 0, "resid_cents_rms": np.nan}
     if len(pk["n"]) >= 4:
-        inh = fit_inharmonicity(pk["n"], pk["freq"], weights=10 ** (pk["snr_db"] / 20))
+        inh = fit_inharmonicity(pk["n"], pk["freq"])
         if np.isfinite(inh["f0"]) and abs(common.cents(inh["f0"], f0)) < 60:
             # second pass with the fitted law (finds more partials)
             pk = measure_peaks(seg, fs, inh["f0"], max(inh["B"], 0.0), n_max=40,
                                search_frac=0.2, fcap=min(fs / 2 - 100, 6000))
             if len(pk["n"]) >= 4:
-                inh = fit_inharmonicity(pk["n"], pk["freq"], weights=10 ** (pk["snr_db"] / 20))
+                inh = fit_inharmonicity(pk["n"], pk["freq"])
         else:
             inh = {"f0": f0, "B": np.nan, "n_used": 0, "resid_cents_rms": np.nan}
     f0_fit = inh["f0"] if np.isfinite(inh["f0"]) else f0

@@ -83,7 +83,7 @@ def detect_onsets(x: np.ndarray, fs: int, min_gap_s: float = 0.08,
     cand = [c for c in cand if edb[c] > edb.max() - 40]
     out = []
     for c in cand:
-        a = max(0, int((t[c] - 0.06) * fs))
+        a = max(0, int((t[c] - 0.03) * fs))
         b = min(len(x), int((t[c] + 0.03) * fs))
         o = a / fs + detect_onset(x[a:b], fs, thresh_db=-20)
         if not out or o - out[-1] >= min_gap_s:
@@ -221,9 +221,14 @@ def analyze_transient(x: np.ndarray, fs: int, onset: float | None = None,
             ac = ac / (ac[0] + 1e-30)
             dt = 0.00025
             lags = np.arange(len(ac)) * dt
-            sel = (lags >= 0.4 * T) & (lags <= min(2.2 * T, lags[-1] * 0.8))
-            if sel.any():
-                j = np.nonzero(sel)[0][np.argmax(ac[sel])]
+            # highest *local maximum* of the ACF between 0.4 T and 2.2 T (the
+            # ACF of a smooth envelope is largest at small lags, so a plain
+            # argmax would just return the lower search bound)
+            pks, _ = signal.find_peaks(ac)
+            lo, hi = 0.4 * T, min(2.2 * T, lags[-1] * 0.8)
+            pks = [p for p in pks if lo <= lags[p] <= hi]
+            if pks:
+                j = max(pks, key=lambda p: ac[p])
                 rat.update(rattle_lag_ms=float(lags[j] * 1e3),
                            rattle_period_ratio=float(lags[j] / T),
                            rattle_acf=float(ac[j]))

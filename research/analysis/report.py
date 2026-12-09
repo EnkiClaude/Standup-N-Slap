@@ -117,6 +117,7 @@ def flat_record(path: str, meta: dict, note_idx: int, s: dict) -> dict:
            "source": meta.get("source"), "technique": meta.get("technique"),
            "midi": meta.get("midi"), "string": meta.get("string"),
            "open_string": meta.get("open_string"), "dynamic": meta.get("dynamic"),
+           "midi_from_f0": bool(meta.get("midi_from_f0", False)),
            "f0": p["f0"], "B": p["B"], "n_peaks": p["n_peaks"],
            "duration_s": s["duration_s"]}
     for n in ("1", "2", "3", "4", "6", "8", "12", "16"):
@@ -135,8 +136,10 @@ def flat_record(path: str, meta: dict, note_idx: int, s: dict) -> dict:
     c = p["t60_curve"]
     rec.update({"t60c_T0": c.get("T0"), "t60c_fc": c.get("fc"), "t60c_p": c.get("p")})
     rec.update({"glide_cents": g.get("glide_cents"), "glide_tau_ms": g.get("glide_tau_ms"),
-                "glide_sig": g.get("significant"), "glide_final_cents": g.get("final_offset_cents"),
-                "glide_early_cents": g.get("early_offset_cents")})
+                "glide_sig": g.get("significant"), "glide_cents_50ms": g.get("glide_cents_50ms"),
+                "glide_t_min_ms": g.get("t_min_ms"), "glide_offset_t_min": g.get("offset_at_t_min_cents"), "glide_final_cents": g.get("final_offset_cents"),
+                "glide_early_cents": g.get("early_offset_cents"),
+                "glide_jitter": float(np.median(g["jitter_cents"])) if g.get("jitter_cents") else None})
     for k in ("click_dur_ms", "click_rel_db", "band_frac_db", "band_vs_sustain_db",
               "centroid_attack_hz", "centroid_100ms_hz", "centroid_500ms_hz",
               "centroid_half_time_ms", "click_peak_hz", "rattle_period_ratio",
@@ -173,7 +176,7 @@ def plot_note(res: dict, title: str, png: str) -> None:
     # 1 spectrogram + tracked partials
     a = ax[0, 0]
     f0 = pr["f0"]
-    nper = int(2 ** np.ceil(np.log2(4 * fs / f0)))
+    nper = int(min(2 ** np.ceil(np.log2(4 * fs / f0)), 2 ** np.floor(np.log2(len(x)))))
     f, t, S = signal.spectrogram(x, fs, nperseg=nper, noverlap=nper * 7 // 8, window="hann")
     fmax = min(fs / 2, 16.5 * f0 * 1.1)
     m = f <= fmax
@@ -193,6 +196,7 @@ def plot_note(res: dict, title: str, png: str) -> None:
 
     # 2 decay fits
     a = ax[0, 1]
+    xr = 0.85 * min(pr["t_rel"][-1], 6.0)  # keep T60 labels inside the axes
     for ci, n in enumerate((1, 2, 4, 8)):
         if n > len(trk["n"]):
             continue
@@ -209,11 +213,11 @@ def plot_note(res: dict, title: str, png: str) -> None:
                 ys = np.array([yk + 60 / d["t60_fast"] * (tk - d["fit_start_s"]), yk,
                                yk - (60 / d["t60_slow"] if np.isfinite(d["t60_slow"]) else 0) * (d["fit_end_s"] - tk)])
                 a.plot(ts, ys, "--", color="#333333", lw=1.0)
-                a.text(d["fit_end_s"], ys[-1], f" {d['t60_fast']:.2f}/{d['t60_slow']:.2f}s",
+                a.text(min(d["fit_end_s"], xr), ys[-1], f" {d['t60_fast']:.2f}/{d['t60_slow']:.2f}s",
                        fontsize=7, color="#333333", va="center")
             else:
                 a.plot(tt, y0 - 60 / d["t60"] * (tt - tt[0]), "--", color="#333333", lw=1.0)
-                a.text(tt[-1], y0 - 60 / d["t60"] * (tt[-1] - tt[0]), f" {d['t60']:.2f}s",
+                a.text(min(tt[-1], xr), y0 - 60 / d["t60"] * (tt[-1] - tt[0]), f" {d['t60']:.2f}s",
                        fontsize=7, color="#333333", va="center")
     top = np.nanmax(trk["amp_db"][:min(8, len(trk["n"]))])
     a.set_ylim(top - 90, top + 5)
@@ -296,7 +300,8 @@ def plot_note(res: dict, title: str, png: str) -> None:
 # --------------------------------------------------------------------------
 
 def analyze_file(path: str, meta: dict, out_dir: str, f0_cli: float | None,
-                 segment: bool, plots: bool, root: str, base: str) -> list[dict]:
+                 segment: bool, plots: bool, root: str, base: str,
+                 max_notes: int = 12) -> list[dict]:
     x, fs = common.load_audio(path)
     rel = os.path.relpath(path, root)
     # output name: path relative to the analysed directory, flattened
@@ -307,21 +312,30 @@ def analyze_file(path: str, meta: dict, out_dir: str, f0_cli: float | None,
     if seg_mode:
         ons = transients.detect_onsets(x, fs)
         bounds = ons + [len(x) / fs]
-        for i, o in enumerate(ons[:12]):
+        for i, o in enumerate(ons[:max_notes]):
             a = max(0, int((o - 0.05) * fs))
             b = int(bounds[i + 1] * fs) - int(0.005 * fs)
-            if (b - a) / fs < 0.25:
+            if (b - a) / fs < 0.25:  # too short for decay/glide analysis
                 continue
-            notes.append((x[a:b], o - a / fs, f"{stem} note {i} @ {o:.2f}s"))
+            notes.append((i, x[a:b], o - a / fs, o, f"{stem} note {i} @ {o:.2f}s"))
     else:
-        notes.append((x, None, stem))
+        notes.append((0, x, None, None, stem))
     out, recs = [], []
-    for i, (xs, on, label) in enumerate(notes):
+    for i, xs, on, t_abs, label in notes:
         res = analyze_note(xs, fs, f0_hint, onset=on,
                            hint_range_cents=1300.0 if seg_mode else 150.0)
         s = note_summary(res)
+        s["note_idx"] = i
+        s["onset_in_file_s"] = t_abs
         out.append(s)
-        recs.append(flat_record(rel, meta, i, s))
+        m = dict(meta)
+        if seg_mode:
+            # phrase notes need not be the file's named pitch: label them by
+            # the measured f0 instead, and never as an open string
+            f0m = s["partials"]["f0"]
+            m.update(midi=int(round(common.hz_to_midi(f0m))) if f0m else None,
+                     midi_from_f0=True, open_string=False, string=None)
+        recs.append(flat_record(rel, m, i, s))
         if plots:
             png = os.path.join(out_dir, f"{stem}.png" if not seg_mode else f"{stem}__n{i}.png")
             plot_note(res, label + (f"  [{meta.get('technique')}, {meta.get('source')}]" if meta else ""), png)
@@ -347,6 +361,7 @@ def main(argv=None):
     ap.add_argument("--root", default=None, help="repo root for manifest paths (default: cwd)")
     ap.add_argument("--f0", type=float, default=None, help="f0 hint (Hz) for all files")
     ap.add_argument("--segment", action="store_true", help="split phrases at onsets")
+    ap.add_argument("--max-notes", type=int, default=12, help="max notes analysed per phrase")
     ap.add_argument("--no-plots", action="store_true")
     ap.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) - 1))
     ap.add_argument("--include", default=None, help="only files whose path contains this")
@@ -363,7 +378,8 @@ def main(argv=None):
     if a.include:
         files = [f for f in files if a.include in f]
     base = os.path.abspath(a.target if os.path.isdir(a.target) else os.path.dirname(a.target))
-    jobs = [(f, man.get(f, {}), a.out, a.f0, a.segment, not a.no_plots, root, base) for f in files]
+    jobs = [(f, man.get(f, {}), a.out, a.f0, a.segment, not a.no_plots, root, base, a.max_notes)
+            for f in files]
     recs = []
     if a.jobs > 1 and len(jobs) > 1:
         with ProcessPoolExecutor(a.jobs) as ex:
