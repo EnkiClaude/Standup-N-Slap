@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#pragma once
+
+#include "ssn/StringPhysics.h"
+
+#include <array>
+
+namespace ssn
+{
+/** One polarisation of a string as a bank of damped modes (docs/design/string-core.md).
+
+    Per mode: exact two-step recursion of a damped oscillator,
+        q[n+1] = a1 q[n] − a2 q[n−1] − (k ω_lin)² (ΔT/T) q[n]
+    evaluated in difference form (v = q[n] − q[n−1]; v ← a2 v + (a1 − 1 − a2 − …) q; q ← q + v)
+    so that single precision keeps low partials in tune at high sample rates.
+    with arbitrary T60(f) (material curve + stopping-finger loss + mute), exact stiff-string
+    partials f_m = m f0 √(1 + B m²), and the Kirchhoff–Carrier tension term supplied from
+    outside so both polarisations share it. Used for the horizontal polarisation in the
+    hybrid string. No collisions (those live in FdtdString).
+
+    Real-time safe: fixed-size storage, no allocation after construction.
+*/
+class ModalString
+{
+public:
+    static constexpr int kMaxModes = 320;
+
+    void prepare (double sampleRate) noexcept;
+    void reset() noexcept;
+
+    /** Recomputes modes for a new stopping point / material. Mode amplitudes are kept,
+        so calling this every block during a glide slides the pitch smoothly. */
+    void configure (const StringSetup& setup, bool vertical = false) noexcept;
+
+    /** Adds damping on all modes (1/s); 0 = none. Used for left-hand release and mutes. */
+    void setMuteDamping (float sigma) noexcept;
+
+    /** Scales existing vibration by p.retain and adds a pluck of p.amplitude × gainScale. */
+    void pluck (const PluckParams& p, float gainScale) noexcept;
+
+    /** Advances one sample. tensionFactor = ΔT/T (shared between polarisations). */
+    void tick (float tensionFactor) noexcept;
+
+    float bridgeForce() const noexcept { return out.bridge; }
+    float pickupVelocity() const noexcept { return out.pickup; }
+    /** Σ EA/(4T) (mπ/L)² q_m² of this polarisation (its share of ΔT/T). */
+    float tensionShare() const noexcept { return out.tension; }
+
+    /** Bridge force implied by the current displacement (for filter priming). */
+    float staticBridgeForce() const noexcept;
+
+    bool isActive() const noexcept { return active; }
+    int getNumModes() const noexcept { return numModes; }
+    float getModeFrequency (int m) const noexcept { return modeFreq[(size_t) m]; }
+    float getModeT60 (int m) const noexcept;
+
+private:
+    void updateCoefficients() noexcept;
+
+    alignas (32) std::array<float, kMaxModes> q {}, v {}, ca {}, cb {}, tmLin {}, tmW {},
+                                               bridgeW {}, pickW {}, modeFreq {}, sigma {};
+    int numModes = 0;
+    double sampleRate = 48000.0;
+    float muteSigma = 0.0f;
+    float length = 1.0f, tension = 300.0f, invK = 48000.0f;
+    StringSetup setup;
+    bool vertical = false, active = false;
+    int quietSamples = 0;
+
+    struct Outputs { float bridge = 0.0f, pickup = 0.0f, tension = 0.0f; } out;
+};
+} // namespace ssn

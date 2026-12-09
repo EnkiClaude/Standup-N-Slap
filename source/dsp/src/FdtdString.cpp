@@ -1,0 +1,382 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "ssn/FdtdString.h"
+#include "ssn/Simd.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace ssn
+{
+namespace
+{
+    constexpr double kPi = 3.14159265358979323846;
+    constexpr float kPickupX = 0.20f;
+    constexpr double kMaxFreq = 12000.0;
+    constexpr double kStabilityMargin = 1.15; // the exact limit is unstable with the barrier (Phase 1)
+    constexpr float kMaxTensionFactor = 0.25f;
+
+    double minGridSpacing (double c, double kappa, double k, double sigma1)
+    {
+        const double a = c * c * k * k + 4.0 * sigma1 * k;
+        return std::sqrt ((a + std::sqrt (a * a + 16.0 * kappa * kappa * k * k)) / 2.0);
+    }
+}
+
+void FdtdString::prepare (double fs) noexcept
+{
+    hostRate = fs;
+    os = fs < 70000.0 ? 2 : 1;
+    simRate = fs * os;
+    k = (float) (1.0 / simRate);
+    decim.prepare (os);
+    N = 0;
+    reset();
+    configure (setup, false);
+}
+
+void FdtdString::reset() noexcept
+{
+    bufA.fill (0.0f);
+    bufB.fill (0.0f);
+    bufC.fill (0.0f);
+    psi.fill (0.0f);
+    u = bufA.data() + G;
+    v = bufB.data() + G;
+    vn = bufC.data() + G;
+    decim.reset();
+    outBridge = outContact = outPickup = tensionTerm = 0.0f;
+    active = psiActive = false;
+    quietSamples = 0;
+}
+
+void FdtdString::configure (const StringSetup& s, bool glide) noexcept
+{
+    setup = s;
+    const auto* mat = s.material;
+    const double L = s.length();
+    const double detune = std::pow (2.0, mat->polDetuneCents / 1200.0);
+    const double c = s.waveSpeed() * detune;
+    const double B = s.inharmonicity();
+    const double kappa = std::sqrt (B) * c * L / kPi;
+    const double kd = 1.0 / simRate;
+
+    tension = s.tension();
+    rhoA = (float) (tension / (c * c));
+
+    // Loss: σ(ω) = σ0 + σ1 ξ(ω), ξ = wavenumber², fitted at f0 and max(1 kHz, 8 f0).
+    auto xi = [&] (double f) {
+        const double w = 2.0 * kPi * f;
+        if (kappa < 1e-9)
+            return w * w / (c * c);
+        return (-c * c + std::sqrt (c * c * c * c + 4.0 * kappa * kappa * w * w)) / (2.0 * kappa * kappa);
+    };
+    const double f1 = s.f0(), f2 = std::max (1000.0, 8.0 * f1);
+    const double sg1 = 6.9078 / mat->t60 ((float) f1, true) + s.stopDamping ((float) f1);
+    const double sg2 = 6.9078 / mat->t60 ((float) f2, true) + s.stopDamping ((float) f2);
+    double s1 = std::max (0.0, (sg2 - sg1) / (xi (f2) - xi (f1)));
+    double s0 = std::max (0.0, sg1 - s1 * xi (f1));
+    sigma0 = (float) s0;
+    sigma1 = (float) s1;
+
+    // Grid: coarse enough to be stable with margin, fine enough to carry partials to ~12 kHz.
+    const double fMax = std::min (kMaxFreq, 0.45 * simRate);
+    const double lamTarget = std::sin (kPi * fMax / simRate);
+    const double hMin = kStabilityMargin * minGridSpacing (c * std::sqrt (1.0 + kMaxTensionFactor), kappa, kd, s1);
+    const int oldN = N;
+    int newN;
+    if (glide && oldN > 0 && L / oldN >= hMin)
+        newN = oldN; // keep the grid: state maps 1:1 and the pitch slides smoothly
+    else
+        newN = (int) std::floor (L / std::max (hMin, c * kd / lamTarget));
+    newN = std::clamp (newN, 4, kMaxPoints);
+
+    length = (float) L;
+    h = (float) (L / newN);
+    lam2 = (float) (c * c * kd * kd / ((double) h * h));
+    mu2 = (float) (kappa * kappa * kd * kd / ((double) h * h * h * h));
+    if (newN != oldN)
+    {
+        N = newN;
+        regrid (oldN);
+    }
+    computeCoefficients();
+    computeBarrier();
+    updateExternalRange();
+    pickIdx = std::clamp ((int) std::lround (std::min (kPickupX, 0.5f * length) / h), 1, N - 1);
+}
+
+void FdtdString::computeCoefficients() noexcept
+{
+    const float sk = (sigma0 + muteSigma) * k;
+    c1 = 1.0f - sk;
+    inv0 = 1.0f / (1.0f + sk);
+    s1c = 2.0f * sigma1 * k / (h * h);
+    forceScale = k * k / rhoA;
+    tmScale = setup.axialStiffness() / (2.0f * tension * length * h);
+    bridgeScale = tension / h;
+    const auto* mat = setup.material;
+    alpha = mat->collisionAlpha;
+    kContact = mat->collisionStiffness;
+    gScale = std::sqrt (kContact * (alpha + 1.0f) / 2.0f);
+    gExp = (alpha - 1.0f) / 2.0f;
+}
+
+void FdtdString::computeBarrier() noexcept
+{
+    contactStart = N; // empty
+    contactEnd = N - 1;
+    for (int i = 1; i < N; ++i)
+    {
+        const float g = setup.gap ((float) i * h);
+        if (g >= 0.0f)
+        {
+            if (contactStart == N)
+                contactStart = i;
+            barrier[(size_t) (i + G)] = -g;
+        }
+        else
+            barrier[(size_t) (i + G)] = -1.0f; // unreachable
+    }
+    // Contact state outside the new region is meaningless.
+    for (int i = 0; i < contactStart; ++i)
+        psi[(size_t) (i + G)] = 0.0f;
+}
+
+void FdtdString::regrid (int oldN) noexcept
+{
+    if (oldN <= 0 || ! active)
+    {
+        bufA.fill (0.0f);
+        bufB.fill (0.0f);
+        bufC.fill (0.0f);
+        psi.fill (0.0f);
+        return;
+    }
+    // Resample u and v on normalised position (keeps the mode shapes).
+    for (float* buf : { u, v })
+    {
+        for (int i = 0; i <= oldN; ++i)
+            tmp[(size_t) i] = buf[i];
+        for (int i = 0; i <= N; ++i)
+        {
+            const float pos = (float) i * (float) oldN / (float) N;
+            const int j = std::min ((int) pos, oldN - 1);
+            const float fr = pos - (float) j;
+            buf[i] = tmp[(size_t) j] + fr * (tmp[(size_t) j + 1] - tmp[(size_t) j]);
+        }
+        buf[0] = buf[N] = 0.0f;
+        buf[-1] = -buf[1];
+        buf[N + 1] = -buf[N - 1];
+        for (int i = N + 2; i <= kMaxPoints; ++i)
+            buf[i] = 0.0f;
+    }
+    psi.fill (0.0f);
+    psiActive = false;
+}
+
+void FdtdString::setMuteDamping (float s) noexcept
+{
+    if (s == muteSigma)
+        return;
+    muteSigma = s;
+    computeCoefficients();
+}
+
+void FdtdString::setExternalForce (float position, float width, float newtons) noexcept
+{
+    extForce = newtons;
+    if (newtons != 0.0f)
+        active = true;
+    if (position != extPos || width != extWidth)
+    {
+        extPos = position;
+        extWidth = width;
+        updateExternalRange();
+    }
+}
+
+void FdtdString::updateExternalRange() noexcept
+{
+    if (N <= 0)
+        return;
+    const float a = std::clamp (extPos - 0.5f * extWidth, 0.0f, length);
+    const float b = std::clamp (extPos + 0.5f * extWidth, 0.0f, length);
+    extStart = std::clamp ((int) std::ceil (a / h), 1, N - 1);
+    extEnd = std::clamp ((int) std::floor (b / h), extStart, N - 1);
+}
+
+float FdtdString::staticBridgeForce() const noexcept
+{
+    return bridgeScale * u[1];
+}
+
+void FdtdString::pluck (const PluckParams& p, float gainScale) noexcept
+{
+    const float amp = p.amplitude * p.verticalFraction * gainScale;
+    for (int i = 0; i <= N; ++i)
+    {
+        u[i] *= p.retain;
+        v[i] *= p.retain;
+    }
+    if (amp != 0.0f)
+    {
+        // Sum of the modal pluck shape (finger width + release smoothing included), sines by recurrence.
+        const double c = setup.waveSpeed();
+        const double B = setup.inharmonicity();
+        const double fMax = std::min (kMaxFreq, 0.45 * simRate);
+        std::array<float, 512> coef {};
+        int M = 0;
+        for (; M < (int) coef.size() && M < N - 1; ++M)
+        {
+            const double m = M + 1;
+            const double f = m * c / (2.0 * length) * std::sqrt (1.0 + B * m * m);
+            if (f > fMax)
+                break;
+            coef[(size_t) M] = pluckModeCoefficient (M + 1, length, p, (float) f);
+        }
+        for (int i = 1; i < N; ++i)
+        {
+            const double th = kPi * i / N;
+            const double c2 = 2.0 * std::cos (th);
+            double sPrev = 0.0, sCur = std::sin (th), acc = 0.0;
+            for (int m = 0; m < M; ++m)
+            {
+                acc += coef[(size_t) m] * sCur;
+                const double sNext = c2 * sCur - sPrev;
+                sPrev = sCur;
+                sCur = sNext;
+            }
+            const float add = amp * (float) acc;
+            u[i] += add; // displacement only: zero added velocity
+        }
+    }
+    u[-1] = -u[1];
+    u[N + 1] = -u[N - 1];
+    v[-1] = -v[1];
+    v[N + 1] = -v[N - 1];
+    active = true;
+    quietSamples = 0;
+}
+
+void FdtdString::step (float tf) noexcept
+{
+    // Difference form: v = u^n − u^{n−1}. The small acceleration terms are added to v, so
+    // single precision keeps the low partials in tune (the plain three-level form does not).
+    float* __restrict up = u;
+    const float* __restrict vp = v;
+    float* __restrict vnp = vn;
+    const float l2 = lam2 * (1.0f + tf);
+    const float m2 = mu2, s1 = s1c, cc1 = c1, iv = inv0;
+    const int n = N;
+
+    SSN_SIMD
+    for (int i = 1; i < n; ++i)
+    {
+        const float d2 = up[i + 1] - 2.0f * up[i] + up[i - 1];
+        const float d4 = up[i + 2] - 4.0f * up[i + 1] + 6.0f * up[i] - 4.0f * up[i - 1] + up[i - 2];
+        const float d2v = vp[i + 1] - 2.0f * vp[i] + vp[i - 1];
+        vnp[i] = (cc1 * vp[i] + l2 * d2 - m2 * d4 + s1 * d2v) * iv;
+    }
+
+    // External (palm) force, uniform per unit length.
+    if (extForce != 0.0f)
+    {
+        const float fl = extForce / ((float) (extEnd - extStart + 1) * h);
+        const float add = forceScale * fl * iv;
+        for (int i = extStart; i <= extEnd; ++i)
+            vnp[i] += add;
+    }
+
+    // Fingerboard: pointwise IEQ barrier, only where in contact or still carrying ψ.
+    float contact = 0.0f;
+    bool anyPsi = false;
+    float* __restrict ps = psi.data() + G;
+    const float* __restrict bar = barrier.data() + G;
+    const float onePlus = 1.0f / iv;
+    for (int i = contactStart; i <= contactEnd; ++i)
+    {
+        const float eta = bar[i] - up[i];
+        if (eta <= 0.0f && ps[i] == 0.0f)
+            continue;
+        const float g = eta > 0.0f ? gScale * std::pow (eta, gExp) : 0.0f;
+        if (g == 0.0f)
+        {
+            ps[i] = 0.0f; // left contact: drop the stale auxiliary variable
+            continue;
+        }
+        // (1+σ0k+β) Δ = (1+σ0k) Δfree + k²/ρA (g ψ) − β v,  Δ = u^{n+1} − u^n
+        const float beta = forceScale * g * g * 0.25f;
+        const float dNew = (onePlus * vnp[i] + forceScale * g * ps[i] - beta * vp[i]) / (onePlus + beta);
+        const float du = dNew + vp[i]; // u^{n+1} − u^{n−1}
+        const float f = g * ps[i] - 0.25f * g * g * du;
+        ps[i] -= 0.5f * g * du;
+        vnp[i] = dNew;
+        contact += f * h;
+        anyPsi = true;
+        maxPenetration = std::max (maxPenetration, bar[i] - (up[i] + dNew));
+    }
+    psiActive = anyPsi;
+
+    vnp[0] = vnp[n] = 0.0f;
+    vnp[-1] = -vnp[1];
+    vnp[n + 1] = -vnp[n - 1];
+
+    // u ← u + vn, and tension share EA/(2TL) Σ (Δu)² / h
+    SSN_SIMD
+    for (int i = -1; i <= n + 1; ++i)
+        up[i] += vnp[i];
+    float tm = 0.0f;
+    SSN_SIMD_REDUCE (tm)
+    for (int i = 0; i < n; ++i)
+    {
+        const float d = up[i + 1] - up[i];
+        tm += d * d;
+    }
+    tensionTerm = tmScale * tm;
+
+    decim.push ({ bridgeScale * up[1], contact, vnp[pickIdx] / k });
+
+    float* t = v;
+    v = vn;
+    vn = t;
+}
+
+void FdtdString::tick (float tensionFactor) noexcept
+{
+    if (! active)
+    {
+        outBridge = outContact = outPickup = tensionTerm = 0.0f;
+        return;
+    }
+    const float tf = std::clamp (tensionFactor, 0.0f, kMaxTensionFactor);
+    for (int s = 0; s < os; ++s)
+        step (tf);
+    outBridge = decim.output (0);
+    outContact = decim.output (1);
+    outPickup = decim.output (2);
+
+    // Sleep check every 32 samples: all points below 1 nm, nothing in contact.
+    if (++sampleCounter >= 32)
+    {
+        sampleCounter = 0;
+        float mx = 0.0f;
+        const float* up = u;
+        const int n = N;
+        SSN_SIMD_REDUCE_MAX (mx)
+        for (int i = 1; i < n; ++i)
+            mx = std::max (mx, std::abs (up[i]));
+        if (mx < 1.0e-9f && ! psiActive && extForce == 0.0f)
+        {
+            quietSamples += 32;
+            if (quietSamples > (int) (0.05 * hostRate))
+            {
+                const int keepN = N;
+                reset();
+                N = keepN;
+            }
+        }
+        else
+            quietSamples = 0;
+    }
+}
+} // namespace ssn

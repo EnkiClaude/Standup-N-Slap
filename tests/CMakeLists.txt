@@ -7,7 +7,8 @@ FetchContent_MakeAvailable(Catch2)
 add_executable(ssn_tests
     test_StringAllocator.cpp
     test_WaveguideString.cpp
-    test_BassEngine.cpp)
+    test_BassEngine.cpp
+    test_StringCores.cpp)
 target_link_libraries(ssn_tests PRIVATE ssn_dsp Catch2::Catch2WithMain)
 
 include(Catch)
