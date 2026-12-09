@@ -27,7 +27,7 @@ jobs:
             pluginval: pluginval_Linux.zip
             cmake_extra: -G Ninja
           - name: macOS universal
-            os: macos-14
+            os: macos-15
             pluginval: pluginval_macOS.zip
             cmake_extra: -G Ninja -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
           - name: Windows x64

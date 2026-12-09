@@ -7,3 +7,5 @@ cmake-build-*/
 !resources/**/*.wav
 __pycache__/
 .DS_Store
+research/data/audio/
+research/renders/
