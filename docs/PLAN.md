@@ -337,6 +337,12 @@ Each phase ends with a **listening review** and **acceptance criteria**.
 - **Measurement campaign** (§9), if an instrument is available.
 - **Accept:** decision memo (`docs/design/string-core.md`) choosing the default core, based on blind listening scores and CPU estimates per sample.
 
+### Phase 1 — status
+- [x] Prototypes, evaluation and blind set (`research/`). Decision memo: [`docs/design/string-core.md`](design/string-core.md). Recommendation: hybrid string (FDTD vertical polarisation with the fingerboard barrier + modal horizontal polarisation); DWG as Eco.
+- [x] User-supplied walking-bass recording analysed (`research/data/USER_SAMPLE_FINDINGS.md`). Adds a lossy stopping finger, a new default pluck position, a Synthetic preset, and release noise.
+- [ ] Freely licensed reference corpus and analysis toolkit (in progress).
+- [ ] User's blind listening ratings.
+
 ### Phase 2 — Core string engine in C++ (≈ 3–4 weeks)
 - Port the chosen core(s) to C++ with SIMD, using real-time-safe memory (no allocation on the audio thread).
 - Two polarisations, stiffness, frequency-dependent loss, tension modulation, string material presets.

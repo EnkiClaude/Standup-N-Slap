@@ -164,4 +164,23 @@ The prototype hybrid (`render_suite.py: sim_hybrid`) runs the two parts independ
 
 ## 6. Comparison with reference recordings
 
+### 6.1 User-supplied walking-bass recording
+
+Full analysis: [`research/data/USER_SAMPLE_FINDINGS.md`](../../research/data/USER_SAMPLE_FINDINGS.md).
+
+**What the recording confirms about the models:**
+- **Pizz attack click:** −27 dB (open A1) and a −23 dB median over 119 walking notes. The prototypes give −24 to −26 dB.
+- **Steel-like fundamental sustain:** T60 ≈ 4.4–4.8 s.
+- **Partial beating:** about 1 s period on partials 3–4, the polarisation-coupling behaviour.
+
+**What it changes:**
+1. **Lossy stopping finger (Phase 2).** Stopped notes decay about 5× faster than the open string.
+2. **Default pluck position moves to about 0.32–0.40 m.**
+3. **New "Synthetic / dark steel" T60 preset:** T0 ≈ 5 s, fc ≈ 160 Hz, p ≈ 1.8. The fitted modal core gets within 7 dB RMS of the recording's partial levels.
+4. **Measured left-hand release noise:** a 300–2000 Hz burst at note-off.
+
+It contains **no slap**, so the slap-specific conclusions in §2.1 still rest on the simulation reference alone.
+
+### 6.2 Freely licensed corpus
+
 _To be filled in from `research/data/REFERENCE_FINDINGS.md`._
