@@ -67,8 +67,10 @@ TEST_CASE ("The allocation counter itself works", "[realtime]")
 {
     allocations = 0;
     counting = true;
-    auto* x = new int (1);
+    // Escapes through a volatile pointer: otherwise the compiler may elide new/delete.
+    static int* volatile escape = nullptr;
+    escape = new int (1);
     counting = false;
-    delete x;
+    delete escape;
     CHECK (allocations.load() == 1);
 }
