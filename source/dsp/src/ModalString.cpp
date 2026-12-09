@@ -117,6 +117,18 @@ void ModalString::pluck (const PluckParams& p, float gainScale) noexcept
     quietSamples = 0;
 }
 
+void ModalString::setState (const float* disp, const float* diff, int count) noexcept
+{
+    const int M = std::min (count, numModes);
+    for (int i = 0; i < numModes; ++i)
+    {
+        q[(size_t) i] = i < M ? disp[i] : 0.0f;
+        v[(size_t) i] = i < M ? diff[i] : 0.0f;
+    }
+    active = true;
+    quietSamples = 0;
+}
+
 float ModalString::staticBridgeForce() const noexcept
 {
     float f = 0.0f;

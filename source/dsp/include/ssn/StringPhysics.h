@@ -123,18 +123,20 @@ struct PluckParams
 };
 
 /** Modal coefficient of the pluck shape for mode m (1-based), unit peak height:
-    triangle → 2L²/(m²π² p (L−p)) sin(mπp/L); finger box² → sinc²; release → 1st-order low-pass. */
+    triangle → 2L²/(m²π² p (L−p)) sin(mπp/L); smoothed by a raised-cosine (Hann) finger of
+    total width w → sin z / (z (1 − (z/π)²)), z = mπw/(2L) (same shape as the Phase 1
+    prototypes, research/prototypes/common.py pluck_shape); release → 1st-order low-pass. */
 inline float pluckModeCoefficient (int m, float L, const PluckParams& p, float modeFreq) noexcept
 {
     constexpr float pi = 3.14159265358979f;
     const float pos = std::fmin (std::fmax (p.position, 0.02f * L), 0.8f * L);
     const float mf = (float) m;
     float c = 2.0f * L * L / (mf * mf * pi * pi * pos * (L - pos)) * std::sin (mf * pi * pos / L);
-    const float x = mf * pi * p.width / (2.0f * L);
-    if (x > 1.0e-6f)
+    const float z = mf * pi * p.width / (2.0f * L);
+    if (z > 1.0e-6f)
     {
-        const float s = std::sin (x) / x;
-        c *= s * s;
+        const float d = 1.0f - (z / pi) * (z / pi);
+        c *= std::abs (d) < 1.0e-4f ? 0.5f : std::sin (z) / (z * d);
     }
     const float fr = 1.0f / (pi * std::fmax (p.releaseTime, 1.0e-5f));
     return c / std::sqrt (1.0f + (modeFreq / fr) * (modeFreq / fr));

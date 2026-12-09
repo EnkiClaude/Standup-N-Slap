@@ -40,21 +40,23 @@ public:
         pos = 0;
     }
 
-    void push (const std::array<float, Channels>& x) noexcept
+    /** History is stored twice (pos and pos + Taps) so the FIR reads one contiguous span. */
+    void push (const std::array<float, (size_t) Channels>& x) noexcept
     {
+        pos = pos == 0 ? Taps - 1 : pos - 1;
         for (int c = 0; c < Channels; ++c)
-            hist[(size_t) c][(size_t) pos] = x[(size_t) c];
-        pos = (pos + 1) % Taps;
+            hist[(size_t) c][(size_t) pos] = hist[(size_t) c][(size_t) (pos + Taps)] = x[(size_t) c];
     }
 
     /** Output after the latest push (call once per `ratio` pushes). */
     float output (int channel) const noexcept
     {
+        const float* hp = hist[(size_t) channel].data() + pos; // hp[0] = newest
         if (ratio == 1)
-            return hist[(size_t) channel][(size_t) ((pos + Taps - 1) % Taps)];
+            return hp[0];
         float acc = 0.0f;
         for (int n = 0; n < Taps; ++n)
-            acc += coef[(size_t) n] * hist[(size_t) channel][(size_t) ((pos + Taps - 1 - n) % Taps)];
+            acc += coef[(size_t) n] * hp[n];
         return acc;
     }
 
@@ -65,10 +67,11 @@ public:
     }
 
     int getRatio() const noexcept { return ratio; }
+    int getDelay() const noexcept { return ratio == 1 ? 0 : (Taps - 1) / 2; }
 
 private:
-    std::array<float, Taps> coef {};
-    std::array<std::array<float, Taps>, Channels> hist {};
+    std::array<float, (size_t) Taps> coef {};
+    std::array<std::array<float, (size_t) (2 * Taps)>, (size_t) Channels> hist {};
     int pos = 0, ratio = 1;
 };
 } // namespace ssn

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <initializer_list>
 
 namespace ssn
 {
@@ -124,10 +125,11 @@ void FdtdString::computeCoefficients() noexcept
 void FdtdString::computeBarrier() noexcept
 {
     contactStart = N; // empty
-    contactEnd = N - 1;
+    // The last 0.5 % before the nut / finger is left out: the string is pinned there anyway.
+    contactEnd = std::min (N - 1, (int) std::floor (0.995f * (float) N));
     for (int i = 1; i < N; ++i)
     {
-        const float g = setup.gap ((float) i * h);
+        const float g = i <= contactEnd ? setup.gap ((float) i * h) : -1.0f;
         if (g >= 0.0f)
         {
             if (contactStart == N)
@@ -213,6 +215,7 @@ float FdtdString::staticBridgeForce() const noexcept
 void FdtdString::pluck (const PluckParams& p, float gainScale) noexcept
 {
     const float amp = p.amplitude * p.verticalFraction * gainScale;
+    const float staticBefore = staticBridgeForce();
     for (int i = 0; i <= N; ++i)
     {
         u[i] *= p.retain;
@@ -254,10 +257,13 @@ void FdtdString::pluck (const PluckParams& p, float gainScale) noexcept
     u[N + 1] = -u[N - 1];
     v[-1] = -v[1];
     v[N + 1] = -v[N - 1];
+    // The static bridge force steps; pre-charge the decimator so the FIR does not ring.
+    decim.primeDelta (0, staticBridgeForce() - staticBefore);
     active = true;
     quietSamples = 0;
 }
 
+SSN_HOT_CLONES
 void FdtdString::step (float tf) noexcept
 {
     // Difference form: v = u^n − u^{n−1}. The small acceleration terms are added to v, so
@@ -269,14 +275,19 @@ void FdtdString::step (float tf) noexcept
     const float m2 = mu2, s1 = s1c, cc1 = c1, iv = inv0;
     const int n = N;
 
-    SSN_SIMD
+    // Main update; the tension share uses u^n (one sub-step behind: inaudible).
+    float tm = 0.0f;
+    SSN_SIMD_REDUCE (tm)
     for (int i = 1; i < n; ++i)
     {
         const float d2 = up[i + 1] - 2.0f * up[i] + up[i - 1];
         const float d4 = up[i + 2] - 4.0f * up[i + 1] + 6.0f * up[i] - 4.0f * up[i - 1] + up[i - 2];
         const float d2v = vp[i + 1] - 2.0f * vp[i] + vp[i - 1];
         vnp[i] = (cc1 * vp[i] + l2 * d2 - m2 * d4 + s1 * d2v) * iv;
+        const float d = up[i] - up[i - 1];
+        tm += d * d;
     }
+    tensionTerm = tmScale * (tm + up[n - 1] * up[n - 1]);
 
     // External (palm) force, uniform per unit length.
     if (extForce != 0.0f)
@@ -293,7 +304,16 @@ void FdtdString::step (float tf) noexcept
     float* __restrict ps = psi.data() + G;
     const float* __restrict bar = barrier.data() + G;
     const float onePlus = 1.0f / iv;
-    for (int i = contactStart; i <= contactEnd; ++i)
+    // Cheap SIMD test first: most of the time nothing touches the board.
+    float maxEta = -1.0f;
+    {
+        const int a = contactStart, b = contactEnd;
+        SSN_SIMD_REDUCE_MAX (maxEta)
+        for (int i = a; i <= b; ++i)
+            maxEta = std::max (maxEta, bar[i] - up[i]);
+    }
+    const int cEnd = (maxEta > 0.0f || psiActive) ? contactEnd : contactStart - 1;
+    for (int i = contactStart; i <= cEnd; ++i)
     {
         const float eta = bar[i] - up[i];
         if (eta <= 0.0f && ps[i] == 0.0f)
@@ -309,7 +329,8 @@ void FdtdString::step (float tf) noexcept
         const float dNew = (onePlus * vnp[i] + forceScale * g * ps[i] - beta * vp[i]) / (onePlus + beta);
         const float du = dNew + vp[i]; // u^{n+1} − u^{n−1}
         const float f = g * ps[i] - 0.25f * g * g * du;
-        ps[i] -= 0.5f * g * du;
+        // ψ = √(2V) ≥ 0: a negative value would make the next touch attractive (sticky).
+        ps[i] = std::max (ps[i] - 0.5f * g * du, 0.0f);
         vnp[i] = dNew;
         contact += f * h;
         anyPsi = true;
@@ -321,18 +342,9 @@ void FdtdString::step (float tf) noexcept
     vnp[-1] = -vnp[1];
     vnp[n + 1] = -vnp[n - 1];
 
-    // u ← u + vn, and tension share EA/(2TL) Σ (Δu)² / h
     SSN_SIMD
     for (int i = -1; i <= n + 1; ++i)
         up[i] += vnp[i];
-    float tm = 0.0f;
-    SSN_SIMD_REDUCE (tm)
-    for (int i = 0; i < n; ++i)
-    {
-        const float d = up[i + 1] - up[i];
-        tm += d * d;
-    }
-    tensionTerm = tmScale * tm;
 
     decim.push ({ bridgeScale * up[1], contact, vnp[pickIdx] / k });
 
@@ -378,5 +390,84 @@ void FdtdString::tick (float tensionFactor) noexcept
         else
             quietSamples = 0;
     }
+}
+} // namespace ssn
+
+namespace ssn
+{
+bool FdtdString::isClearOfBoard (float fraction) const noexcept
+{
+    if (! active || psiActive || extForce != 0.0f)
+        return false;
+    const float* __restrict bar = barrier.data() + G;
+    const float* __restrict up = u;
+    float worst = -1.0f;
+    const int a = contactStart, b = contactEnd;
+    SSN_SIMD_REDUCE_MAX (worst)
+    for (int i = a; i <= b; ++i)
+        worst = std::max (worst, fraction * bar[i] - up[i]);
+    return worst < 0.0f;
+}
+
+int FdtdString::projectToModes (float* qNow, float* qPrev, int maxModes) const noexcept
+{
+    const int M = std::min (maxModes, N - 1);
+    for (int m = 0; m < M; ++m)
+        qNow[m] = qPrev[m] = 0.0f;
+    // q_m = (2/N) Σ u_i sin(m π i / N); sines by recurrence over m for each grid point.
+    std::array<double, 512> accN {}, accP {};
+    for (int i = 1; i < N; ++i)
+    {
+        const double th = kPi * i / N, c2 = 2.0 * std::cos (th);
+        const double un = u[i], up = (double) u[i] - (double) v[i];
+        double sPrev = 0.0, sCur = std::sin (th);
+        for (int m = 0; m < M; ++m)
+        {
+            accN[(size_t) m] += un * sCur;
+            accP[(size_t) m] += up * sCur;
+            const double sNext = c2 * sCur - sPrev;
+            sPrev = sCur;
+            sCur = sNext;
+        }
+    }
+    for (int m = 0; m < M; ++m)
+    {
+        qNow[m] = (float) (2.0 / N * accN[(size_t) m]);
+        qPrev[m] = (float) (2.0 / N * accP[(size_t) m]);
+    }
+    return M;
+}
+
+void FdtdString::loadFromModes (const float* qNow, const float* qPrev, int numModes) noexcept
+{
+    const int M = std::min (numModes, N - 1);
+    for (int i = 1; i < N; ++i)
+    {
+        const double th = kPi * i / N, c2 = 2.0 * std::cos (th);
+        double sPrev = 0.0, sCur = std::sin (th), an = 0.0, ap = 0.0;
+        for (int m = 0; m < M; ++m)
+        {
+            an += qNow[m] * sCur;
+            ap += qPrev[m] * sCur;
+            const double sNext = c2 * sCur - sPrev;
+            sPrev = sCur;
+            sCur = sNext;
+        }
+        u[i] = (float) an;
+        v[i] = (float) (an - ap);
+    }
+    u[0] = u[N] = v[0] = v[N] = 0.0f;
+    u[-1] = -u[1];
+    u[N + 1] = -u[N - 1];
+    v[-1] = -v[1];
+    v[N + 1] = -v[N - 1];
+    psi.fill (0.0f);
+    psiActive = false;
+    // The decimator history is stale: fill it with the current output.
+    decim.reset();
+    for (int t = 0; t < 64; ++t)
+        decim.push ({ bridgeScale * u[1], 0.0f, v[pickIdx] / k });
+    active = true;
+    quietSamples = 0;
 }
 } // namespace ssn

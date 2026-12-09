@@ -50,6 +50,11 @@ public:
     float staticBridgeForce() const noexcept;
 
     bool isActive() const noexcept { return active; }
+
+    /** Raw state access for hand-offs: displacement q[n] and difference q[n] − q[n−1]. */
+    float getDisplacement (int m) const noexcept { return q[(size_t) m]; }
+    float getDifference (int m) const noexcept { return v[(size_t) m]; }
+    void setState (const float* displacement, const float* difference, int count) noexcept;
     int getNumModes() const noexcept { return numModes; }
     float getModeFrequency (int m) const noexcept { return modeFreq[(size_t) m]; }
     float getModeT60 (int m) const noexcept;

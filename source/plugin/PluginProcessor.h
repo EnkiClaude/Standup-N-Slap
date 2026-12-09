@@ -47,10 +47,19 @@ private:
     juce::HeapBlock<float> mono;
     int monoCapacity = 0;
 
-    std::atomic<float>* pSustain    = nullptr;
-    std::atomic<float>* pBrightness = nullptr;
+    std::atomic<float>* pEngine     = nullptr;
+    std::atomic<float>* pMaterial   = nullptr;
     std::atomic<float>* pPluckPos   = nullptr;
     std::atomic<float>* pFinger     = nullptr;
+    std::atomic<float>* pSoftness   = nullptr;
+    std::atomic<float>* pAngle      = nullptr;
+    std::atomic<float>* pAction     = nullptr;
+    std::atomic<float>* pStopDamp   = nullptr;
+    std::atomic<float>* pGlide      = nullptr;
+    std::atomic<float>* pReleaseT60 = nullptr;
+    std::atomic<float>* pNeck       = nullptr;
+    std::atomic<float>* pSustain    = nullptr;
+    std::atomic<float>* pBrightness = nullptr;
     std::atomic<float>* pTuning     = nullptr;
     std::atomic<float>* pOutput     = nullptr;
 

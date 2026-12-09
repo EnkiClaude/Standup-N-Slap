@@ -10,7 +10,14 @@ An open-source, physically modelled upright (double) bass instrument plugin in *
 - [Development plan](docs/PLAN.md)
 - [Research summary & sources](docs/RESEARCH.md)
 
-**Status:** Phase 0 (foundation). The plugin builds and plays a four-string waveguide bass with a "lowest position" string allocator. Slap, collision, the body and the pickup models arrive in Phases 1–4.
+**Status:** Phase 2 (core string engine). The **Standard** engine is a physical hybrid string on each of the four strings:
+
+- the vertical polarisation is a finite-difference string that can hit a distributed fingerboard;
+- the horizontal polarisation is modal;
+- the two share tension modulation (pitch glide);
+- it has Steel, Synthetic and Gut presets, legato slides and an interim body model.
+
+The **Eco** engine is the Phase 0 waveguide. Slap and snap exciters, the hand slap, the full body and the pickups arrive in Phases 3–4.
 
 ## Building
 
@@ -32,7 +39,9 @@ To build only the DSP library, the tests and the offline renderer (fast, no JUCE
 
 ```sh
 cmake -S . -B build-dsp -DSSN_BUILD_PLUGIN=OFF && cmake --build build-dsp
-./build-dsp/tools/ssn_render_demo demo.wav
+./build-dsp/tools/ssn_render_demo demo.wav 48000 standard steel   # walking line
+./build-dsp/tools/ssn_render_note e1.wav 28 0.9                    # one note + click metric
+./build-dsp/tools/ssn_bench 48000                                  # CPU per string
 ```
 
 ## Licence

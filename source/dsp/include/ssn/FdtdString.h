@@ -49,6 +49,21 @@ public:
     float tensionShare() const noexcept { return tensionTerm; }
 
     bool isActive() const noexcept { return active; }
+
+    /** True when the string is above `fraction` × gap everywhere over the board, nothing is in
+        contact and no external force acts: it cannot reach the board soon. */
+    bool isClearOfBoard (float fraction) const noexcept;
+
+    /** Sine-transform coefficients of u^n and u^{n−1} (one simulation step earlier) for
+        modes 1..M; returns the number of modes written (≤ N − 1). */
+    int projectToModes (float* qNow, float* qPrev, int maxModes) const noexcept;
+
+    /** Sets the state from modal coefficients (as projectToModes) and wakes the string. */
+    void loadFromModes (const float* qNow, const float* qPrev, int numModes) noexcept;
+
+    double getSimulationRate() const noexcept { return simRate; }
+    /** Group delay of the outputs in simulation steps (the decimation filter). */
+    int getOutputDelay() const noexcept { return decim.getDelay(); }
     int getNumPoints() const noexcept { return N; }
     int getOversampling() const noexcept { return os; }
     float getMaxPenetration() const noexcept { return maxPenetration; }

@@ -13,3 +13,11 @@
  #define SSN_SIMD_REDUCE_MAX(var)
  #define SSN_SIMD
 #endif
+
+/** Compiles a hot function twice on x86-64 GCC/Clang (AVX2+FMA and baseline) and picks one
+    at load time. Elsewhere a no-op. */
+#if (defined(__GNUC__) || defined(__clang__)) && defined(__x86_64__) && defined(__ELF__)
+ #define SSN_HOT_CLONES __attribute__ ((target_clones ("arch=x86-64-v3", "default")))
+#else
+ #define SSN_HOT_CLONES
+#endif

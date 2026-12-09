@@ -356,6 +356,33 @@ Each phase ends with a **listening review** and **acceptance criteria**.
   - jazz pizz phrases pass a blind A/B test against reference clips at ≥ 40 % "real" votes;
   - CPU below 1 % of a core per string at 48 kHz (Standard engine).
 
+### Phase 2 — status
+Implementation notes: [`docs/design/string-core.md` §7](design/string-core.md#7-phase-2-c-implementation).
+- [x] `ssn_dsp` string cores (no JUCE types):
+  - `ModalString` (horizontal polarisation);
+  - `FdtdString` (vertical polarisation, stiff string with pointwise IEQ fingerboard barrier, 2× oversampled below 70 kHz);
+  - `HybridString` (shared tension modulation; grid→modal level-of-detail hand-off once the string is clear of the board);
+  - interim `BodyFilter` (body + neck/click path, step priming);
+  - material presets Steel / Synthetic / Gut.
+- [x] Engine: Eco (waveguide) / Standard (hybrid) switch; legato slides on the same string; release damping; velocity → 1.5–8 mm pull.
+- [x] Plugin parameters: Engine, Strings, Pluck Position, Finger Width, Attack Softness, Pull Off Board, Action, Stopped-Note Damping, Legato Slide, Release Decay, Click Level, Tuning, Output (+ Eco Sustain/Brightness). pluginval strictness 10 passes.
+- [x] Tests (21 cases):
+  - tuning < 1 cent: modal < 0.05 c, FDTD < 0.55 c;
+  - T60 ±1.5 dB;
+  - slaps bounded;
+  - fuzz of plucks, slides and palm forces;
+  - hand-off error < −45 dB;
+  - idle and exact zeros;
+  - no heap allocation on the audio path.
+
+  The fuzz covers 144 randomised runs, not 10⁶. A long soak run is still open.
+- [x] Cross-check against the Python prototype hybrid (`research/prototypes/crosscheck_cpp.py`, report `research/data/CPP_CROSSCHECK.txt`):
+  - pizz spectra within 0.1–0.6 dB;
+  - slap spectra within 3.8 dB;
+  - rebound counts and click levels agree.
+- [x] CPU (`ssn_bench`, `research/data/CPP_BENCH_48k.txt`): ≤ 0.75 % of a core per string for a 2 s note at 48 kHz. Attack phase (grid only): 0.7–2.5 %. **Accepted.**
+- [ ] Blind A/B of jazz pizz phrases against reference clips (needs the user's ratings).
+
 ### Phase 3 — Fingerboard collision and slap (≈ 3–4 weeks) ← the defining feature
 - Distributed fingerboard barrier with action height as a parameter.
 - Slap-pull and snap exciters. Pitched clicks emerge from the model; verify that the rebound count and decay match the references.

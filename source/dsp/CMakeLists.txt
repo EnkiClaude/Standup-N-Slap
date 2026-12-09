@@ -3,7 +3,9 @@ add_library(ssn_dsp STATIC
     src/StringAllocator.cpp
     src/BassEngine.cpp
     src/ModalString.cpp
-    src/FdtdString.cpp)
+    src/FdtdString.cpp
+    src/HybridString.cpp
+    src/BodyFilter.cpp)
 target_include_directories(ssn_dsp PUBLIC include)
 target_compile_features(ssn_dsp PUBLIC cxx_std_20)
 if(MSVC)

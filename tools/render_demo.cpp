@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Offline renderer: plays a short walking-bass line through ssn::BassEngine and
 // writes a 24-bit mono WAV. Used for listening reviews and golden renders.
-//   usage: ssn_render_demo out.wav [sampleRate]
+//   usage: ssn_render_demo out.wav [sampleRate] [eco|standard] [steel|synthetic|gut] [pluckAngle]
 #include "ssn/BassEngine.h"
 
 #include <algorithm>
@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <vector>
 
 namespace
@@ -54,6 +55,13 @@ int main (int argc, char** argv)
     ssn::BassEngine engine;
     engine.prepare (fs);
     ssn::EngineParams p;
+    p.mode = (argc > 3 && std::strcmp (argv[3], "eco") == 0) ? ssn::EngineMode::eco : ssn::EngineMode::standard;
+    if (argc > 4)
+        p.material = std::strcmp (argv[4], "gut") == 0         ? ssn::MaterialId::gut
+                     : std::strcmp (argv[4], "synthetic") == 0 ? ssn::MaterialId::synthetic
+                                                               : ssn::MaterialId::steel;
+    if (argc > 5)
+        p.pluckAngle = (float) std::atof (argv[5]);
     p.string.t60Seconds = 2.5f;
     p.string.brightness = 0.55f;
     p.string.pluckPosition = 0.27f;
@@ -80,7 +88,8 @@ int main (int argc, char** argv)
     engine.render (out.data() + pos, (int) (total - pos));
 
     float peak = 1e-9f;
-    for (float v : out) peak = std::fmax (peak, std::fabs (v));
+    for (float v : out) { if (! std::isfinite (v)) { std::puts ("non-finite output"); return 1; } peak = std::fmax (peak, std::fabs (v)); }
+    std::printf ("raw peak %.3f (%.1f dBFS)\n", (double) peak, 20.0 * std::log10 ((double) peak));
     for (float& v : out) v *= 0.7f / peak;
 
     writeWav24 (path, out, fs);

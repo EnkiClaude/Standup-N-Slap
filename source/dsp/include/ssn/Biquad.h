@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#pragma once
+
+#include <cmath>
+
+namespace ssn
+{
+/** Transposed direct-form-II biquad with RBJ designs and steady-state priming. */
+struct Biquad
+{
+    float b0 = 1.0f, b1 = 0.0f, b2 = 0.0f, a1 = 0.0f, a2 = 0.0f;
+    float s1 = 0.0f, s2 = 0.0f;
+
+    enum class Type { lowPass, highPass, bandPass, peak };
+
+    void design (Type type, double fs, double f, double q, double gainDb = 0.0) noexcept
+    {
+        const double w = 2.0 * 3.14159265358979323846 * f / fs;
+        const double cw = std::cos (w), sw = std::sin (w), al = sw / (2.0 * q);
+        double B0 = 1, B1 = 0, B2 = 0, A0 = 1, A1 = 0, A2 = 0;
+        switch (type)
+        {
+            case Type::lowPass:  B0 = (1 - cw) / 2; B1 = 1 - cw; B2 = B0; A0 = 1 + al; A1 = -2 * cw; A2 = 1 - al; break;
+            case Type::highPass: B0 = (1 + cw) / 2; B1 = -(1 + cw); B2 = B0; A0 = 1 + al; A1 = -2 * cw; A2 = 1 - al; break;
+            case Type::bandPass: B0 = al; B1 = 0; B2 = -al; A0 = 1 + al; A1 = -2 * cw; A2 = 1 - al; break; // 0 dB peak
+            case Type::peak:
+            {
+                const double A = std::pow (10.0, gainDb / 40.0);
+                B0 = 1 + al * A; B1 = -2 * cw; B2 = 1 - al * A; A0 = 1 + al / A; A1 = -2 * cw; A2 = 1 - al / A;
+                break;
+            }
+        }
+        b0 = (float) (B0 / A0); b1 = (float) (B1 / A0); b2 = (float) (B2 / A0);
+        a1 = (float) (A1 / A0); a2 = (float) (A2 / A0);
+    }
+
+    void reset() noexcept { s1 = s2 = 0.0f; }
+
+    float process (float x) noexcept
+    {
+        const float y = b0 * x + s1;
+        s1 = b1 * x - a1 * y + s2;
+        s2 = b2 * x - a2 * y;
+        return y;
+    }
+
+    float dcGain() const noexcept { return (b0 + b1 + b2) / (1.0f + a1 + a2); }
+
+    /** Shifts the state as if the input had always included a constant `delta`
+        (so a step in a quasi-static input does not ring). Returns the output shift. */
+    float primeDelta (float delta) noexcept
+    {
+        const float y = dcGain() * delta;
+        const float d2 = b2 * delta - a2 * y;
+        s2 += d2;
+        s1 += b1 * delta - a1 * y + d2;
+        return y;
+    }
+};
+} // namespace ssn

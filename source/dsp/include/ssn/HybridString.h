@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#pragma once
+
+#include "ssn/FdtdString.h"
+#include "ssn/ModalString.h"
+
+namespace ssn
+{
+/** One string of the Standard engine (docs/design/string-core.md): the vertical
+    polarisation (towards the fingerboard) is an FDTD string with the distributed barrier,
+    the horizontal one a modal string. They share Kirchhoff–Carrier tension modulation.
+
+    Level of detail: once the vertical motion has stayed well clear of the board for a while,
+    its state is projected onto modes and it continues as a (much cheaper) modal string,
+    cross-faded over a few ms. A pluck or palm force moves it back onto the grid. */
+class HybridString
+{
+public:
+    void prepare (double sampleRate) noexcept;
+    void reset() noexcept;
+
+    /** Moves the stopping finger. glideSeconds > 0 slides there (legato), else jumps. */
+    void setStop (const StringSetup& setup, float glideSeconds) noexcept;
+
+    void pluck (const PluckParams& p, float gain) noexcept;
+
+    /** Palm / external force on the vertical polarisation (see FdtdString). */
+    void setExternalForce (float position, float width, float newtons) noexcept;
+
+    /** Left hand lifts / damps: adds decay of rate sigma (1/s); 0 removes it. */
+    void setMute (float sigma) noexcept;
+
+    /** Advances one sample. */
+    void tick() noexcept;
+
+    /** Bridge drive for the body: vertical + coupling × horizontal force (N). */
+    float bridgeDrive() const noexcept { return drive; }
+    float contactForce() const noexcept { return contact; }
+    /** Bridge drive implied by the current static displacement (for filter priming). */
+    float staticBridgeDrive() const noexcept;
+
+    bool isActive() const noexcept { return vert.isActive() || vertModal.isActive() || horiz.isActive(); }
+    bool isVerticalOnGrid() const noexcept { return onGrid; }
+    float currentSemitones() const noexcept { return setup.semitones; }
+
+    /** Disables the grid→modal hand-off (for tests and HQ renders). */
+    void setLevelOfDetail (bool enabled) noexcept { lodEnabled = enabled; }
+
+    static constexpr float kHorizontalCoupling = 0.6f;
+
+    ModalString& horizontal() noexcept { return horiz; }
+    FdtdString& vertical() noexcept { return vert; }
+
+private:
+    void applySetup (bool glide) noexcept;
+    void moveToGrid() noexcept;
+    void moveToModes() noexcept;
+
+    ModalString horiz, vertModal;
+    FdtdString vert;
+    StringSetup setup;
+    double fs = 48000.0;
+    float targetSemis = 0.0f, glideStep = 0.0f, drive = 0.0f, contact = 0.0f;
+    int glideCounter = 0;
+    static constexpr int kGlideInterval = 64; // samples between re-configurations during a slide
+
+    bool onGrid = true, lodEnabled = true;
+    int lodCounter = 0, clearSamples = 0, sinceExcite = 0;
+    int fadeLength = 480, fadePos = -1; // ≥ 0 while cross-fading grid → modes
+    static constexpr int kLodInterval = 128;
+};
+} // namespace ssn

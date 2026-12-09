@@ -208,3 +208,87 @@ It contains **no slap**, so the slap-specific conclusions in §2.1 still rest on
 - **No change to the hybrid recommendation.**
 - It raises the priority of two Phase 4 items, the fingerboard radiation path and the two-way string–body coupling.
 - It adds a check on the tension-modulation stiffness of the upper strings in Phase 2.
+
+## 7. Phase 2: C++ implementation
+
+Code: `source/dsp/include/ssn/{StringPhysics,ModalString,FdtdString,HybridString,BodyFilter}.h`.
+
+### 7.1 What was built
+- **Modal horizontal polarisation.**
+  - Exact damped two-pole recursion per mode, arbitrary T60(f) per mode.
+  - Partials f_m = m f0 √(1+Bm²).
+  - Up to 320 modes ≤ min(12 kHz, 0.45 fs).
+- **FDTD vertical polarisation.**
+  - Explicit stiff-string scheme with (σ0, σ1) loss fitted at f0 and max(1 kHz, 8 f0).
+  - Grid h = max(1.15 h_min, ck/λ_target), where h_min includes 25 % tension-modulation headroom.
+  - Runs 2× oversampled when the host is below 70 kHz, with a 31-tap Blackman-windowed-sinc decimator.
+  - Pointwise IEQ barrier: no linear solve.
+- **Shared tension modulation.** ΔT/T = modal share + grid share, one sample behind.
+- **Pluck.** Modal coefficients with a Hann finger and a release low-pass. On the grid the same shape is synthesised by a sine recurrence.
+- **Glides.**
+  - The grid is kept while it stays stable, so pitch slides smoothly.
+  - Otherwise the state is re-sampled on normalised position.
+  - During a slide the string is re-configured every 64 samples.
+- **Priming.** The decimator and the body filter are pre-charged with the step in static bridge force when a pluck is applied (§4.2).
+
+### 7.2 Findings during the port
+1. **Single precision needs the difference form.**
+   - The textbook three-level updates lose the low partials' tuning in float. The coefficient 2 cos ωk carries the pitch in its 6th significant digit.
+   - Measured errors were 4–7 cents on E1 at 96 kHz.
+   - Both cores now integrate v = q[n] − q[n−1] and add it to q. Modal tuning is now < 0.05 cent and FDTD < 0.55 cent.
+2. **Denormals.**
+   - Fast-decaying upper partials drift into the denormal range. Gut/Synthetic renders were 2.5× slower until flush-to-zero was set.
+   - `BassEngine::render` sets FTZ/DAZ itself, so it does not rely on the host.
+3. **ψ must be clamped at ≥ 0.**
+   - The IEQ auxiliary variable ψ = √(2V) can go negative when the string leaves the board.
+   - The next touch then pulls the string *towards* the board, giving sticky, chattering contacts: 25 bursts instead of the prototype's 5.
+   - The prototype already clamped ψ; the port now matches.
+4. **Finger-width definition.**
+   - The prototypes smooth the triangle with a Hann kernel of total width w.
+   - The first port used box² (sinc²), which is twice as wide and gave a 9 dB duller attack.
+   - All Phase 1 fits use the prototype definition, so the port now uses its exact transform sin z / (z(1−(z/π)²)).
+5. **Cost.**
+   - The grid is limited by stability (stiffness), not by bandwidth, so it cannot be made coarser.
+   - Cost reductions:
+     - SIMD pre-check for contact;
+     - fused tension sum;
+     - modulo-free decimator;
+     - an AVX2 clone of the hot loop on x86-64 (`target_clones`).
+   - Together these halved the grid cost to about 2.4 % on open E. That is still above the 1 % budget, which led to item 6.
+6. **Level of detail (new).**
+   - The vertical polarisation only needs the grid while it can reach the board.
+   - The hand-off to the modal core happens when the string has stayed above 40 % of the gap everywhere over the board for 100 ms, at least 150 ms after the excitation.
+   - At hand-off the grid state is projected onto modes with a discrete sine transform.
+   - Each mode is rotated analytically back by the decimator's group delay, so the modal copy continues the *heard* signal.
+   - The two are cross-faded over 10 ms.
+   - Error against a grid-only render is −53 … −59 dB at the hand-off and −42 … −54 dB 0.3 s later. The later drift comes from the different loss models.
+   - A pluck or palm force projects back onto the grid.
+7. **Cross-check against the prototype hybrid.**
+   - Same excitations, same Python mic model.
+   - Pizz: 0.1–0.6 dB spectrum error.
+   - Slap: ≤ 3.8 dB.
+     - Rebounds 3–11 vs 5–12.
+     - Clicks within 3 dB.
+     - Contact durations vary, as expected from §4 (compare statistics, not waveforms).
+   - The C++ glide on E (+26 c) is larger than the prototype hybrid's 0 c. This is because the prototype hybrid simulated its polarisations with separate tensions, while the port shares ΔT/T as designed. +26 c matches the full models and the corpus.
+
+### 7.3 Interim body and click path
+- **Body.** `BodyFilter` reproduces the prototype `mic_model`: 8 body modes, bridge hump, direct path, 4th-order 58 Hz radiation high-pass. It stays in place until Phase 4.
+- **Neck path.** The fingerboard contact force goes through a 4th-order 800 Hz high-pass and four neck resonances [est] at 1.4/2.7/4.8/8.5 kHz, Q 6–7.
+- **Click calibration (provisional).**
+  - At the default level, a full pull-off at maximum velocity gives a click (> 2 kHz, first 30 ms) of −1 … −8 dB re note peak. Measured snap click: −2.5 dB.
+  - A 60 % pull gives about −18 dB.
+  - Phase 3 recalibrates this with real slap/snap exciters.
+- **Peaks.** Hard pull-offs peak around +6 dBFS at 0 dB output, because the click is much spikier than the note. Phase 3 should check the click's crest factor against references and decide on output headroom.
+
+### 7.4 Pizz cross-check against the user recording
+Open A1, Synthetic preset, defaults, compared with `compare_recording.analyse`:
+
+| | Recording | Port |
+|---|---|---|
+| partials 1–4 | 0/−3/−19/−18 dB | 0/−3/−36/−22 dB at the old 0.34 m pluck position |
+| fundamental T60 | 4.4–4.8 s | 3.6–4.2 s |
+| attack click | −27 dB | −32 dB |
+
+- Partial 3 was in a notch because 0.34 m ≈ L/3.
+- The default is now the Phase 1 fit: 0.40 m pluck position and 3 ms release.
