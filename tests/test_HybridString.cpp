@@ -23,7 +23,7 @@ double rms (const std::vector<float>& x, size_t a, size_t b)
 }
 } // namespace
 
-TEST_CASE ("Hybrid string: grid→modal hand-off is inaudible", "[hybrid][lod]")
+TEST_CASE ("Hybrid string: grid-to-modal hand-off is inaudible", "[hybrid][lod]")
 {
     ScopedFlushDenormals ftz;
     const double fs = GENERATE (44100.0, 48000.0, 96000.0);

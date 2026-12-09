@@ -79,7 +79,7 @@ double measureT60 (const std::vector<float>& x, double fs, double f, double t1, 
 }
 } // namespace
 
-TEST_CASE ("Modal string: partials follow f0·m·√(1+Bm²)", "[modal][tuning]")
+TEST_CASE ("Modal string: partials follow f0*m*sqrt(1+B*m^2)", "[modal][tuning]")
 {
     ModalString m;
     m.prepare (48000.0);
