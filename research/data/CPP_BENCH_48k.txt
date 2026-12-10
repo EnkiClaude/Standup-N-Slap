@@ -1,17 +1,18 @@
 fs = 48000 Hz; % of one core per string (2 s of a sustained note)
 string    semis    modes   points   modal% grid-only%    hybrid%
-0             0      150      328     0.30       2.41       0.76
-0             7      100      219     0.20       1.67       0.45
-0            19       50      109     0.12       0.99       0.27
-1             0      123      269     0.25       2.07       0.66
-1             7       82      179     0.18       1.43       0.41
-1            19       41       89     0.10       0.87       0.22
-2             0       98      215     0.20       1.78       0.54
-2             7       65      143     0.14       1.22       0.32
-2            19       32       71     0.06       0.82       0.16
-3             0       79      173     0.18       1.32       0.45
-3             7       52      115     0.11       1.09       0.27
-3            19       26       58     0.06       0.74       0.14
-worst hybrid string (2 s note, level of detail on): 0.76 % of a core
-engine, silent: mic only, no sympathetic 0.33 %; all pickups + sympathetic + EQ/compression 0.83 %
-engine, slap line with hand slaps (all pickups, sympathetic, preamp): 4.67 % of a core
+0             0      150      328     0.39       3.46       1.11
+0             7      100      219     0.29       2.14       0.66
+0            19       50      109     0.20       1.31       0.34
+1             0      123      269     0.41       2.69       0.80
+1             7       82      179     0.22       1.79       0.52
+1            19       41       89     0.12       1.05       0.26
+2             0       98      215     0.26       2.13       0.69
+2             7       65      143     0.19       1.48       0.39
+2            19       32       71     0.08       0.99       0.19
+3             0       79      173     0.23       1.58       0.56
+3             7       52      115     0.14       1.26       0.29
+3            19       26       58     0.06       0.87       0.17
+worst hybrid string (2 s note, level of detail on): 1.11 % of a core
+engine, silent: mic only, no sympathetic 0.47 %; all pickups + sympathetic + EQ/compression 1.07 %
+engine, slap line with hand slaps (all pickups, sympathetic, preamp): 5.80 % of a core
+engine, pizz line: no vibrato 5.65 %, full vibrato 7.01 % of a core
