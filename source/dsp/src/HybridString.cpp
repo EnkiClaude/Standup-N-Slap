@@ -52,9 +52,12 @@ void HybridString::reset() noexcept
 
 void HybridString::applySetup (bool glide) noexcept
 {
-    horiz.configure (setup, false);
-    vertModal.configure (setup, true);
-    vert.configure (setup, glide);
+    appliedOffset = pitchOffset;
+    auto s = setup;
+    s.semitones += appliedOffset;
+    horiz.configure (s, false);
+    vertModal.configure (s, true);
+    vert.configure (s, glide);
 }
 
 void HybridString::setStop (const StringSetup& s, float glideSeconds) noexcept
@@ -160,16 +163,20 @@ void HybridString::setMute (float sigma) noexcept
 
 void HybridString::tick() noexcept
 {
-    if (glideStep != 0.0f && ++glideCounter >= kGlideInterval)
+    const bool offsetMoved = std::abs (pitchOffset - appliedOffset) > 1.0e-4f;
+    if ((glideStep != 0.0f || offsetMoved) && ++glideCounter >= kGlideInterval)
     {
         glideCounter = 0;
-        float s = setup.semitones + glideStep;
-        if ((glideStep > 0.0f && s >= targetSemis) || (glideStep < 0.0f && s <= targetSemis))
+        if (glideStep != 0.0f)
         {
-            s = targetSemis;
-            glideStep = 0.0f;
+            float s = setup.semitones + glideStep;
+            if ((glideStep > 0.0f && s >= targetSemis) || (glideStep < 0.0f && s <= targetSemis))
+            {
+                s = targetSemis;
+                glideStep = 0.0f;
+            }
+            setup.semitones = s;
         }
-        setup.semitones = s;
         applySetup (true);
     }
 

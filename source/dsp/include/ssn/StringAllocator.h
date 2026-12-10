@@ -1,19 +1,64 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 
+#include "ssn/Tuning.h"
+
+#include <array>
+#include <cstdint>
+
 namespace ssn
 {
+/** How notes are placed on strings (docs/PLAN.md §4.1). */
+enum class AllocationPolicy
+{
+    lowestPosition = 0, ///< highest string whose open pitch is at or below the note
+    preferOpen,         ///< stay in position, but open-string pitches use the open string
+    stayInPosition,     ///< keep the left hand where it is (tracks the hand position); stopped notes under the hand beat open strings
+    count
+};
+
+/** What the allocator knows about each string when a note arrives. */
+struct StringState
+{
+    int heldNote = -1;      ///< note held on the string, -1 if none
+    int64_t heldSince = 0;  ///< sample time the held note started
+};
+
 /** Decides which physical string plays a MIDI note.
 
-    Phase-0 policy is "lowest position": the highest string whose open pitch is
-    at or below the note, which keeps the left hand near the scroll the way most
-    walking and slap lines are played. Other policies (prefer open strings, stay
-    in position, MPE channel = string) arrive in Phase 5.
-*/
+    A held string is "busy" for a short chord window after its note started: a second note
+    arriving inside the window is a double stop and goes to another string. After the window
+    a note on the same string is a left-hand move (re-stop or legato slide), which is what
+    the lowest-position rule gives for walking and slap lines. */
 class StringAllocator
 {
 public:
-    /** Returns the string index (0 = E … 3 = G), or -1 if the note is unplayable. */
+    /** Phase-0 rule (stateless): returns the string index (0 = E … 3 = G), or -1 if the
+        note is unplayable. */
     static int stringForNote (int midiNote) noexcept;
+
+    /** True if the note can be stopped on string s. */
+    static bool playableOn (int midiNote, int s) noexcept
+    {
+        const int offset = midiNote - kOpenStringMidi[(size_t) s];
+        return s >= 0 && s < kNumStrings && offset >= 0 && offset <= kMaxSemitonesAboveOpen;
+    }
+
+    void reset() noexcept { handPosition = kDefaultHandPosition; }
+
+    /** Chooses a string. forcedString ≥ 0 (CC-selected, MPE channel) wins when playable.
+        now is the sample time, chordWindow in samples. */
+    int allocate (int midiNote, AllocationPolicy policy, int forcedString,
+                  const std::array<StringState, kNumStrings>& strings, int64_t now, int64_t chordWindow) noexcept;
+
+    /** Left-hand position (semitones above the nut of the first finger), stay-in-position policy. */
+    int getHandPosition() const noexcept { return handPosition; }
+
+    static constexpr int kDefaultHandPosition = 1; ///< half position
+    static constexpr int kHandSpan = 3;
+    static constexpr int kLegatoReach = 5;         ///< semitones a legato note may move along its string            ///< semitones under the hand without shifting
+
+private:
+    int handPosition = kDefaultHandPosition;
 };
 } // namespace ssn

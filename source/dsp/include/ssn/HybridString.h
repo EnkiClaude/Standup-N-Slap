@@ -24,6 +24,15 @@ public:
 
     void pluck (const PluckParams& p, float gain) noexcept;
 
+    /** Expressive pitch offset in semitones on top of the stop (pitch bend, vibrato, MPE).
+        Applied at the slide update rate (every kGlideInterval samples), so it can change
+        every sample without cost. */
+    void setPitchOffset (float semitones) noexcept { pitchOffset = semitones; }
+    float getPitchOffset() const noexcept { return pitchOffset; }
+    /** The sounding pitch (stop + slide + offset) in semitones above the open string. */
+    float soundingSemitones() const noexcept { return setup.semitones + appliedOffset; }
+    bool isSliding() const noexcept { return glideStep > 0.0f || glideStep < 0.0f; }
+
     /** Palm / external force on the vertical polarisation (see FdtdString). */
     void setExternalForce (float position, float width, float newtons) noexcept;
 
@@ -66,6 +75,7 @@ private:
     double fs = 48000.0;
     float targetSemis = 0.0f, glideStep = 0.0f, drive = 0.0f, contact = 0.0f, pickup = 0.0f;
     int glideCounter = 0;
+    float pitchOffset = 0.0f, appliedOffset = 0.0f;
     static constexpr int kGlideInterval = 64; // samples between re-configurations during a slide
 
     bool onGrid = true, lodEnabled = true;

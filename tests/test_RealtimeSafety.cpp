@@ -3,6 +3,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "ssn/BassEngine.h"
+#include "ssn/Performer.h"
 
 #include <atomic>
 #include <cstdlib>
@@ -68,6 +69,65 @@ TEST_CASE ("Audio-thread engine calls never allocate", "[engine][realtime]")
     }
     engine->allNotesOff();
     engine->render (buf.data(), (int) buf.size());
+    counting = false;
+    CHECK (allocations.load() == 0);
+}
+
+TEST_CASE ("Audio-thread performer calls never allocate", "[performer][realtime]")
+{
+    using ssn::PerformanceEvent;
+    auto perf = std::make_unique<ssn::Performer>();
+    perf->prepare (48000.0);
+    std::vector<float> buf (512), fb (512);
+    std::vector<PerformanceEvent> ev;
+    ev.reserve (64);
+
+    allocations = 0;
+    counting = true;
+    for (int groove = 0; groove < (int) ssn::GrooveMode::count; ++groove)
+    {
+        ssn::EngineParams ep;
+        ssn::PerformerParams pp;
+        ep.allocation = (ssn::AllocationPolicy) (groove % 3);
+        ep.legatoStyle = (ssn::LegatoStyle) (groove % 3);
+        pp.groove = (ssn::GrooveMode) groove;
+        pp.humanise = 0.2f * (float) groove;
+        pp.mpe = groove % 2 == 1;
+        perf->setParams (ep, pp);
+        ssn::Transport tr;
+        tr.valid = groove > 1;
+        tr.bpm = 140.0;
+        perf->setTransport (tr);
+        ev.clear();
+        ev.push_back (PerformanceEvent::midi (0, 0xB0, 1, 90));            // mod wheel
+        ev.push_back (PerformanceEvent::midi (10, 0x91, 17, 100));         // scoop key
+        ev.push_back (PerformanceEvent::midi (20, 0x91, 33, 100));
+        ev.push_back (PerformanceEvent::midi (30, 0xE1, 0, 70));           // bend
+        ev.push_back (PerformanceEvent::midi (40, 0xB0, 20, 2));           // string select
+        ev.push_back (PerformanceEvent::midi (50, 0x92, 40, 90));
+        ev.push_back (PerformanceEvent::midi (60, 0xD2, 100));             // pressure
+        ev.push_back (PerformanceEvent::midi (70, 0xB0, 64, 127));         // sustain
+        ev.push_back (PerformanceEvent::midi (80, 0x81, 33, 0));
+        ev.push_back (PerformanceEvent::midi (90, 0x90, 35, 80));          // legato on A
+        ev.push_back (PerformanceEvent::midi (100, 0xC0, 2));              // program: slap
+        ev.push_back (PerformanceEvent::midi (110, 0xB0, 32, 100));        // CC32 articulation
+        PerformanceEvent x;
+        x.time = 120;
+        x.kind = PerformanceEvent::Kind::expression;
+        x.key = 40;
+        x.value = 0.5f;
+        ev.push_back (x);
+        ev.push_back (PerformanceEvent::midi (200, 0x90, 84, 90));         // explicit hand slap
+        ev.push_back (PerformanceEvent::midi (300, 0xB0, 64, 0));
+        ev.push_back (PerformanceEvent::midi (400, 0x91, 18, 100));        // fall key
+        ev.push_back (PerformanceEvent::midi (410, 0x92, 40, 0));
+        ev.push_back (PerformanceEvent::midi (420, 0x80, 35, 0));
+        perf->render (buf.data(), (int) buf.size(), ev.data(), (int) ev.size(), fb.data());
+        for (int i = 0; i < 60; ++i)
+            perf->render (buf.data(), (int) buf.size(), nullptr, 0);
+    }
+    PerformanceEvent off = PerformanceEvent::midi (0, 0xB0, 123, 0);
+    perf->render (buf.data(), (int) buf.size(), &off, 1);
     counting = false;
     CHECK (allocations.load() == 0);
 }

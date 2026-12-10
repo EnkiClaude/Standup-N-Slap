@@ -1,6 +1,7 @@
 add_library(ssn_dsp STATIC
     src/WaveguideString.cpp
     src/StringAllocator.cpp
+    src/Performer.cpp
     src/BassEngine.cpp
     src/ModalString.cpp
     src/FdtdString.cpp

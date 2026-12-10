@@ -35,6 +35,32 @@ namespace ids
     static const juce::ParameterID eqMidFreq  { "eqMidFreq", 4 };
     static const juce::ParameterID eqHigh     { "eqHigh", 4 };
     static const juce::ParameterID compression{ "compression", 4 };
+    // Phase 5: performance layer (version hint 5)
+    static const juce::ParameterID allocation { "stringAllocation", 5 };
+    static const juce::ParameterID stringSel  { "stringByChannel", 5 };
+    static const juce::ParameterID legato     { "legatoStyle", 5 };
+    static const juce::ParameterID vibRate    { "vibratoRate", 5 };
+    static const juce::ParameterID vibDepth   { "vibratoDepth", 5 };
+    static const juce::ParameterID vibDelay   { "vibratoDelay", 5 };
+    static const juce::ParameterID scoop      { "scoopAmount", 5 };
+    static const juce::ParameterID scoopTime  { "scoopTime", 5 };
+    static const juce::ParameterID fall       { "fallAmount", 5 };
+    static const juce::ParameterID fallTime   { "fallTime", 5 };
+    static const juce::ParameterID slideNoise { "slideNoise", 5 };
+    static const juce::ParameterID hammerNoise{ "hammerNoise", 5 };
+    static const juce::ParameterID releaseNoise { "releaseNoise", 5 };
+    static const juce::ParameterID follow     { "followThrough", 5 };
+    static const juce::ParameterID groove     { "slapGroove", 5 };
+    static const juce::ParameterID grooveRate { "grooveRate", 5 };
+    static const juce::ParameterID swing      { "grooveSwing", 5 };
+    static const juce::ParameterID grooveVel  { "grooveVelocity", 5 };
+    static const juce::ParameterID grooveTime { "grooveTiming", 5 };
+    static const juce::ParameterID accent     { "grooveAccent", 5 };
+    static const juce::ParameterID alternate  { "grooveAlternate", 5 };
+    static const juce::ParameterID humanise   { "humanise", 5 };
+    static const juce::ParameterID bendRange  { "bendRange", 5 };
+    static const juce::ParameterID mpe        { "mpe", 5 };
+    static const juce::ParameterID mpeRange   { "mpeBendRange", 5 };
     static const juce::ParameterID sustain    { "sustain", 1 };
     static const juce::ParameterID brightness { "brightness", 1 };
     static const juce::ParameterID tuning     { "tuningA4", 1 };
@@ -75,6 +101,31 @@ StandupNSlapProcessor::StandupNSlapProcessor()
     pEqMidFreq  = raw (ids::eqMidFreq);
     pEqHigh     = raw (ids::eqHigh);
     pCompression= raw (ids::compression);
+    pAllocation = raw (ids::allocation);
+    pStringSel  = raw (ids::stringSel);
+    pLegato     = raw (ids::legato);
+    pVibRate    = raw (ids::vibRate);
+    pVibDepth   = raw (ids::vibDepth);
+    pVibDelay   = raw (ids::vibDelay);
+    pScoop      = raw (ids::scoop);
+    pScoopTime  = raw (ids::scoopTime);
+    pFall       = raw (ids::fall);
+    pFallTime   = raw (ids::fallTime);
+    pSlideNoise = raw (ids::slideNoise);
+    pHammerNoise= raw (ids::hammerNoise);
+    pReleaseNoise = raw (ids::releaseNoise);
+    pFollow     = raw (ids::follow);
+    pGroove     = raw (ids::groove);
+    pGrooveRate = raw (ids::grooveRate);
+    pSwing      = raw (ids::swing);
+    pGrooveVel  = raw (ids::grooveVel);
+    pGrooveTime = raw (ids::grooveTime);
+    pAccent     = raw (ids::accent);
+    pAlternate  = raw (ids::alternate);
+    pHumanise   = raw (ids::humanise);
+    pBendRange  = raw (ids::bendRange);
+    pMpe        = raw (ids::mpe);
+    pMpeRange   = raw (ids::mpeRange);
     pSustain    = raw (ids::sustain);
     pBrightness = raw (ids::brightness);
     pTuning     = raw (ids::tuning);
@@ -154,6 +205,56 @@ juce::AudioProcessorValueTreeState::ParameterLayout StandupNSlapProcessor::creat
     layout.add (std::make_unique<AudioParameterFloat> (ids::eqHigh, "EQ High", NormalisableRange<float> (-12.0f, 12.0f, 0.1f), 0.0f, db));
     layout.add (std::make_unique<AudioParameterFloat> (ids::compression, "Compression",
                                                        NormalisableRange<float> (0.0f, 1.0f), 0.0f, percent));
+    // Performance (Phase 5)
+    auto noiseDb = AudioParameterFloatAttributes().withStringFromValueFunction (
+        [] (float v, int) { return v <= -39.9f ? String ("Off") : String (v, 1) + " dB"; });
+    auto st = AudioParameterFloatAttributes().withLabel ("st");
+    layout.add (std::make_unique<AudioParameterChoice> (ids::allocation, "String Allocation",
+                                                        StringArray { "Lowest Position", "Prefer Open", "Stay in Position" }, 0));
+    layout.add (std::make_unique<AudioParameterBool> (ids::stringSel, "String by MIDI Channel", false));
+    layout.add (std::make_unique<AudioParameterChoice> (ids::legato, "Legato Style",
+                                                        StringArray { "Slide", "Hammer / Pull", "Auto" }, 2));
+    layout.add (std::make_unique<AudioParameterFloat> (ids::vibRate, "Vibrato Rate",
+                                                       NormalisableRange<float> (3.5f, 7.0f), 5.0f,
+                                                       AudioParameterFloatAttributes().withLabel ("Hz")));
+    layout.add (std::make_unique<AudioParameterFloat> (ids::vibDepth, "Vibrato Depth",
+                                                       NormalisableRange<float> (0.0f, 50.0f), 20.0f,
+                                                       AudioParameterFloatAttributes().withLabel ("ct")));
+    layout.add (std::make_unique<AudioParameterFloat> (ids::vibDelay, "Vibrato Delay",
+                                                       NormalisableRange<float> (0.0f, 1.0f), 0.25f, ms));
+    layout.add (std::make_unique<AudioParameterFloat> (ids::scoop, "Scoop Amount", NormalisableRange<float> (0.5f, 5.0f), 2.0f, st));
+    layout.add (std::make_unique<AudioParameterFloat> (ids::scoopTime, "Scoop Time",
+                                                       NormalisableRange<float> (0.03f, 0.3f), 0.1f, ms));
+    layout.add (std::make_unique<AudioParameterFloat> (ids::fall, "Fall-Off Amount", NormalisableRange<float> (1.0f, 12.0f), 5.0f, st));
+    layout.add (std::make_unique<AudioParameterFloat> (ids::fallTime, "Fall-Off Time",
+                                                       NormalisableRange<float> (0.1f, 1.0f), 0.3f, ms));
+    layout.add (std::make_unique<AudioParameterFloat> (ids::slideNoise, "Slide Noise",
+                                                       NormalisableRange<float> (-40.0f, 12.0f, 0.1f), 0.0f, noiseDb));
+    layout.add (std::make_unique<AudioParameterFloat> (ids::hammerNoise, "Hammer Noise",
+                                                       NormalisableRange<float> (-40.0f, 12.0f, 0.1f), 0.0f, noiseDb));
+    layout.add (std::make_unique<AudioParameterFloat> (ids::releaseNoise, "Release Noise",
+                                                       NormalisableRange<float> (-40.0f, 12.0f, 0.1f), 0.0f, noiseDb));
+    layout.add (std::make_unique<AudioParameterFloat> (ids::follow, "Follow-Through",
+                                                       NormalisableRange<float> (0.0f, 1.0f), 0.5f, percent));
+    layout.add (std::make_unique<AudioParameterChoice> (ids::groove, "Slap Groove",
+                                                        StringArray { "Off", "Single", "Double", "Triplet", "Swing" }, 0));
+    layout.add (std::make_unique<AudioParameterChoice> (ids::grooveRate, "Groove Rate",
+                                                        StringArray { "1/2", "1/4", "1/8" }, 1));
+    layout.add (std::make_unique<AudioParameterFloat> (ids::swing, "Groove Swing",
+                                                       NormalisableRange<float> (0.5f, 0.75f), 0.5f, percent));
+    layout.add (std::make_unique<AudioParameterFloat> (ids::grooveVel, "Groove Slap Velocity",
+                                                       NormalisableRange<float> (0.0f, 1.5f), 0.8f, percent));
+    layout.add (std::make_unique<AudioParameterFloat> (ids::grooveTime, "Groove Timing Spread",
+                                                       NormalisableRange<float> (0.0f, 0.015f), 0.004f, ms));
+    layout.add (std::make_unique<AudioParameterBool> (ids::accent, "Groove Accent 2 & 4", true));
+    layout.add (std::make_unique<AudioParameterBool> (ids::alternate, "Groove Palm/Fingers", true));
+    layout.add (std::make_unique<AudioParameterFloat> (ids::humanise, "Humanise",
+                                                       NormalisableRange<float> (0.0f, 1.0f), 0.3f, percent));
+    layout.add (std::make_unique<AudioParameterFloat> (ids::bendRange, "Pitch-Bend Range",
+                                                       NormalisableRange<float> (0.0f, 12.0f, 1.0f), 2.0f, st));
+    layout.add (std::make_unique<AudioParameterBool> (ids::mpe, "MPE", false));
+    layout.add (std::make_unique<AudioParameterFloat> (ids::mpeRange, "MPE Bend Range",
+                                                       NormalisableRange<float> (1.0f, 96.0f, 1.0f), 48.0f, st));
     layout.add (std::make_unique<AudioParameterFloat> (ids::sustain, "Eco Sustain (T60)",
                                                        NormalisableRange<float> (0.3f, 10.0f, 0.0f, 0.5f), 3.0f, seconds));
     layout.add (std::make_unique<AudioParameterFloat> (ids::brightness, "Eco Brightness",
@@ -174,7 +275,10 @@ bool StandupNSlapProcessor::isBusesLayoutSupported (const BusesLayout& layouts) 
 
 void StandupNSlapProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
-    engine.prepare (sampleRate);
+    performer.prepare (sampleRate);
+    events.clear();
+    events.reserve (kMaxEventsPerBatch);
+    numExpressions = 0;
     monoCapacity = juce::jmax (samplesPerBlock, 32);
     mono.allocate ((size_t) monoCapacity, true);
     outputGain.reset (sampleRate, 0.02);
@@ -224,17 +328,96 @@ void StandupNSlapProcessor::updateEngineParams() noexcept
     p.string.fingerWidth   = juce::jlimit (0.0f, 0.15f, p.exciter.fingerWidth / ssn::kScaleLength);
     p.a4Hz           = pTuning->load();
     p.outputGain     = 1.0f; // applied with smoothing in processBlock
-    engine.setParams (p);
+
+    auto noise = [] (std::atomic<float>* v) {
+        const float d = v->load();
+        return d <= -39.9f ? 0.0f : juce::Decibels::decibelsToGain (d);
+    };
+    p.allocation     = (ssn::AllocationPolicy) juce::jlimit (0, (int) ssn::AllocationPolicy::count - 1, (int) pAllocation->load());
+    p.legatoStyle    = (ssn::LegatoStyle) juce::jlimit (0, (int) ssn::LegatoStyle::count - 1, (int) pLegato->load());
+    p.vibratoRate    = pVibRate->load();
+    p.vibratoDepth   = pVibDepth->load();
+    p.vibratoDelay   = pVibDelay->load();
+    p.scoopSemitones = pScoop->load();
+    p.scoopTime      = pScoopTime->load();
+    p.fallSemitones  = pFall->load();
+    p.fallTime       = pFallTime->load();
+    p.slideNoise     = noise (pSlideNoise);
+    p.hammerNoise    = noise (pHammerNoise);
+    p.releaseNoise   = noise (pReleaseNoise);
+    p.followThrough  = pFollow->load();
+
+    ssn::PerformerParams pp;
+    pp.groove        = (ssn::GrooveMode) juce::jlimit (0, (int) ssn::GrooveMode::count - 1, (int) pGroove->load());
+    static constexpr float rates[] = { 2.0f, 1.0f, 0.5f };
+    pp.grooveRate    = rates[juce::jlimit (0, 2, (int) pGrooveRate->load())];
+    pp.grooveSwing   = pSwing->load();
+    pp.grooveVelocity= pGrooveVel->load();
+    pp.grooveTiming  = pGrooveTime->load();
+    pp.grooveAccent  = pAccent->load() > 0.5f;
+    pp.grooveAlternate = pAlternate->load() > 0.5f;
+    pp.humanise      = pHumanise->load();
+    pp.bendRange     = pBendRange->load();
+    pp.mpe           = pMpe->load() > 0.5f;
+    pp.mpeBendRange  = pMpeRange->load();
+    pp.stringSelect  = pStringSel->load() > 0.5f ? ssn::StringSelect::channel : ssn::StringSelect::allocator;
+    performer.setParams (p, pp);
 }
 
-void StandupNSlapProcessor::handleMidi (const juce::MidiMessage& m) noexcept
+void StandupNSlapProcessor::updateTransport() noexcept
 {
-    if (m.isNoteOn())
-        engine.noteOn (m.getNoteNumber(), m.getFloatVelocity());
-    else if (m.isNoteOff())
-        engine.noteOff (m.getNoteNumber());
-    else if (m.isAllNotesOff() || m.isAllSoundOff())
-        engine.allNotesOff();
+    ssn::Transport t;
+    if (auto* ph = getPlayHead())
+    {
+        if (const auto pos = ph->getPosition())
+        {
+            if (const auto bpm = pos->getBpm())
+            {
+                t.bpm = *bpm;
+                t.tempoKnown = true;
+                if (const auto ppq = pos->getPpqPosition())
+                {
+                    t.ppq = *ppq;
+                    t.valid = pos->getIsPlaying();
+                }
+            }
+            if (const auto sig = pos->getTimeSignature())
+            {
+                t.timeSigNumerator = sig->numerator;
+                t.timeSigDenominator = sig->denominator;
+            }
+        }
+    }
+    // Stopped but with a tempo: slaps follow the host tempo, positioned by the plugin's own clock.
+    performer.setTransport (t);
+}
+
+bool StandupNSlapProcessor::supportsDirectEvent (uint16_t spaceId, uint16_t type)
+{
+    return spaceId == CLAP_CORE_EVENT_SPACE_ID && type == CLAP_EVENT_NOTE_EXPRESSION;
+}
+
+void StandupNSlapProcessor::handleDirectEvent (const clap_event_header_t* event, int sampleOffset)
+{
+    if (event->space_id != CLAP_CORE_EVENT_SPACE_ID || event->type != CLAP_EVENT_NOTE_EXPRESSION
+        || numExpressions >= (int) expressions.size())
+        return;
+    const auto* ne = reinterpret_cast<const clap_event_note_expression*> (event);
+    ssn::PerformanceEvent e;
+    switch (ne->expression_id)
+    {
+        case CLAP_NOTE_EXPRESSION_TUNING:     e.expression = ssn::PerformanceEvent::Expression::tuning; break;
+        case CLAP_NOTE_EXPRESSION_VIBRATO:    e.expression = ssn::PerformanceEvent::Expression::vibrato; break;
+        case CLAP_NOTE_EXPRESSION_PRESSURE:   e.expression = ssn::PerformanceEvent::Expression::pressure; break;
+        case CLAP_NOTE_EXPRESSION_BRIGHTNESS: e.expression = ssn::PerformanceEvent::Expression::brightness; break;
+        default: return;
+    }
+    e.kind = ssn::PerformanceEvent::Kind::expression;
+    e.time = juce::jmax (0, (int) event->time - sampleOffset);
+    e.key = (int16_t) ne->key;
+    e.channel = (int16_t) ne->channel;
+    e.value = (float) ne->value;
+    expressions[(size_t) numExpressions++] = e;
 }
 
 void StandupNSlapProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
@@ -243,30 +426,66 @@ void StandupNSlapProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     const int numSamples = buffer.getNumSamples();
     buffer.clear();
 
-    if (numSamples > monoCapacity) // host broke its maximum block size promise
+    if (numSamples > monoCapacity) // host broke its maximum block size promise: keep MIDI state only
     {
+        numExpressions = 0;
         for (const auto meta : midi)
-            handleMidi (meta.getMessage());
+            if (meta.getMessage().isNoteOff() || meta.getMessage().isAllNotesOff())
+            {
+                const auto& m = meta.getMessage();
+                const auto ev = ssn::PerformanceEvent::midi (0, (uint8_t) m.getRawData()[0], (uint8_t) m.getRawData()[1],
+                                                             m.getRawDataSize() > 2 ? (uint8_t) m.getRawData()[2] : 0);
+                performer.render (mono.get(), 0, &ev, 1);
+            }
         return;
     }
 
     updateEngineParams();
+    updateTransport();
     outputGain.setTargetValue (juce::Decibels::decibelsToGain (pOutput->load()));
 
-    // Sample-accurate MIDI: render up to each event, then apply it.
-    int pos = 0;
-    for (const auto meta : midi)
+    // Merge MIDI and CLAP note expressions in time order and let the performer apply them
+    // sample-accurately. Batches keep the event list bounded (no allocation here).
+    auto it = midi.begin();
+    int ei = 0, pos = 0;
+    while (pos < numSamples)
     {
-        const int eventPos = juce::jlimit (0, numSamples, meta.samplePosition);
-        if (eventPos > pos)
+        events.clear();
+        int end = numSamples;
+        for (;;)
         {
-            engine.render (mono.get() + pos, eventPos - pos);
-            pos = eventPos;
+            const int mt = it != midi.end() ? juce::jlimit (0, numSamples - 1, (*it).samplePosition) : numSamples;
+            const int xt = ei < numExpressions ? juce::jlimit (0, numSamples - 1, expressions[(size_t) ei].time) : numSamples;
+            const int t = juce::jmin (mt, xt);
+            if (t >= numSamples)
+                break;
+            if ((int) events.size() >= kMaxEventsPerBatch)
+            {
+                end = juce::jmax (t, pos + 1);
+                break;
+            }
+            if (mt <= xt)
+            {
+                const auto m = (*it).getMessage();
+                ++it;
+                if (m.getRawDataSize() > 3 || m.isSysEx())
+                    continue;
+                auto e = ssn::PerformanceEvent::midi (t - pos, (uint8_t) m.getRawData()[0],
+                                                      m.getRawDataSize() > 1 ? (uint8_t) m.getRawData()[1] : 0,
+                                                      m.getRawDataSize() > 2 ? (uint8_t) m.getRawData()[2] : 0);
+                events.push_back (e);
+            }
+            else
+            {
+                auto e = expressions[(size_t) ei++];
+                e.time = t - pos;
+                events.push_back (e);
+            }
         }
-        handleMidi (meta.getMessage());
+        performer.render (mono.get() + pos, end - pos, events.data(), (int) events.size());
+        pos = end;
     }
-    if (pos < numSamples)
-        engine.render (mono.get() + pos, numSamples - pos);
+    numExpressions = 0;
 
     for (int i = 0; i < numSamples; ++i)
         mono[i] *= outputGain.getNextValue();

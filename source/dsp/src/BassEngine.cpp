@@ -26,6 +26,12 @@ void BassEngine::prepare (double fs)
     pickups.prepare (fs);
     preamp.prepare (fs);
     clack.prepare (fs);
+    bursts.prepare (fs);
+    for (auto& q : squeaks)
+        q.prepare (fs);
+    bendCoef = 1.0f - (float) std::exp (-1.0 / (0.005 * fs));
+    vibCoef = 1.0f - (float) std::exp (-1.0 / (0.03 * fs));
+    speedCoef = 1.0f - (float) std::exp (-1.0 / (0.004 * fs));
     reset();
     setParams (params);
 }
@@ -49,6 +55,17 @@ void BassEngine::reset() noexcept
     pickups.reset();
     preamp.reset();
     clack.reset();
+    bursts.reset();
+    for (auto& q : squeaks)
+        q.reset();
+    for (auto& e : expr)
+        e = {};
+    for (auto& s : hybrid)
+        s.setPitchOffset (0.0f);
+    heldSince.fill (0);
+    allocator.reset();
+    globalBendTarget = globalBend = globalVibratoTarget = globalVibrato = 0.0f;
+    now = 0;
     heldNote.fill (-1);
 }
 
@@ -119,7 +136,61 @@ void BassEngine::raiseMute (size_t s, float sigma) noexcept
     }
 }
 
-void BassEngine::noteOn (int midiNote, float velocity) noexcept
+namespace
+{
+    /** Distance of the stopping finger from the nut, m. */
+    float stopFromNut (float semitones) noexcept
+    {
+        return kScaleLength * (1.0f - std::exp2 (-semitones / 12.0f));
+    }
+
+    // Winding pitch (m) and squeak level of each string material (steel, synthetic, gut) [est].
+    constexpr float kWindingPitch[3] = { 0.0008f, 0.0010f, 0.0015f };
+    constexpr float kSqueakLevel[3] = { 1.0f, 0.6f, 0.15f };
+
+    const NoiseBursts::Spec kHammerTap { 2500.0f, 1.0f, 0.004f, 180.0f, 0.6f, 0.008f };
+    const NoiseBursts::Spec kPullFlick { 1400.0f, 1.2f, 0.003f, 0.0f, 0.0f, 0.01f };
+    const NoiseBursts::Spec kFingerLift { 1800.0f, 0.8f, 0.005f, 120.0f, 0.3f, 0.01f };
+    const NoiseBursts::Spec kRestThump { 350.0f, 0.7f, 0.008f, 110.0f, 1.5f, 0.012f };
+    // Levels at noise parameter 1, set against the note (docs/design/performance.md §3):
+    // tap ≈ −22 dB, finger lift ≈ −30 dB, rest-stroke thump ≈ −28 dB re note peak.
+    constexpr float kTapLevel = 0.6f, kReleaseLevel = 0.12f, kRestLevel = 0.4f;
+    constexpr float kHammerAmplitude = 0.0025f; ///< m at velocity 1 [est]
+    constexpr float kPullAmplitude = 0.002f;    ///< m at velocity 1 [est]
+    constexpr float kRestDelay = 0.012f; ///< s from pluck to the finger landing on the next string
+}
+
+int BassEngine::stringOfNote (int midiNote) const noexcept
+{
+    for (int s = 0; s < kNumStrings; ++s)
+        if (heldNote[(size_t) s] == midiNote)
+            return s;
+    return -1;
+}
+
+void BassEngine::setStringBend (int s, float semitones) noexcept
+{
+    if (s >= 0 && s < kNumStrings)
+        expr[(size_t) s].bendTarget = semitones;
+}
+
+void BassEngine::setNoteBend (int midiNote, float semitones) noexcept
+{
+    setStringBend (stringOfNote (midiNote), semitones);
+}
+
+void BassEngine::setStringVibrato (int s, float amount) noexcept
+{
+    if (s >= 0 && s < kNumStrings)
+        expr[(size_t) s].vibTarget = std::clamp (amount, 0.0f, 1.0f);
+}
+
+void BassEngine::setNoteVibrato (int midiNote, float amount) noexcept
+{
+    setStringVibrato (stringOfNote (midiNote), amount);
+}
+
+void BassEngine::noteOn (int midiNote, float velocity, const NoteOptions& options) noexcept
 {
     velocity = std::clamp (velocity, 0.0f, 1.0f);
     if (midiNote >= midimap::kKeyswitchFirst && midiNote <= midimap::kKeyswitchLast)
@@ -133,44 +204,199 @@ void BassEngine::noteOn (int midiNote, float velocity) noexcept
         return;
     }
 
-    const int s = StringAllocator::stringForNote (midiNote);
+    std::array<StringState, kNumStrings> states;
+    for (size_t i = 0; i < states.size(); ++i)
+        states[i] = { heldNote[i], heldSince[i] };
+    const auto window = (int64_t) (params.chordWindow * sampleRate);
+    const int s = allocator.allocate (midiNote, params.allocation, options.forcedString, states, now, window);
     if (s < 0)
         return;
+    const auto si = (size_t) s;
 
     if (params.mode == EngineMode::eco)
     {
         // Harder plucks: louder, and a narrower effective contact (brighter attack).
         const float amplitude = 0.1f + 0.9f * std::pow (velocity, 1.5f);
         const float widthScale = 1.4f - 0.8f * velocity;
-        eco[(size_t) s].pluck ((float) midiToHz (midiNote, params.a4Hz), amplitude, widthScale);
-        heldNote[(size_t) s] = midiNote;
+        eco[si].pluck ((float) midiToHz (midiNote, params.a4Hz), amplitude, widthScale);
+        heldNote[si] = midiNote;
+        heldSince[si] = now;
         return;
     }
 
-    auto& str = hybrid[(size_t) s];
-    const bool legato = heldNote[(size_t) s] >= 0 && params.glideTime > 0.0f && str.isActive()
-                        && muteSigma[(size_t) s] == 0.0f;
-    str.setStop (makeSetup (s, midiNote), legato ? params.glideTime : 0.0f);
-    heldNote[(size_t) s] = midiNote;
-    if (legato)
-        return; // slide: the left hand moves, the right hand does not pluck again
+    auto& str = hybrid[si];
+    auto& e = expr[si];
+    auto setup = makeSetup (s, midiNote);
+    setup.contactStiffnessScale *= options.variation.stiffness;
 
-    Articulation art = articulation;
+    const int from = heldNote[si];
+    const bool held = from >= 0 && from != midiNote && str.isActive() && muteSigma[si] == 0.0f;
+    auto style = params.legatoStyle;
+    if (style == LegatoStyle::autoStyle)
+        style = std::abs (midiNote - from) <= (int) std::lround (params.hammerMaxInterval) ? LegatoStyle::hammer
+                                                                                            : LegatoStyle::slide;
+    const bool legato = held && (style == LegatoStyle::hammer || params.glideTime > 0.0f);
+    heldNote[si] = midiNote;
+    heldSince[si] = now;
+    e.fall = e.fallStep = 0.0f;
+    e.falling = false;
+    if (legato)
+    {
+        // The left hand moves; the right hand does not pluck again.
+        e.scoop = e.scoopStep = 0.0f;
+        legatoMove (si, from, midiNote, velocity, setup);
+        return;
+    }
+
+    // A new right-hand note: expression starts afresh.
+    e.age = 0;
+    e.lfoPhase = 0.0f;
+    e.lfoRate = options.variation.vibratoRate;
+    e.bendTarget = e.bend = options.bend;
+    e.velocity = velocity;
+    if (options.scoop && params.scoopSemitones > 0.0f)
+    {
+        e.scoop = -params.scoopSemitones;
+        e.scoopStep = params.scoopSemitones / std::max (1.0f, params.scoopTime * (float) sampleRate);
+    }
+    else
+        e.scoop = e.scoopStep = 0.0f;
+    str.setPitchOffset (globalBend + e.bend + e.scoop);
+    str.setStop (setup, 0.0f);
+    e.slidePos = stopFromNut (str.soundingSemitones());
+    e.slideSpeed = 0.0f;
+
+    Articulation art = options.articulation >= 0 && options.articulation < (int) Articulation::count
+                           ? (Articulation) options.articulation
+                           : articulation;
     if ((art == Articulation::pizz || art == Articulation::thumb) && velocity < params.ghostThreshold)
         art = Articulation::ghost;
-    const auto e = makeExcitation (art, std::max (velocity, 0.05f), params.exciter);
+    auto ex = params.exciter;
+    ex.pluckPosition *= options.variation.position;
+    if (options.position > 0.0f)
+        ex.pluckPosition = options.position;
+    ex.fingerWidth *= options.variation.width;
+    ex.releaseTime *= options.variation.release;
+    ex.pullHeight *= options.variation.pull;
+    const auto exc = makeExcitation (art, std::max (velocity, 0.05f), ex);
 
-    muteSigma[(size_t) s] = 0.0f;
-    handMuted[(size_t) s] = false;
+    muteSigma[si] = 0.0f;
+    handMuted[si] = false;
     str.setMute (0.0f);
     // The pulled string pushes on the bridge before it is let go: pre-charge the body.
     const float before = str.staticBridgeDrive();
-    str.pluck (e.pluck, 1.0f);
+    str.pluck (exc.pluck, 1.0f);
     const float step = str.staticBridgeDrive() - before;
     body.primeDelta (step);
     pickups.primeDelta (step);
-    if (e.muteSigma > 0.0f)
-        raiseMute ((size_t) s, e.muteSigma);
+    if (exc.muteSigma > 0.0f)
+        raiseMute (si, exc.muteSigma);
+
+    // Rest stroke: a finger pluck follows through onto the next lower string.
+    if ((art == Articulation::pizz || art == Articulation::thumb || art == Articulation::ghost) && s > 0
+        && params.followThrough > 0.0f)
+    {
+        e.restIn = (int) (kRestDelay * sampleRate);
+        e.restLevel = kRestLevel * params.followThrough * velocity;
+    }
+    else
+        e.restIn = -1;
+}
+
+void BassEngine::legatoMove (size_t s, int fromNote, int toNote, float velocity, const StringSetup& setup) noexcept
+{
+    auto& str = hybrid[s];
+    auto style = params.legatoStyle;
+    if (style == LegatoStyle::autoStyle)
+        style = std::abs (toNote - fromNote) <= (int) std::lround (params.hammerMaxInterval) ? LegatoStyle::hammer
+                                                                                              : LegatoStyle::slide;
+    if (style == LegatoStyle::slide)
+    {
+        str.setStop (setup, params.glideTime);
+        return;
+    }
+
+    str.setStop (setup, 0.0f);
+    auto& e = expr[s];
+    e.slidePos = stopFromNut (str.currentSemitones() + globalBend + e.bend + e.scoop - e.fall); // a jump, not a slide
+    const float open = (float) kOpenStringMidi[s];
+    PluckParams p;
+    p.retain = 1.0f; // the string keeps vibrating; the finger adds a little
+    if (toNote > fromNote)
+    {
+        // Hammer-on: the finger lands on the string just behind the new stop. Near the stop
+        // the string lies almost on the board, so its vertical push is mostly stopped by the
+        // board: what sounds is the sideways part of the blow [est].
+        const float length = kScaleLength * std::exp2 (-((float) toNote - open) / 12.0f);
+        p.position = length - 0.015f;
+        p.width = 0.012f;
+        p.releaseTime = 0.0005f;
+        p.amplitude = kHammerAmplitude * (0.3f + 0.7f * velocity);
+        p.verticalFraction = 0.2f;
+        bursts.trigger (kHammerTap, kTapLevel * params.hammerNoise * (0.3f + 0.7f * velocity));
+    }
+    else
+    {
+        // Pull-off: the leaving finger plucks the string sideways at the old stop.
+        const float length = kScaleLength * std::exp2 (-((float) fromNote - open) / 12.0f);
+        p.position = length - 0.01f;
+        p.width = 0.01f;
+        p.releaseTime = 0.002f;
+        p.amplitude = kPullAmplitude * (0.3f + 0.7f * velocity);
+        p.verticalFraction = 0.1f;
+        bursts.trigger (kPullFlick, kTapLevel * params.hammerNoise * 0.5f * (0.3f + 0.7f * velocity));
+    }
+    const float before = str.staticBridgeDrive();
+    str.pluck (p, 1.0f);
+    const float step = str.staticBridgeDrive() - before;
+    body.primeDelta (step);
+    pickups.primeDelta (step);
+}
+
+void BassEngine::updateExpression (size_t s) noexcept
+{
+    auto& e = expr[s];
+    auto& str = hybrid[s];
+    const float fs = (float) sampleRate;
+    e.bend += bendCoef * (e.bendTarget - e.bend);
+    e.vib += vibCoef * (e.vibTarget - e.vib);
+    if (e.scoopStep != 0.0f)
+    {
+        e.scoop += e.scoopStep;
+        if (e.scoop >= 0.0f)
+            e.scoop = e.scoopStep = 0.0f;
+    }
+    if (e.falling)
+    {
+        e.fall += e.fallStep;
+        if (e.fall >= e.fallTarget)
+        {
+            e.fall = e.fallTarget;
+            e.falling = false;
+            raiseMute (s, 6.9078f / std::max (params.releaseMuteT60, 0.01f));
+        }
+    }
+    // The finger slides with the stop, scoops, falls and bends (not with vibrato: it rocks).
+    const float slideSemis = str.currentSemitones() + globalBend + e.bend + e.scoop - e.fall;
+    float offset = globalBend + e.bend + e.scoop - e.fall;
+
+    const float amount = std::max (globalVibrato, e.vib);
+    if (amount > 1.0e-4f && params.vibratoDepth > 0.0f)
+    {
+        const float t = (float) e.age / fs - params.vibratoDelay;
+        const float env = std::clamp (t / 0.3f, 0.0f, 1.0f);
+        if (env > 0.0f)
+            offset += 0.01f * params.vibratoDepth * amount * env * std::sin (e.lfoPhase);
+        e.lfoPhase += 6.2831853f * params.vibratoRate * e.lfoRate / fs;
+        if (e.lfoPhase > 6.2831853f)
+            e.lfoPhase -= 6.2831853f;
+    }
+    str.setPitchOffset (offset);
+    ++e.age;
+
+    const float x = stopFromNut (slideSemis);
+    e.slideSpeed += speedCoef * ((x - e.slidePos) * fs - e.slideSpeed);
+    e.slidePos = x;
 }
 
 void BassEngine::handSlap (HandPart part, float velocity) noexcept
@@ -193,7 +419,7 @@ void BassEngine::handSlap (HandPart part, float velocity) noexcept
     clack.trigger (spec, 0.3f + 0.7f * velocity);
 }
 
-void BassEngine::noteOff (int midiNote) noexcept
+void BassEngine::noteOff (int midiNote, bool fall) noexcept
 {
     for (size_t s = 0; s < heldNote.size(); ++s)
     {
@@ -201,9 +427,23 @@ void BassEngine::noteOff (int midiNote) noexcept
             continue;
         heldNote[s] = -1;
         if (params.mode == EngineMode::eco)
+        {
             eco[s].release();
-        else
-            raiseMute (s, 6.9078f / std::max (params.releaseMuteT60, 0.01f));
+            continue;
+        }
+        auto& e = expr[s];
+        const bool stopped = hybrid[s].currentSemitones() > 0.5f;
+        if (fall && params.fallSemitones > 0.0f && hybrid[s].isActive() && muteSigma[s] == 0.0f)
+        {
+            // Fall-off: the finger slides down, then lets go (updateExpression mutes at the end).
+            e.falling = true;
+            e.fallTarget = std::min (params.fallSemitones, hybrid[s].currentSemitones() + 12.0f);
+            e.fallStep = params.fallSemitones / std::max (1.0f, params.fallTime * (float) sampleRate);
+            continue;
+        }
+        raiseMute (s, 6.9078f / std::max (params.releaseMuteT60, 0.01f));
+        if (hybrid[s].isActive())
+            bursts.trigger (kFingerLift, kReleaseLevel * params.releaseNoise * std::sqrt (e.velocity) * (stopped ? 1.0f : 0.5f));
     }
 }
 
@@ -215,6 +455,8 @@ void BassEngine::allNotesOff() noexcept
         raiseMute (s, 6.9078f / 0.05f);
         handMuted[s] = true;
         heldNote[s] = -1;
+        expr[s].falling = false;
+        expr[s].restIn = -1;
     }
 }
 
@@ -233,15 +475,20 @@ void BassEngine::render (float* out, int numSamples, float* fingerboardPickup) n
             if (fingerboardPickup != nullptr)
                 fingerboardPickup[i] = 0.0f;
         }
+        now += numSamples;
         return;
     }
 
     pickups.setAlwaysFingerboard (fingerboardPickup != nullptr);
     const float gc = kClackGain * params.handSlapLevel;
     constexpr float pi = 3.14159265358979f;
-    for (int i = 0; i < numSamples; ++i)
+    const auto mat = (size_t) params.material;
+    const float squeakLevel = kSqueakLevel[mat] * params.slideNoise;
+    for (int i = 0; i < numSamples; ++i, ++now)
     {
-        float drive = 0.0f, contact = 0.0f, velocity = 0.0f;
+        globalBend += bendCoef * (globalBendTarget - globalBend);
+        globalVibrato += vibCoef * (globalVibratoTarget - globalVibrato);
+        float drive = 0.0f, contact = 0.0f, velocity = 0.0f, hands = 0.0f;
         for (size_t s = 0; s < hybrid.size(); ++s)
         {
             auto& str = hybrid[s];
@@ -260,11 +507,30 @@ void BassEngine::render (float* out, int numSamples, float* fingerboardPickup) n
                 if (p.pos > p.length && p.pos > p.muteAt)
                     p.active = false;
             }
+            auto& e = expr[s];
+            if (e.restIn >= 0 && e.restIn-- == 0)
+            {
+                // The plucking finger comes to rest on the next lower string.
+                const size_t t = s - 1;
+                if (heldNote[t] < 0)
+                {
+                    raiseMute (t, 6.9078f / 0.08f);
+                    handMuted[t] = true;
+                }
+                bursts.trigger (kRestThump, e.restLevel);
+            }
             // Silent strings resonate sympathetically; a sounding one is the physical model's job.
             const bool active = str.isActive();
             sympathetic.setEnabled ((int) s, ! active && ! handMuted[s]);
             if (! active)
+            {
+                squeaks[s].setSpeed (0.0f, kWindingPitch[mat], 0.0f);
+                hands += squeaks[s].process();
                 continue;
+            }
+            updateExpression (s);
+            squeaks[s].setSpeed (e.slideSpeed, kWindingPitch[mat], muteSigma[s] > 50.0f ? 0.0f : squeakLevel);
+            hands += squeaks[s].process();
             str.tick();
             drive += str.bridgeDrive();
             contact += str.contactForce();
@@ -274,7 +540,7 @@ void BassEngine::render (float* out, int numSamples, float* fingerboardPickup) n
         const auto y = body.process (drive, contact);
         const float click = kClickCeiling * std::tanh (y.neck * kNeckScale / kClickCeiling);
         const float bodyOut = y.body * kStandardGain;
-        const float slap = clack.process() * gc;
+        const float slap = clack.process() * gc + kSqueakGain * hands + kBurstGain * bursts.process();
 
         PickupInputs in;
         in.mic = bodyOut + click + slap;

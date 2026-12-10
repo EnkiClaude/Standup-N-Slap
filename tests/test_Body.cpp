@@ -159,6 +159,7 @@ TEST_CASE ("Body: floor shelf raises the low end only", "[body]")
     const double fs = 48000.0;
     EngineParams p, q;
     p.sympathetic = q.sympathetic = 0.0f;
+    p.followThrough = q.followThrough = 0.0f; // no rest-stroke thump
     q.floorDb = 6.0f;
     const auto x = render (p, fs, 33, 0.6f), y = render (q, fs, 33, 0.6f);
     const auto pre = (size_t) (0.05 * fs), n = (size_t) (0.5 * fs);
@@ -177,6 +178,7 @@ TEST_CASE ("Sympathetic strings ring after a note is damped", "[body][sympatheti
     // G2 on the open G string: its 3rd partial (294 Hz) meets the open D string's 4th.
     EngineParams on, off;
     off.sympathetic = 0.0f;
+    on.followThrough = off.followThrough = 0.0f; // a rest stroke would damp the D string
     const auto a = render (on, fs, 43, 0.8f, 1.0, 1.0), b = render (off, fs, 43, 0.8f, 1.0, 1.0);
     const auto pre = (size_t) (0.05 * fs), rel = pre + (size_t) fs;
     const double notePeak = peak (a, 0, rel);

@@ -12,3 +12,6 @@ target_link_libraries(ssn_render_string PRIVATE ssn_dsp)
 
 add_executable(ssn_soak soak.cpp)
 target_link_libraries(ssn_soak PRIVATE ssn_dsp)
+
+add_executable(ssn_render_midi render_midi.cpp)
+target_link_libraries(ssn_render_midi PRIVATE ssn_dsp)

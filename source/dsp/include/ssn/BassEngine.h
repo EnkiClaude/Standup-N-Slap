@@ -3,6 +3,7 @@
 
 #include "ssn/BodyModel.h"
 #include "ssn/Exciters.h"
+#include "ssn/HandNoise.h"
 #include "ssn/HybridString.h"
 #include "ssn/Pickups.h"
 #include "ssn/Preamp.h"
@@ -13,6 +14,7 @@
 #include "ssn/WaveguideString.h"
 
 #include <array>
+#include <cstdint>
 
 namespace ssn
 {
@@ -32,6 +34,32 @@ namespace midimap
     }
 }
 
+/** What a legato note (a new note on a string that is still held) does. */
+enum class LegatoStyle
+{
+    slide = 0,  ///< the stopping finger slides (glideTime; 0 = re-pluck)
+    hammer,     ///< hammer-on going up, pull-off going down
+    autoStyle,  ///< hammer / pull-off up to hammerMaxInterval, slide beyond
+    count
+};
+
+/** Small per-note variations (multipliers, 1 = none), from the humaniser. */
+struct NoteVariation
+{
+    float position = 1.0f, width = 1.0f, release = 1.0f, pull = 1.0f, stiffness = 1.0f, vibratoRate = 1.0f;
+};
+
+/** Per-note choices made by the performance layer. */
+struct NoteOptions
+{
+    int forcedString = -1;    ///< CC-selected / MPE channel string, -1 = allocator decides
+    int articulation = -1;    ///< -1 = current articulation (keyswitch / parameter)
+    bool scoop = false;       ///< start below the note and slide up into it
+    float position = -1.0f;   ///< m from the bridge, overrides the pluck position (MPE timbre); < 0 = off
+    float bend = 0.0f;        ///< initial per-note bend, semitones (MPE / note expression)
+    NoteVariation variation;
+};
+
 struct EngineParams
 {
     EngineMode mode = EngineMode::standard;
@@ -49,6 +77,23 @@ struct EngineParams
     float ghostThreshold  = 0.1f;   ///< velocities below this play ghost notes (pizz/thumb)
     float handSlapLevel   = 1.0f;   ///< clack residual level, linear
     float handSlapMute    = 1.0f;   ///< 0..1, how firmly the hand slap mutes the strings
+
+    // Performance (Phase 5)
+    AllocationPolicy allocation = AllocationPolicy::lowestPosition;
+    LegatoStyle legatoStyle  = LegatoStyle::autoStyle;
+    float hammerMaxInterval = 2.0f;  ///< semitones, auto legato style
+    float chordWindow     = 0.03f;   ///< s, notes this close together are double stops
+    float vibratoRate     = 5.0f;    ///< Hz
+    float vibratoDepth    = 20.0f;   ///< cents at full mod wheel / pressure
+    float vibratoDelay    = 0.25f;   ///< s after the note starts before vibrato fades in
+    float scoopSemitones  = 2.0f;
+    float scoopTime       = 0.1f;    ///< s
+    float fallSemitones   = 5.0f;
+    float fallTime        = 0.3f;    ///< s
+    float slideNoise      = 1.0f;    ///< winding squeak level, linear (1 = calibrated)
+    float hammerNoise     = 1.0f;    ///< finger-tap level of hammer-ons / pull-offs, linear
+    float releaseNoise    = 1.0f;    ///< finger-lift noise level, linear
+    float followThrough   = 0.5f;    ///< 0..1, rest stroke: the plucking finger lands on the next lower string
 
     // Body, pickups and preamp (Phase 4)
     float floorDb         = 0.0f;   ///< end-pin / floor coupling, low shelf at 120 Hz
@@ -74,9 +119,23 @@ public:
     void setParams (const EngineParams& p) noexcept;
 
     /** velocity 0..1. Keyswitch and hand-slap notes are handled here too (see midimap). */
-    void noteOn (int midiNote, float velocity) noexcept;
-    void noteOff (int midiNote) noexcept;
+    void noteOn (int midiNote, float velocity) noexcept { noteOn (midiNote, velocity, NoteOptions {}); }
+    void noteOn (int midiNote, float velocity, const NoteOptions& options) noexcept;
+    /** fall: the stopping finger slides down the string before it lets go (fall-off). */
+    void noteOff (int midiNote, bool fall = false) noexcept;
     void allNotesOff() noexcept;
+
+    /** Pitch expression, smoothed per sample (Standard engine). Global bend applies to every
+        sounding string, string/note bends to one string (MPE, CLAP note expressions). */
+    void setPitchBend (float semitones) noexcept { globalBendTarget = semitones; }
+    void setStringBend (int stringIndex, float semitones) noexcept;
+    void setNoteBend (int midiNote, float semitones) noexcept;
+    /** Vibrato amount 0..1 (mod wheel, aftertouch, pressure); the larger of global and string wins. */
+    void setVibrato (float amount) noexcept { globalVibratoTarget = amount; }
+    void setStringVibrato (int stringIndex, float amount) noexcept;
+    void setNoteVibrato (int midiNote, float amount) noexcept;
+    /** String holding midiNote, or -1. */
+    int stringOfNote (int midiNote) const noexcept;
 
     /** Plays a hand slap on all strings (Standard engine). */
     void handSlap (HandPart part, float velocity) noexcept;
@@ -90,6 +149,11 @@ public:
     int heldNoteOnString (int stringIndex) const noexcept { return heldNote[(size_t) stringIndex]; }
     bool isStringActive (int stringIndex) const noexcept;
     HybridString& hybridString (int i) noexcept { return hybrid[(size_t) i]; }
+    /** Current expressive pitch offset of a string (bend + vibrato + scoop/fall), semitones. */
+    float pitchOffset (int stringIndex) const noexcept { return hybrid[(size_t) stringIndex].getPitchOffset(); }
+    int handPosition() const noexcept { return allocator.getHandPosition(); }
+    /** Samples rendered since prepare/reset. */
+    int64_t sampleTime() const noexcept { return now; }
 
     /** Output scale of the Standard engine (bridge newtons → full scale). Calibrated in
         Phase 4 so a pizz at velocity 0.8 peaks near −12 dBFS through the microphone with
@@ -105,10 +169,31 @@ public:
     static constexpr float kClickCeiling = 0.5f;
     /** Clack residual scale at handSlapLevel = 1. */
     static constexpr float kClackGain = 0.25f;
+    /** Left-hand noise scales at level 1 [est; set by ear against the note, docs/design/performance.md]. */
+    static constexpr float kSqueakGain = 0.005f;
+    static constexpr float kBurstGain = 0.02f;
 
 private:
     StringSetup makeSetup (int stringIndex, int midiNote) const noexcept;
     void raiseMute (size_t s, float sigma) noexcept;
+    void legatoMove (size_t s, int fromNote, int toNote, float velocity, const StringSetup& setup) noexcept;
+    void updateExpression (size_t s) noexcept;
+
+    /** Per-string expression state. */
+    struct Expression
+    {
+        float bendTarget = 0.0f, bend = 0.0f;
+        float vibTarget = 0.0f, vib = 0.0f;
+        float scoop = 0.0f, scoopStep = 0.0f;  ///< semitones (≤ 0) moving up to 0
+        float fall = 0.0f, fallStep = 0.0f, fallTarget = 0.0f; ///< semitones down
+        bool falling = false;
+        float lfoPhase = 0.0f, lfoRate = 1.0f;
+        int64_t age = 0;                       ///< samples since the note started
+        float slidePos = 0.0f, slideSpeed = 0.0f; ///< finger position from the nut (m), speed (m/s)
+        float velocity = 0.0f;                 ///< of the last note
+        int restIn = -1;                       ///< samples until the follow-through lands on the next string
+        float restLevel = 0.0f;
+    };
 
     struct Pulse
     {
@@ -128,6 +213,14 @@ private:
     Pickups pickups;
     Preamp preamp;
     HandSlapNoise clack;
+    NoiseBursts bursts;
+    std::array<SlideSqueak, kNumStrings> squeaks;
+    std::array<Expression, kNumStrings> expr;
+    std::array<int64_t, kNumStrings> heldSince {};
+    StringAllocator allocator;
+    float globalBendTarget = 0.0f, globalBend = 0.0f, globalVibratoTarget = 0.0f, globalVibrato = 0.0f;
+    float bendCoef = 0.0f, vibCoef = 0.0f, speedCoef = 0.0f;
+    int64_t now = 0;
     std::array<int, kNumStrings> heldNote { -1, -1, -1, -1 };
     EngineParams params;
     Articulation articulation = Articulation::pizz;

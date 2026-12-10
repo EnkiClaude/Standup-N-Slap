@@ -63,6 +63,21 @@ int main (int argc, char** argv)
             p.preamp.midHz = 100.0f + 2900.0f * u (rng);
             p.preamp.highDb = -12.0f + 24.0f * u (rng);
             p.preamp.compression = u (rng);
+            // Phase 5: performance
+            p.allocation = (ssn::AllocationPolicy) (rng() % 3);
+            p.legatoStyle = (ssn::LegatoStyle) (rng() % 3);
+            p.hammerMaxInterval = 5.0f * u (rng);
+            p.vibratoRate = 3.5f + 3.5f * u (rng);
+            p.vibratoDepth = 50.0f * u (rng);
+            p.vibratoDelay = u (rng);
+            p.scoopSemitones = 0.5f + 4.5f * u (rng);
+            p.scoopTime = 0.03f + 0.27f * u (rng);
+            p.fallSemitones = 1.0f + 11.0f * u (rng);
+            p.fallTime = 0.1f + 0.9f * u (rng);
+            p.slideNoise = 4.0f * u (rng);
+            p.hammerNoise = 4.0f * u (rng);
+            p.releaseNoise = 4.0f * u (rng);
+            p.followThrough = u (rng);
             // The output's soft ceiling maps even ±inf to ±1: render at −40 dB so a runaway
             // still shows (worst peak is reported ×100, i.e. at 0 dB output gain).
             p.outputGain = 0.01f;
@@ -75,14 +90,29 @@ int main (int argc, char** argv)
             {
                 const float r = u (rng);
                 const float vel = u (rng);
-                if (r < 0.6f)
+                if (r < 0.45f)
                     e.noteOn (28 + (int) (rng() % 40), vel);
+                else if (r < 0.6f)
+                {
+                    ssn::NoteOptions o;
+                    o.forcedString = (int) (rng() % 5) - 1;
+                    o.scoop = u (rng) < 0.5f;
+                    o.position = u (rng) < 0.3f ? 0.15f + 0.45f * u (rng) : -1.0f;
+                    o.bend = u (rng) < 0.2f ? -2.0f + 4.0f * u (rng) : 0.0f;
+                    o.variation = { 0.95f + 0.1f * u (rng), 0.95f + 0.1f * u (rng), 0.95f + 0.1f * u (rng),
+                                    0.95f + 0.1f * u (rng), 0.95f + 0.1f * u (rng), 0.95f + 0.1f * u (rng) };
+                    e.noteOn (28 + (int) (rng() % 40), vel, o);
+                    e.setPitchBend (u (rng) < 0.5f ? 0.0f : -12.0f + 24.0f * u (rng));
+                    e.setVibrato (u (rng));
+                    e.setStringBend ((int) (rng() % 4), -2.0f + 4.0f * u (rng));
+                    e.setStringVibrato ((int) (rng() % 4), u (rng));
+                }
                 else if (r < 0.7f)
                     e.noteOn (12 + (int) (rng() % 5), 1.0f);
                 else if (r < 0.85f)
                     e.noteOn (84 + (int) (rng() % 5), vel);
                 else if (r < 0.97f)
-                    e.noteOff (28 + (int) (rng() % 40));
+                    e.noteOff (28 + (int) (rng() % 40), u (rng) < 0.3f);
                 else
                     e.allNotesOff();
                 const int blocks = 1 + (int) (rng() % 20);

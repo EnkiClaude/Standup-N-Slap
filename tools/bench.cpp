@@ -73,10 +73,11 @@ int main (int argc, char** argv)
 
     // Phase 4: the fixed per-sample cost of body, sympathetic strings, pickups and preamp
     // (no string sounding), and a whole engine playing a slap line.
-    auto engineCost = [fs] (const EngineParams& p, bool play) {
+    auto engineCost = [fs] (const EngineParams& p, bool play, float vibrato = 0.0f) {
         BassEngine e;
         e.prepare (fs);
         e.setParams (p);
+        e.setVibrato (vibrato);
         std::vector<float> buf (256);
         const int blocks = (int) (4.0 * fs / 256.0);
         const auto t0 = std::chrono::steady_clock::now();
@@ -106,5 +107,11 @@ int main (int argc, char** argv)
     slap.articulation = Articulation::slap;
     std::printf ("engine, slap line with hand slaps (all pickups, sympathetic, preamp): %.2f %% of a core\n",
                  engineCost (slap, true));
+    // Phase 5: vibrato re-configures the sounding strings every 64 samples.
+    EngineParams vib = full;
+    vib.vibratoDelay = 0.0f;
+    vib.releaseMuteT60 = 2.0f;
+    std::printf ("engine, pizz line: no vibrato %.2f %%, full vibrato %.2f %% of a core\n",
+                 engineCost (vib, true, 0.0f), engineCost (vib, true, 1.0f));
     return 0;
 }
