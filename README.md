@@ -10,14 +10,24 @@ An open-source, physically modelled upright (double) bass instrument plugin in *
 - [Development plan](docs/PLAN.md)
 - [Research summary & sources](docs/RESEARCH.md)
 
-**Status:** Phase 2 (core string engine). The **Standard** engine is a physical hybrid string on each of the four strings:
+**Status:** Phase 4 (body, sympathetic strings, pickups) done; Phase 5 (performance layer) next. The **Standard** engine is a physical hybrid string on each of the four strings:
 
 - the vertical polarisation is a finite-difference string that can hit a distributed fingerboard;
 - the horizontal polarisation is modal;
 - the two share tension modulation (pitch glide);
-- it has Steel, Synthetic and Gut presets, legato slides and an interim body model.
+- it has Steel, Synthetic and Gut presets and legato slides.
 
-Techniques (Phase 3): pizz, thumb, slap pull, snap and ghost notes; hand slaps with palm, fingers or heel. The slap click comes from the string physically hitting the fingerboard. The **Eco** engine is the Phase 0 waveguide. The full body, bridge coupling and pickups arrive in Phase 4.
+Techniques (Phase 3): pizz, thumb, slap pull, snap and ghost notes; hand slaps with palm, fingers or heel. The slap click comes from the string physically hitting the fingerboard.
+
+Body and recording chain (Phase 4, [design notes](docs/design/body-pickups.md)):
+
+- a modal body (A0 air mode, B1−/B1+, T1, C3 and dense high-frequency modes) whose spectrum is fitted to recorded pizz notes: within ±3 dB from 40 Hz to 5 kHz;
+- the missing fundamental of the low notes, and a **Floor Coupling** shelf for the end pin;
+- **sympathetic strings**: the open strings that are not being played ring along;
+- pickups you can blend: **Mic**, **Piezo** (Bridge Foot, Bridge Wing or Adjuster), **Magnetic** (steel strings only) and **Fingerboard** (the slap clack);
+- a preamp with a three-band EQ (sweepable mid), **Compression** and a soft output ceiling.
+
+The **Eco** engine is the Phase 0 waveguide.
 
 ### Playing it (MIDI, scientific pitch names)
 

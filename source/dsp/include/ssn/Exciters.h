@@ -30,7 +30,7 @@ struct ExciterSettings
 {
     float pluckPosition = 0.40f; ///< m from the bridge (pizz / thumb / ghost)
     float fingerWidth   = 0.04f; ///< m
-    float releaseTime   = 0.003f; ///< s (pizz)
+    float releaseTime   = 0.0012f; ///< s (pizz); fitted to the corpus attack centroid (Phase 4)
     float pluckAngle    = 0.15f; ///< vertical fraction of a soft pizz
     float pullHeight    = 1.0f;  ///< × slap / snap pull height
     float ghostT60      = 0.06f; ///< s

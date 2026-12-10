@@ -11,7 +11,8 @@ add_executable(ssn_tests
     test_StringCores.cpp
     test_HybridString.cpp
     test_RealtimeSafety.cpp
-    test_Slap.cpp)
+    test_Slap.cpp
+    test_Body.cpp)
 target_link_libraries(ssn_tests PRIVATE ssn_dsp Catch2::Catch2WithMain)
 
 include(Catch)

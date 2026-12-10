@@ -22,6 +22,19 @@ namespace ids
     static const juce::ParameterID hsLevel    { "handSlapLevel", 3 };
     static const juce::ParameterID hsMute     { "handSlapMute", 3 };
     static const juce::ParameterID ghost      { "ghostThreshold", 3 };
+    // Phase 4: body, pickups, preamp (version hint 4)
+    static const juce::ParameterID floorDb    { "floorCoupling", 4 };
+    static const juce::ParameterID sympathetic{ "sympathetic", 4 };
+    static const juce::ParameterID micLevel   { "micLevel", 4 };
+    static const juce::ParameterID piezoLevel { "piezoLevel", 4 };
+    static const juce::ParameterID piezoType  { "piezoType", 4 };
+    static const juce::ParameterID magLevel   { "magneticLevel", 4 };
+    static const juce::ParameterID fbLevel    { "fingerboardLevel", 4 };
+    static const juce::ParameterID eqLow      { "eqLow", 4 };
+    static const juce::ParameterID eqMid      { "eqMid", 4 };
+    static const juce::ParameterID eqMidFreq  { "eqMidFreq", 4 };
+    static const juce::ParameterID eqHigh     { "eqHigh", 4 };
+    static const juce::ParameterID compression{ "compression", 4 };
     static const juce::ParameterID sustain    { "sustain", 1 };
     static const juce::ParameterID brightness { "brightness", 1 };
     static const juce::ParameterID tuning     { "tuningA4", 1 };
@@ -50,6 +63,18 @@ StandupNSlapProcessor::StandupNSlapProcessor()
     pHsLevel    = raw (ids::hsLevel);
     pHsMute     = raw (ids::hsMute);
     pGhost      = raw (ids::ghost);
+    pFloor      = raw (ids::floorDb);
+    pSympathetic= raw (ids::sympathetic);
+    pMic        = raw (ids::micLevel);
+    pPiezo      = raw (ids::piezoLevel);
+    pPiezoType  = raw (ids::piezoType);
+    pMagnetic   = raw (ids::magLevel);
+    pFingerboard= raw (ids::fbLevel);
+    pEqLow      = raw (ids::eqLow);
+    pEqMid      = raw (ids::eqMid);
+    pEqMidFreq  = raw (ids::eqMidFreq);
+    pEqHigh     = raw (ids::eqHigh);
+    pCompression= raw (ids::compression);
     pSustain    = raw (ids::sustain);
     pBrightness = raw (ids::brightness);
     pTuning     = raw (ids::tuning);
@@ -77,7 +102,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout StandupNSlapProcessor::creat
     layout.add (std::make_unique<AudioParameterFloat> (ids::finger, "Finger Width",
                                                        NormalisableRange<float> (0.005f, 0.12f), 0.04f, cm));
     layout.add (std::make_unique<AudioParameterFloat> (ids::softness, "Attack Softness",
-                                                       NormalisableRange<float> (0.0005f, 0.012f, 0.0f, 0.5f), 0.003f, ms));
+                                                       NormalisableRange<float> (0.0005f, 0.012f, 0.0f, 0.5f), 0.0012f, ms));
     layout.add (std::make_unique<AudioParameterFloat> (ids::angle, "Pull Off Board",
                                                        NormalisableRange<float> (0.0f, 1.0f), 0.15f, percent));
     layout.add (std::make_unique<AudioParameterChoice> (ids::technique, "Technique",
@@ -103,6 +128,32 @@ juce::AudioProcessorValueTreeState::ParameterLayout StandupNSlapProcessor::creat
                                                        NormalisableRange<float> (0.03f, 2.0f, 0.0f, 0.4f), 0.15f, seconds));
     layout.add (std::make_unique<AudioParameterFloat> (ids::neck, "Click Level",
                                                        NormalisableRange<float> (-40.0f, 12.0f, 0.1f), 0.0f, db));
+    // Body and pickups. Pickup levels at the bottom of their range (−60 dB) switch the pickup off.
+    auto pickupDb = AudioParameterFloatAttributes().withStringFromValueFunction (
+        [] (float v, int) { return v <= -59.9f ? String ("Off") : String (v, 1) + " dB"; });
+    layout.add (std::make_unique<AudioParameterFloat> (ids::floorDb, "Floor Coupling",
+                                                       NormalisableRange<float> (-6.0f, 9.0f, 0.1f), 0.0f, db));
+    layout.add (std::make_unique<AudioParameterFloat> (ids::sympathetic, "Sympathetic Strings",
+                                                       NormalisableRange<float> (0.0f, 4.0f, 0.0f, 0.5f), 1.0f, percent));
+    layout.add (std::make_unique<AudioParameterFloat> (ids::micLevel, "Mic Level",
+                                                       NormalisableRange<float> (-60.0f, 12.0f, 0.1f), 0.0f, pickupDb));
+    layout.add (std::make_unique<AudioParameterFloat> (ids::piezoLevel, "Piezo Level",
+                                                       NormalisableRange<float> (-60.0f, 12.0f, 0.1f), -60.0f, pickupDb));
+    layout.add (std::make_unique<AudioParameterChoice> (ids::piezoType, "Piezo Type",
+                                                        StringArray { "Bridge Foot", "Bridge Wing", "Adjuster" }, 0));
+    layout.add (std::make_unique<AudioParameterFloat> (ids::magLevel, "Magnetic Level",
+                                                       NormalisableRange<float> (-60.0f, 12.0f, 0.1f), -60.0f, pickupDb));
+    layout.add (std::make_unique<AudioParameterFloat> (ids::fbLevel, "Fingerboard Pickup Level",
+                                                       NormalisableRange<float> (-60.0f, 12.0f, 0.1f), -60.0f, pickupDb));
+    // Preamp
+    layout.add (std::make_unique<AudioParameterFloat> (ids::eqLow, "EQ Low", NormalisableRange<float> (-12.0f, 12.0f, 0.1f), 0.0f, db));
+    layout.add (std::make_unique<AudioParameterFloat> (ids::eqMid, "EQ Mid", NormalisableRange<float> (-12.0f, 12.0f, 0.1f), 0.0f, db));
+    layout.add (std::make_unique<AudioParameterFloat> (ids::eqMidFreq, "EQ Mid Frequency",
+                                                       NormalisableRange<float> (100.0f, 3000.0f, 0.0f, 0.3f), 700.0f,
+                                                       AudioParameterFloatAttributes().withLabel ("Hz")));
+    layout.add (std::make_unique<AudioParameterFloat> (ids::eqHigh, "EQ High", NormalisableRange<float> (-12.0f, 12.0f, 0.1f), 0.0f, db));
+    layout.add (std::make_unique<AudioParameterFloat> (ids::compression, "Compression",
+                                                       NormalisableRange<float> (0.0f, 1.0f), 0.0f, percent));
     layout.add (std::make_unique<AudioParameterFloat> (ids::sustain, "Eco Sustain (T60)",
                                                        NormalisableRange<float> (0.3f, 10.0f, 0.0f, 0.5f), 3.0f, seconds));
     layout.add (std::make_unique<AudioParameterFloat> (ids::brightness, "Eco Brightness",
@@ -151,6 +202,22 @@ void StandupNSlapProcessor::updateEngineParams() noexcept
     p.glideTime      = pGlide->load();
     p.releaseMuteT60 = pReleaseT60->load();
     p.neckLevel      = pNeck->load() <= -39.9f ? 0.0f : juce::Decibels::decibelsToGain (pNeck->load());
+    auto level = [] (std::atomic<float>* v) {
+        const float d = v->load();
+        return d <= -59.9f ? 0.0f : juce::Decibels::decibelsToGain (d);
+    };
+    p.floorDb        = pFloor->load();
+    p.sympathetic    = pSympathetic->load();
+    p.pickups.mic    = level (pMic);
+    p.pickups.piezo  = level (pPiezo);
+    p.pickups.piezoType = (ssn::PiezoType) juce::jlimit (0, (int) ssn::PiezoType::count - 1, (int) pPiezoType->load());
+    p.pickups.magnetic    = level (pMagnetic);
+    p.pickups.fingerboard = level (pFingerboard);
+    p.preamp.lowDb   = pEqLow->load();
+    p.preamp.midDb   = pEqMid->load();
+    p.preamp.midHz   = pEqMidFreq->load();
+    p.preamp.highDb  = pEqHigh->load();
+    p.preamp.compression = pCompression->load();
     p.string.t60Seconds    = pSustain->load();
     p.string.brightness    = pBrightness->load();
     p.string.pluckPosition = juce::jlimit (0.1f, 0.5f, p.exciter.pluckPosition / ssn::kScaleLength);

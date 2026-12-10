@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 
-#include "ssn/BodyFilter.h"
+#include "ssn/BodyModel.h"
 #include "ssn/Exciters.h"
 #include "ssn/HybridString.h"
+#include "ssn/Pickups.h"
+#include "ssn/Preamp.h"
 #include "ssn/StringAllocator.h"
+#include "ssn/Sympathetic.h"
 #include "ssn/Transients.h"
 #include "ssn/Tuning.h"
 #include "ssn/WaveguideString.h"
@@ -47,6 +50,12 @@ struct EngineParams
     float handSlapLevel   = 1.0f;   ///< clack residual level, linear
     float handSlapMute    = 1.0f;   ///< 0..1, how firmly the hand slap mutes the strings
 
+    // Body, pickups and preamp (Phase 4)
+    float floorDb         = 0.0f;   ///< end-pin / floor coupling, low shelf at 120 Hz
+    float sympathetic     = 1.0f;   ///< sympathetic resonance of silent strings, linear (1 = calibrated)
+    PickupLevels pickups;           ///< blend; the magnetic level is also scaled by the material
+    PreampSettings preamp;
+
     // Eco (waveguide) engine
     StringParams string;
 
@@ -73,7 +82,8 @@ public:
     void handSlap (HandPart part, float velocity) noexcept;
 
     /** Renders numSamples of mono output, overwriting out. If fingerboardPickup is not
-        null it receives the contact-pickup stem (Standard engine). */
+        null it receives the fingerboard-pickup stem at unity level, before the preamp
+        (Standard engine). */
     void render (float* out, int numSamples, float* fingerboardPickup = nullptr) noexcept;
 
     Articulation currentArticulation() const noexcept { return articulation; }
@@ -81,8 +91,15 @@ public:
     bool isStringActive (int stringIndex) const noexcept;
     HybridString& hybridString (int i) noexcept { return hybrid[(size_t) i]; }
 
-    /** Output scale of the Standard engine (bridge newtons → full scale). */
-    static constexpr float kStandardGain = 0.03f;
+    /** Output scale of the Standard engine (bridge newtons → full scale). Calibrated in
+        Phase 4 so a pizz at velocity 0.8 peaks near −12 dBFS through the microphone with
+        the default preamp (tests/test_Body.cpp). */
+    static constexpr float kStandardGain = 0.055f;
+    /** Magnetic sensitivity of each string material (steel, synthetic, gut) [est]. */
+    static constexpr float kMagneticSensitivity[3] = { 1.0f, 0.12f, 0.03f };
+    /** Output scale of the neck (click) path, kept apart from the body so that the click
+        stays at −6 … −15 dB re note (slap) when the body gain changes. */
+    static constexpr float kNeckScale = 0.035f;
     /** The click (neck path) is limited smoothly to this level (pre output gain), like a
         mic preamp would: its peaks sit 20+ dB above its RMS. */
     static constexpr float kClickCeiling = 0.5f;
@@ -104,12 +121,17 @@ private:
     std::array<HybridString, kNumStrings> hybrid;
     std::array<Pulse, kNumStrings> pulses;
     std::array<float, kNumStrings> muteSigma {};
-    BodyFilter body;
+    /** A hand rests on the string (hand slap, all notes off): no sympathetic ringing until the next pluck. */
+    std::array<bool, kNumStrings> handMuted {};
+    BodyModel body;
+    SympatheticStrings sympathetic;
+    Pickups pickups;
+    Preamp preamp;
     HandSlapNoise clack;
-    FingerboardPickup fbPickup;
     std::array<int, kNumStrings> heldNote { -1, -1, -1, -1 };
     EngineParams params;
     Articulation articulation = Articulation::pizz;
     double sampleRate = 48000.0;
+    bool sympatheticConfigured = false;
 };
 } // namespace ssn

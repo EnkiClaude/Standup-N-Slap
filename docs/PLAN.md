@@ -431,6 +431,21 @@ Implementation notes: [`docs/design/string-core.md` §8](design/string-core.md#8
   - spectral envelope within ±3 dB of the measured or reference long-term average spectrum (LTAS) from 40 Hz to 5 kHz;
   - pickup types are clearly told apart in an ABX test.
 
+### Phase 4 — status
+Implementation notes: [`docs/design/body-pickups.md`](design/body-pickups.md).
+- [x] Modal body (`ssn/BodyModel.h`): A0, CBR, B1−, B1+, T1, C3 plus three fitted low modes, a bridge hill, and 32 dense high-frequency modes (in place of the convolution tail).
+- [x] Radiation high-pass (missing fundamental) and a Floor Coupling shelf.
+- [x] **Accept: LTAS within ±3 dB from 40 Hz to 5 kHz.** Against the 124 corpus pizz notes the error is 1.3–1.5 dB RMS, worst band 2.7–2.8 dB, at 44.1, 48 and 96 kHz (`research/data/LTAS_phase4.txt`). Getting there took a brighter finger release (3 → 1.2 ms) and the measured steel high-frequency loss.
+- [x] Sympathetic resonance of the silent open strings (`ssn/Sympathetic.h`); hand mutes and all notes off silence it.
+- [x] Pickups (`ssn/Pickups.h`): Mic, Piezo (Bridge Foot / Bridge Wing / Adjuster), Magnetic (scaled by string material), Fingerboard. Each has a blend level; all are calibrated to the mic's mean level within ±2.5 dB.
+- [x] Preamp (`ssn/Preamp.h`): 3-band EQ with a sweepable mid, a Compression (leveller) control, and a soft output ceiling.
+- [x] Gain staging: pizz at velocity 0.8 peaks at −17 … −26 dBFS and slaps stay below 0 dBFS, at 44.1, 48 and 96 kHz.
+- [x] Plugin parameters (version hint 4): Floor Coupling, Sympathetic Strings, Mic, Piezo, Piezo Type, Magnetic and Fingerboard levels, EQ Low/Mid/Mid Frequency/High, Compression. pluginval strictness 10 passes.
+- [x] Pickups are spectrally distinct: 3.6–10.9 dB RMS (1/3 octave) between every pair. **The ABX listening test is the user's to run** (`research/renders/phase4/abx_*`).
+- [ ] Two-way bridge coupling between sounding strings, and the wolf coupler. They need body feedback into the strings' bridge end; deferred.
+- [ ] Mic positions and distance, body presets (plywood vs carved), and separate output buses per pickup. Deferred to Phase 6, together with the UI.
+- [ ] Snap is still not hotter than slap (−6.5 … −11 vs −6.7 … −10 dB re note).
+
 ### Phase 5 — Performance layer (≈ 2–3 weeks)
 - String allocator, keyswitches and CC selection, ghost-note threshold.
 - Slides with procedural winding squeak; scoops and fall-offs; vibrato.

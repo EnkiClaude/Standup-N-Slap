@@ -211,7 +211,7 @@ It contains **no slap**, so the slap-specific conclusions in §2.1 still rest on
 
 ## 7. Phase 2: C++ implementation
 
-Code: `source/dsp/include/ssn/{StringPhysics,ModalString,FdtdString,HybridString,BodyFilter}.h`.
+Code: `source/dsp/include/ssn/{StringPhysics,ModalString,FdtdString,HybridString,BodyModel}.h`.
 
 ### 7.1 What was built
 - **Modal horizontal polarisation.**

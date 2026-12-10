@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // CPU benchmark of the string cores: % of one core per sounding string (target < 1 % at 48 kHz).
 //   usage: ssn_bench [sampleRate]
+#include "ssn/BassEngine.h"
 #include "ssn/Denormals.h"
 #include "ssn/HybridString.h"
 
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <vector>
 
 using namespace ssn;
 
@@ -68,5 +70,41 @@ int main (int argc, char** argv)
                          g.vertical().getNumPoints(), modal, grid, hyb);
         }
     std::printf ("worst hybrid string (2 s note, level of detail on): %.2f %% of a core\n", worst);
+
+    // Phase 4: the fixed per-sample cost of body, sympathetic strings, pickups and preamp
+    // (no string sounding), and a whole engine playing a slap line.
+    auto engineCost = [fs] (const EngineParams& p, bool play) {
+        BassEngine e;
+        e.prepare (fs);
+        e.setParams (p);
+        std::vector<float> buf (256);
+        const int blocks = (int) (4.0 * fs / 256.0);
+        const auto t0 = std::chrono::steady_clock::now();
+        const int line[] = { 28, 35, 40, 33, 45, 40, 43, 38 };
+        for (int b = 0; b < blocks; ++b)
+        {
+            if (play && b % (int) (0.18 * fs / 256.0) == 0)
+            {
+                const int k = (b / (int) (0.18 * fs / 256.0)) % 8;
+                e.noteOn (line[k], 0.8f);
+                if (k % 2 == 1)
+                    e.noteOn (86, 0.7f);
+            }
+            e.render (buf.data(), 256);
+        }
+        const double elapsed = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count();
+        return 100.0 * elapsed / 4.0;
+    };
+    EngineParams base;
+    base.sympathetic = 0.0f;
+    EngineParams full;
+    full.pickups = { 1.0f, 1.0f, 1.0f, 1.0f, PiezoType::adjuster };
+    full.preamp = { 3.0f, -2.0f, 500.0f, 2.0f, 0.5f };
+    std::printf ("engine, silent: mic only, no sympathetic %.2f %%; all pickups + sympathetic + EQ/compression %.2f %%\n",
+                 engineCost (base, false), engineCost (full, false));
+    EngineParams slap = full;
+    slap.articulation = Articulation::slap;
+    std::printf ("engine, slap line with hand slaps (all pickups, sympathetic, preamp): %.2f %% of a core\n",
+                 engineCost (slap, true));
     return 0;
 }

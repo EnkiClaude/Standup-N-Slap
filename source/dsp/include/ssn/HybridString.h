@@ -36,6 +36,9 @@ public:
     /** Bridge drive for the body: vertical + coupling × horizontal force (N). */
     float bridgeDrive() const noexcept { return drive; }
     float contactForce() const noexcept { return contact; }
+    /** String velocity at the magnetic pickup (0.2 m from the bridge), m/s: the vertical
+        polarisation (facing the coil) plus a little of the horizontal. */
+    float pickupVelocity() const noexcept { return pickup; }
     /** Bridge drive implied by the current static displacement (for filter priming). */
     float staticBridgeDrive() const noexcept;
 
@@ -47,6 +50,7 @@ public:
     void setLevelOfDetail (bool enabled) noexcept { lodEnabled = enabled; }
 
     static constexpr float kHorizontalCoupling = 0.6f;
+    static constexpr float kPickupHorizontal = 0.3f;
 
     ModalString& horizontal() noexcept { return horiz; }
     FdtdString& vertical() noexcept { return vert; }
@@ -60,7 +64,7 @@ private:
     FdtdString vert;
     StringSetup setup;
     double fs = 48000.0;
-    float targetSemis = 0.0f, glideStep = 0.0f, drive = 0.0f, contact = 0.0f;
+    float targetSemis = 0.0f, glideStep = 0.0f, drive = 0.0f, contact = 0.0f, pickup = 0.0f;
     int glideCounter = 0;
     static constexpr int kGlideInterval = 64; // samples between re-configurations during a slide
 

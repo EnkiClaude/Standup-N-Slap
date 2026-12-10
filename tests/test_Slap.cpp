@@ -110,7 +110,11 @@ TEST_CASE ("Slap click sits 6-15 dB below the note and is adjustable", "[slap][l
     INFO ("midi " << midi << ": click " << db << " dB, at Click Level -12 dB: " << dbLow << " dB");
     CHECK (db > -15.0);
     CHECK (db < -6.0);
-    CHECK (dbLow < db - 5.0);
+    // Click Level scales the neck radiation only. Since Phase 4 the fitted body also passes
+    // part of the impact through the bridge (its high-frequency modes), which this control
+    // does not touch, so −12 dB on the neck moves the total click by 3–5 dB.
+    CHECK (dbLow < db - 3.0);
+    CHECK (clickDbReNotePeak (bridge, bridge, 48000.0) < db - 6.0); // the neck path dominates
     CHECK (peakOf (full) < 1.0); // headroom at default output gain
 }
 
@@ -264,6 +268,9 @@ TEST_CASE ("Keyswitches select the technique; soft notes become ghost notes", "[
 {
     BassEngine e;
     e.prepare (48000.0);
+    EngineParams quiet;
+    quiet.sympathetic = 0.0f; // measure the ghost string alone (the open strings would ring along)
+    e.setParams (quiet);
     CHECK (e.currentArticulation() == Articulation::pizz);
     e.noteOn (midimap::kKeyswitchFirst + 2, 1.0f);
     CHECK (e.currentArticulation() == Articulation::slap);

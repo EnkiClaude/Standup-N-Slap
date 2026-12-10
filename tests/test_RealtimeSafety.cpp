@@ -43,6 +43,11 @@ TEST_CASE ("Audio-thread engine calls never allocate", "[engine][realtime]")
             p.material = (ssn::MaterialId) mat;
             p.exciter.pluckAngle = 0.3f * (float) mat + 0.1f;
             p.articulation = (ssn::Articulation) ((mat + mode) % 4);
+            // Every pickup on, EQ and compression active: their coefficient updates must not allocate.
+            p.pickups = { 1.0f, 1.0f, 1.0f, 1.0f, (ssn::PiezoType) mat };
+            p.preamp = { 3.0f * (float) mat, -2.0f, 300.0f + 400.0f * (float) mat, 4.0f, 0.5f * (float) mat };
+            p.floorDb = 2.0f * (float) mat;
+            p.sympathetic = 0.5f + (float) mat;
             engine->setParams (p);
             for (int note : { 28, 30, 33, 40, 45, 52 })
             {

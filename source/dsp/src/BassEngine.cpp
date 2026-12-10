@@ -22,8 +22,10 @@ void BassEngine::prepare (double fs)
         hybrid[(size_t) s].prepare (fs);
     }
     body.prepare (fs);
+    sympathetic.prepare (fs);
+    pickups.prepare (fs);
+    preamp.prepare (fs);
     clack.prepare (fs);
-    fbPickup.prepare (fs);
     reset();
     setParams (params);
 }
@@ -41,9 +43,12 @@ void BassEngine::reset() noexcept
     for (auto& p : pulses)
         p = {};
     muteSigma.fill (0.0f);
+    handMuted.fill (false);
     body.reset();
+    sympathetic.reset();
+    pickups.reset();
+    preamp.reset();
     clack.reset();
-    fbPickup.reset();
     heldNote.fill (-1);
 }
 
@@ -59,6 +64,18 @@ void BassEngine::setParams (const EngineParams& p) noexcept
     for (auto& s : eco)
         s.setParams (params.string);
     body.setNeckLevel (params.neckLevel);
+    body.setFloorDb (params.floorDb);
+    sympathetic.setLevel (params.sympathetic);
+    auto levels = params.pickups;
+    levels.magnetic *= kMagneticSensitivity[(size_t) params.material];
+    pickups.setLevels (levels);
+    preamp.setSettings (params.preamp);
+    if (stringChanged || modeChanged || ! sympatheticConfigured)
+    {
+        for (int s = 0; s < kNumStrings; ++s)
+            sympathetic.configure (s, getMaterial (params.material), params.a4Hz);
+        sympatheticConfigured = true;
+    }
 
     if (modeChanged)
         reset();
@@ -144,11 +161,14 @@ void BassEngine::noteOn (int midiNote, float velocity) noexcept
     const auto e = makeExcitation (art, std::max (velocity, 0.05f), params.exciter);
 
     muteSigma[(size_t) s] = 0.0f;
+    handMuted[(size_t) s] = false;
     str.setMute (0.0f);
     // The pulled string pushes on the bridge before it is let go: pre-charge the body.
     const float before = str.staticBridgeDrive();
     str.pluck (e.pluck, 1.0f);
-    body.primeDelta (str.staticBridgeDrive() - before);
+    const float step = str.staticBridgeDrive() - before;
+    body.primeDelta (step);
+    pickups.primeDelta (step);
     if (e.muteSigma > 0.0f)
         raiseMute ((size_t) s, e.muteSigma);
 }
@@ -193,6 +213,7 @@ void BassEngine::allNotesOff() noexcept
     {
         eco[s].release();
         raiseMute (s, 6.9078f / 0.05f);
+        handMuted[s] = true;
         heldNote[s] = -1;
     }
 }
@@ -208,19 +229,19 @@ void BassEngine::render (float* out, int numSamples, float* fingerboardPickup) n
             float sum = 0.0f;
             for (auto& s : eco)
                 sum += s.processSample();
-            out[i] = sum * g * 0.5f;
+            out[i] = Preamp::ceiling (preamp.process (sum * 0.5f) * g);
             if (fingerboardPickup != nullptr)
                 fingerboardPickup[i] = 0.0f;
         }
         return;
     }
 
-    const float gs = g * kStandardGain;
-    const float gc = g * kClackGain * params.handSlapLevel;
+    pickups.setAlwaysFingerboard (fingerboardPickup != nullptr);
+    const float gc = kClackGain * params.handSlapLevel;
     constexpr float pi = 3.14159265358979f;
     for (int i = 0; i < numSamples; ++i)
     {
-        float drive = 0.0f, contact = 0.0f;
+        float drive = 0.0f, contact = 0.0f, velocity = 0.0f;
         for (size_t s = 0; s < hybrid.size(); ++s)
         {
             auto& str = hybrid[s];
@@ -231,22 +252,44 @@ void BassEngine::render (float* out, int numSamples, float* fingerboardPickup) n
                 const float f = p.pos < p.length ? p.peak * std::sin (pi * (float) p.pos / (float) p.length) : 0.0f;
                 str.setExternalForce (p.position, p.width, -f);
                 if (p.pos == p.muteAt)
+                {
                     raiseMute (s, p.muteSigma);
+                    handMuted[s] = true;
+                }
                 ++p.pos;
                 if (p.pos > p.length && p.pos > p.muteAt)
                     p.active = false;
             }
-            if (! str.isActive())
+            // Silent strings resonate sympathetically; a sounding one is the physical model's job.
+            const bool active = str.isActive();
+            sympathetic.setEnabled ((int) s, ! active && ! handMuted[s]);
+            if (! active)
                 continue;
             str.tick();
             drive += str.bridgeDrive();
             contact += str.contactForce();
+            velocity += str.pickupVelocity();
         }
+        drive += sympathetic.process (drive);
         const auto y = body.process (drive, contact);
-        const float click = kClickCeiling * std::tanh (y.neck * kStandardGain / kClickCeiling);
-        out[i] = y.body * gs + click * g + clack.process() * gc;
+        const float click = kClickCeiling * std::tanh (y.neck * kNeckScale / kClickCeiling);
+        const float bodyOut = y.body * kStandardGain;
+        const float slap = clack.process() * gc;
+
+        PickupInputs in;
+        in.mic = bodyOut + click + slap;
+        in.bodyLow = bodyOut;
+        in.bridgeForce = drive;
+        in.contact = contact;
+        in.stringVelocity = velocity;
+        in.clack = slap;
+        const auto stems = pickups.processStems (in);
+        const auto& lv = pickups.levels();
+        const float mix = lv.mic * stems.mic + lv.piezo * stems.piezo + lv.magnetic * stems.magnetic
+                          + lv.fingerboard * stems.fingerboard;
+        out[i] = Preamp::ceiling (preamp.process (mix) * g);
         if (fingerboardPickup != nullptr)
-            fingerboardPickup[i] = fbPickup.process (contact) * gs;
+            fingerboardPickup[i] = stems.fingerboard;
     }
 }
 } // namespace ssn

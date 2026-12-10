@@ -11,7 +11,7 @@ struct Biquad
     float b0 = 1.0f, b1 = 0.0f, b2 = 0.0f, a1 = 0.0f, a2 = 0.0f;
     float s1 = 0.0f, s2 = 0.0f;
 
-    enum class Type { lowPass, highPass, bandPass, peak };
+    enum class Type { lowPass, highPass, bandPass, peak, lowShelf, highShelf };
 
     void design (Type type, double fs, double f, double q, double gainDb = 0.0) noexcept
     {
@@ -27,6 +27,19 @@ struct Biquad
             {
                 const double A = std::pow (10.0, gainDb / 40.0);
                 B0 = 1 + al * A; B1 = -2 * cw; B2 = 1 - al * A; A0 = 1 + al / A; A1 = -2 * cw; A2 = 1 - al / A;
+                break;
+            }
+            case Type::lowShelf:
+            case Type::highShelf:
+            {
+                const double A = std::pow (10.0, gainDb / 40.0), sq = 2.0 * std::sqrt (A) * al;
+                const double s = type == Type::lowShelf ? 1.0 : -1.0; // high shelf: mirror the (A − 1) terms
+                B0 = A * ((A + 1) - s * (A - 1) * cw + sq);
+                B1 = s * 2 * A * ((A - 1) - s * (A + 1) * cw);
+                B2 = A * ((A + 1) - s * (A - 1) * cw - sq);
+                A0 = (A + 1) + s * (A - 1) * cw + sq;
+                A1 = -s * 2 * ((A - 1) + s * (A + 1) * cw);
+                A2 = (A + 1) + s * (A - 1) * cw - sq;
                 break;
             }
         }

@@ -49,7 +49,7 @@ inline const Material& getMaterial (MaterialId id) noexcept
 {
     static const Material steel {
         "Steel", { 324.0f, 314.0f, 304.0f, 299.0f }, { 1.0e-4f, 1.2e-4f, 1.5e-4f, 1.8e-4f },
-        { 1.6e5f, 0.9e5f, 0.55e5f, 0.35e5f }, 6.0f, 300.0f, 1.3f, 0.3f, 0.4f, 5.0e11f, 1.5f
+        { 1.6e5f, 0.9e5f, 0.55e5f, 0.35e5f }, 6.0f, 450.0f, 1.15f, 0.3f, 0.4f, 5.0e11f, 1.5f
     };
     // Fitted to the user-supplied walking-bass recording: steel-like low end, steep HF loss.
     static const Material synthetic {

@@ -44,7 +44,7 @@ void HybridString::reset() noexcept
     vert.reset();
     glideStep = 0.0f;
     targetSemis = setup.semitones;
-    drive = contact = 0.0f;
+    drive = contact = pickup = 0.0f;
     onGrid = true;
     fadePos = -1;
     clearSamples = sinceExcite = lodCounter = 0;
@@ -173,13 +173,14 @@ void HybridString::tick() noexcept
         applySetup (true);
     }
 
-    float v = 0.0f;
+    float v = 0.0f, pv = 0.0f;
     if (onGrid)
     {
         const float tf = horiz.tensionShare() + vert.tensionShare();
         horiz.tick (tf);
         vert.tick (tf);
         v = vert.bridgeForce();
+        pv = vert.pickupVelocity();
         contact = vert.contactForce();
 
         if (fadePos >= 0)
@@ -187,6 +188,7 @@ void HybridString::tick() noexcept
             vertModal.tick (tf);
             const float a = (float) fadePos / (float) fadeLength;
             v += a * (vertModal.bridgeForce() - v);
+            pv += a * (vertModal.pickupVelocity() - pv);
             if (++fadePos >= fadeLength)
             {
                 fadePos = -1;
@@ -212,8 +214,10 @@ void HybridString::tick() noexcept
         horiz.tick (tf);
         vertModal.tick (tf);
         v = vertModal.bridgeForce();
+        pv = vertModal.pickupVelocity();
         contact = 0.0f;
     }
     drive = v + kHorizontalCoupling * horiz.bridgeForce();
+    pickup = pv + kPickupHorizontal * horiz.pickupVelocity();
 }
 } // namespace ssn

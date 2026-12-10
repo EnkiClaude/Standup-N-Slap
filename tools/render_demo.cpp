@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string>
 #include <vector>
 
 namespace
@@ -89,6 +90,23 @@ int main (int argc, char** argv)
     p.string.t60Seconds = 2.5f;
     p.string.brightness = 0.55f;
     p.string.pluckPosition = 0.27f;
+    // Phase 4 overrides (environment): SSN_PICKUP = mic | foot | wing | adjuster | magnetic |
+    // fingerboard | blend (mic + adjuster piezo + fingerboard), SSN_COMPRESSION, SSN_SYMPATHETIC.
+    if (const char* pu = std::getenv ("SSN_PICKUP"))
+    {
+        const std::string s (pu);
+        const bool blend = s == "blend";
+        p.pickups.mic = (s == "mic" || blend) ? 1.0f : 0.0f;
+        p.pickups.piezo = (s == "foot" || s == "wing" || s == "adjuster") ? 1.0f : (blend ? 0.7f : 0.0f);
+        p.pickups.piezoType = s == "wing" ? ssn::PiezoType::bridgeWing
+                              : (s == "adjuster" || blend) ? ssn::PiezoType::adjuster : ssn::PiezoType::bridgeFoot;
+        p.pickups.magnetic = s == "magnetic" ? 1.0f : 0.0f;
+        p.pickups.fingerboard = s == "fingerboard" ? 1.0f : (blend ? 0.5f : 0.0f);
+    }
+    if (const char* c = std::getenv ("SSN_COMPRESSION"))
+        p.preamp.compression = (float) std::atof (c);
+    if (const char* c = std::getenv ("SSN_SYMPATHETIC"))
+        p.sympathetic = (float) std::atof (c);
     engine.setParams (p);
 
     const auto total = (size_t) ((beat + 4.0) * spb * fs);

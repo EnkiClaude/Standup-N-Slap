@@ -112,6 +112,26 @@ int main (int argc, char** argv)
     const int fs = argc > 7 ? std::atoi (argv[7]) : 48000;
     if (argc > 8) p.actionScale = (float) std::atof (argv[8]);
     if (argc > 9 && std::strcmp (argv[9], "eco") == 0) p.mode = ssn::EngineMode::eco;
+    // Exploration overrides (used by research/prototypes/ltas_fit.py).
+    auto envf = [] (const char* name, float& v) { if (const char* e = std::getenv (name)) v = (float) std::atof (e); };
+    envf ("SSN_RELEASE", p.exciter.releaseTime);
+    envf ("SSN_WIDTH", p.exciter.fingerWidth);
+    envf ("SSN_POSITION", p.exciter.pluckPosition);
+    envf ("SSN_ANGLE", p.exciter.pluckAngle);
+    envf ("SSN_SYMPATHETIC", p.sympathetic);
+    envf ("SSN_COMPRESSION", p.preamp.compression);
+    envf ("SSN_FLOOR", p.floorDb);
+    if (const char* pu = std::getenv ("SSN_PICKUP"))
+    {
+        // One pickup alone at level 1: mic | foot | wing | adjuster | magnetic | fingerboard
+        const std::string s (pu);
+        p.pickups.mic = s == "mic" ? 1.0f : 0.0f;
+        p.pickups.piezo = (s == "foot" || s == "wing" || s == "adjuster") ? 1.0f : 0.0f;
+        p.pickups.piezoType = s == "wing" ? ssn::PiezoType::bridgeWing
+                              : s == "adjuster" ? ssn::PiezoType::adjuster : ssn::PiezoType::bridgeFoot;
+        p.pickups.magnetic = s == "magnetic" ? 1.0f : 0.0f;
+        p.pickups.fingerboard = s == "fingerboard" ? 1.0f : 0.0f;
+    }
 
     ssn::Articulation art = ssn::Articulation::pizz;
     int handPart = -1;
@@ -134,9 +154,13 @@ int main (int argc, char** argv)
 
     const double notePeak = peakOf (bridgeOnly), total = peakOf (out);
     const double click = clickRms (out, fs);
-    std::printf ("%s midi %d vel %.2f: note peak %.1f dBFS, total peak %.1f dBFS, click (>2 kHz RMS, 30 ms) %.1f dB re note peak\n",
+    double e = 0.0;
+    const int pre = fs / 20;
+    for (int i = pre; i < pre + fs; ++i)
+        e += (double) out[(size_t) i] * out[(size_t) i];
+    std::printf ("%s midi %d vel %.2f: note peak %.1f dBFS, total peak %.1f dBFS, click (>2 kHz RMS, 30 ms) %.1f dB re note peak, RMS (1 s) %.1f dBFS\n",
                  handPart >= 0 ? artName : names[(int) art], midi, (double) vel, 20.0 * std::log10 (notePeak),
-                 20.0 * std::log10 (total), 20.0 * std::log10 (click / notePeak));
+                 20.0 * std::log10 (total), 20.0 * std::log10 (click / notePeak), 10.0 * std::log10 (e / fs + 1e-30));
     writeWav24 (path, out, fs);
     const float fbPeak = peakOf (fb);
     for (auto& v : fb)

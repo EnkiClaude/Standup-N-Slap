@@ -19,6 +19,7 @@ int main (int argc, char** argv)
     const double rates[] = { 44100.0, 48000.0, 88200.0, 96000.0 };
     std::vector<float> buf (512), fb (512);
     double worstPeak = 0.0;
+    float limit = 0.2f;
     long long samples = 0;
     int failures = 0;
 
@@ -48,7 +49,28 @@ int main (int argc, char** argv)
             p.handSlapMute = u (rng);
             p.ghostThreshold = 0.5f * u (rng);
             p.a4Hz = 415.0f + 51.0f * u (rng);
+            // Phase 4: body, pickups, preamp
+            p.floorDb = -6.0f + 15.0f * u (rng);
+            p.sympathetic = 4.0f * u (rng);
+            auto lvl = [&] { return u (rng) < 0.3f ? 0.0f : 4.0f * u (rng); };
+            p.pickups.mic = lvl();
+            p.pickups.piezo = lvl();
+            p.pickups.piezoType = (ssn::PiezoType) (rng() % 3);
+            p.pickups.magnetic = lvl();
+            p.pickups.fingerboard = lvl();
+            p.preamp.lowDb = -12.0f + 24.0f * u (rng);
+            p.preamp.midDb = -12.0f + 24.0f * u (rng);
+            p.preamp.midHz = 100.0f + 2900.0f * u (rng);
+            p.preamp.highDb = -12.0f + 24.0f * u (rng);
+            p.preamp.compression = u (rng);
+            // The output's soft ceiling maps even ±inf to ±1: render at −40 dB so a runaway
+            // still shows (worst peak is reported ×100, i.e. at 0 dB output gain).
+            p.outputGain = 0.01f;
             e.setParams (p);
+            // Legitimate headroom: the old bound (20 at unity) × the blend sum × EQ boost × make-up.
+            const float blend = std::max (1.0f, p.pickups.mic + p.pickups.piezo + p.pickups.magnetic + p.pickups.fingerboard);
+            const float eqMax = std::max ({ 0.0f, p.preamp.lowDb, p.preamp.midDb, p.preamp.highDb });
+            limit = 0.2f * blend * std::pow (10.0f, (eqMax + 6.0f * p.preamp.compression) / 20.0f);
             for (int ev = 0; ev < 8; ++ev)
             {
                 const float r = u (rng);
@@ -71,23 +93,24 @@ int main (int argc, char** argv)
                     samples += n;
                     for (int i = 0; i < n; ++i)
                     {
-                        if (! std::isfinite (buf[(size_t) i]) || std::abs (buf[(size_t) i]) > 20.0f)
+                        if (! std::isfinite (buf[(size_t) i]) || std::abs (buf[(size_t) i]) > limit
+                            || ! std::isfinite (fb[(size_t) i]))
                         {
                             ++failures;
                             std::printf ("FAIL set %d fs %.0f: sample %g\n", set, fs, (double) buf[(size_t) i]);
                             break;
                         }
-                        worstPeak = std::max (worstPeak, (double) std::abs (buf[(size_t) i]));
+                        worstPeak = std::max (worstPeak, (double) (std::abs (buf[(size_t) i]) / limit));
                     }
                 }
             }
         }
         if ((set + 1) % 200 == 0)
-            std::printf ("%d sets, %.0f s of audio, worst peak %.2f, failures %d\n", set + 1,
+            std::printf ("%d sets, %.0f s of audio, worst peak %.2f of the allowed, failures %d\n", set + 1,
                          (double) samples / 48000.0, worstPeak, failures);
         std::fflush (stdout);
     }
-    std::printf ("done: %d parameter sets x 6 changes, %lld samples, worst peak %.2f, failures %d\n", sets, samples,
+    std::printf ("done: %d parameter sets x 6 changes, %lld samples, worst peak %.2f of the allowed, failures %d\n", sets, samples,
                  worstPeak, failures);
     return failures == 0 ? 0 : 1;
 }

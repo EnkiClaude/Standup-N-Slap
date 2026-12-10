@@ -50,7 +50,7 @@ STEEL = Material(
     tension={"E": 324.0, "A": 314.0, "D": 304.0, "G": 299.0},
     inharmonicity={"E": 1.0e-4, "A": 1.2e-4, "D": 1.5e-4, "G": 1.8e-4},  # [est]
     axial_stiffness={"E": 1.6e5, "A": 1.4e5, "D": 1.2e5, "G": 1.0e5},   # [est] steel core
-    t60_dc=6.0, t60_fc=300.0, t60_p=1.3,                                 # [est]
+    t60_dc=6.0, t60_fc=450.0, t60_p=1.15,  # corpus HF decay (Phase 4; was 300 Hz, 1.3 [est])
     vertical_t60_scale=0.3, pol_detune_cents=0.4,
     collision_stiffness=5.0e11, collision_alpha=1.5,
 )
