@@ -14,7 +14,6 @@ namespace
     constexpr float kPickupX = 0.20f;
     constexpr double kMaxFreq = 12000.0;
     constexpr double kStabilityMargin = 1.15; // the exact limit is unstable with the barrier (Phase 1)
-    constexpr float kMaxTensionFactor = 0.25f;
 
     double minGridSpacing (double c, double kappa, double k, double sigma1)
     {
@@ -117,9 +116,10 @@ void FdtdString::computeCoefficients() noexcept
     bridgeScale = tension / h;
     const auto* mat = setup.material;
     alpha = mat->collisionAlpha;
-    kContact = mat->collisionStiffness;
+    kContact = mat->collisionStiffness * std::max (setup.contactStiffnessScale, 0.01f);
     gScale = std::sqrt (kContact * (alpha + 1.0f) / 2.0f);
     gExp = (alpha - 1.0f) / 2.0f;
+    gammaContact = k * std::max (setup.contactDamping, 0.0f) / (2.0f * rhoA);
 }
 
 void FdtdString::computeBarrier() noexcept
@@ -324,11 +324,13 @@ void FdtdString::step (float tf) noexcept
             ps[i] = 0.0f; // left contact: drop the stale auxiliary variable
             continue;
         }
-        // (1+σ0k+β) Δ = (1+σ0k) Δfree + k²/ρA (g ψ) − β v,  Δ = u^{n+1} − u^n
+        // (1+σ0k+β+γ) Δ = (1+σ0k) Δfree + k²/ρA (g ψ) − (β+γ) v,  Δ = u^{n+1} − u^n.
+        // γ: centred contact damping −r u_t while touching (dissipative, so still stable).
         const float beta = forceScale * g * g * 0.25f;
-        const float dNew = (onePlus * vnp[i] + forceScale * g * ps[i] - beta * vp[i]) / (onePlus + beta);
+        const float bg = beta + gammaContact;
+        const float dNew = (onePlus * vnp[i] + forceScale * g * ps[i] - bg * vp[i]) / (onePlus + bg);
         const float du = dNew + vp[i]; // u^{n+1} − u^{n−1}
-        const float f = g * ps[i] - 0.25f * g * g * du;
+        const float f = g * ps[i] - 0.25f * g * g * du - (gammaContact / forceScale) * du;
         // ψ = √(2V) ≥ 0: a negative value would make the next touch attractive (sticky).
         ps[i] = std::max (ps[i] - 0.5f * g * du, 0.0f);
         vnp[i] = dNew;

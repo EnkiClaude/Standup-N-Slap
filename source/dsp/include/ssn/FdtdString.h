@@ -88,7 +88,7 @@ private:
     int os = 2, N = 0, contactStart = 0, contactEnd = 0, pickIdx = 1;
     float k = 0.0f, h = 0.0f, length = 1.0f, tension = 300.0f, rhoA = 0.03f;
     float lam2 = 0.0f, mu2 = 0.0f, sigma0 = 0.0f, sigma1 = 0.0f, muteSigma = 0.0f;
-    float tensionTerm = 0.0f, alpha = 1.5f, kContact = 0.0f, gScale = 0.0f, gExp = 0.25f;
+    float tensionTerm = 0.0f, alpha = 1.5f, kContact = 0.0f, gammaContact = 0.0f, gScale = 0.0f, gExp = 0.25f;
     float c1 = 1.0f, inv0 = 1.0f, s1c = 0.0f, forceScale = 0.0f, tmScale = 0.0f, bridgeScale = 0.0f;
     float extForce = 0.0f; int extStart = 0, extEnd = -1; float extPos = 0.0f, extWidth = 0.0f;
     float outBridge = 0.0f, outContact = 0.0f, outPickup = 0.0f, maxPenetration = 0.0f;

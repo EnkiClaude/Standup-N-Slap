@@ -22,6 +22,8 @@ void BassEngine::prepare (double fs)
         hybrid[(size_t) s].prepare (fs);
     }
     body.prepare (fs);
+    clack.prepare (fs);
+    fbPickup.prepare (fs);
     reset();
     setParams (params);
 }
@@ -31,8 +33,17 @@ void BassEngine::reset() noexcept
     for (auto& s : eco)
         s.reset();
     for (auto& s : hybrid)
+    {
         s.reset();
+        s.setExternalForce (0.3f, 0.08f, 0.0f);
+        s.setMute (0.0f);
+    }
+    for (auto& p : pulses)
+        p = {};
+    muteSigma.fill (0.0f);
     body.reset();
+    clack.reset();
+    fbPickup.reset();
     heldNote.fill (-1);
 }
 
@@ -40,7 +51,10 @@ void BassEngine::setParams (const EngineParams& p) noexcept
 {
     const bool modeChanged = p.mode != params.mode;
     const bool stringChanged = p.material != params.material || p.actionScale != params.actionScale
-                               || p.fingerDamping != params.fingerDamping || p.a4Hz != params.a4Hz;
+                               || p.fingerDamping != params.fingerDamping || p.a4Hz != params.a4Hz
+                               || p.clickBrightness != params.clickBrightness;
+    if (p.articulation != params.articulation)
+        articulation = p.articulation; // the latest of parameter change / keyswitch wins
     params = p;
     for (auto& s : eco)
         s.setParams (params.string);
@@ -69,6 +83,7 @@ StringSetup BassEngine::makeSetup (int stringIndex, int midiNote) const noexcept
     s.actionScale = params.actionScale;
     s.a4Hz = params.a4Hz;
     s.fingerDamping = params.fingerDamping;
+    s.contactStiffnessScale = params.clickBrightness;
     return s;
 }
 
@@ -77,12 +92,33 @@ bool BassEngine::isStringActive (int s) const noexcept
     return params.mode == EngineMode::eco ? eco[(size_t) s].isActive() : hybrid[(size_t) s].isActive();
 }
 
+void BassEngine::raiseMute (size_t s, float sigma) noexcept
+{
+    // Mutes only ever get firmer until the next pluck lifts them.
+    if (sigma > muteSigma[s])
+    {
+        muteSigma[s] = sigma;
+        hybrid[s].setMute (sigma);
+    }
+}
+
 void BassEngine::noteOn (int midiNote, float velocity) noexcept
 {
+    velocity = std::clamp (velocity, 0.0f, 1.0f);
+    if (midiNote >= midimap::kKeyswitchFirst && midiNote <= midimap::kKeyswitchLast)
+    {
+        articulation = (Articulation) (midiNote - midimap::kKeyswitchFirst);
+        return;
+    }
+    if (midiNote >= midimap::kHandSlapFirst && midiNote <= midimap::kHandSlapLast)
+    {
+        handSlap (midimap::handPartForNote (midiNote), velocity);
+        return;
+    }
+
     const int s = StringAllocator::stringForNote (midiNote);
     if (s < 0)
         return;
-    velocity = std::clamp (velocity, 0.0f, 1.0f);
 
     if (params.mode == EngineMode::eco)
     {
@@ -95,25 +131,46 @@ void BassEngine::noteOn (int midiNote, float velocity) noexcept
     }
 
     auto& str = hybrid[(size_t) s];
-    const bool legato = heldNote[(size_t) s] >= 0 && params.glideTime > 0.0f && str.isActive();
-    str.setMute (0.0f);
+    const bool legato = heldNote[(size_t) s] >= 0 && params.glideTime > 0.0f && str.isActive()
+                        && muteSigma[(size_t) s] == 0.0f;
     str.setStop (makeSetup (s, midiNote), legato ? params.glideTime : 0.0f);
     heldNote[(size_t) s] = midiNote;
     if (legato)
         return; // slide: the left hand moves, the right hand does not pluck again
 
-    PluckParams p;
-    p.position = params.pluckPosition;
-    p.width = params.fingerWidth * (1.3f - 0.5f * velocity); // harder = more fingertip, less pad
-    p.releaseTime = params.releaseTime * (1.5f - velocity);
-    p.verticalFraction = params.pluckAngle;
-    p.amplitude = 0.0015f + 0.0065f * std::pow (velocity, 1.3f); // ≈ 2–8 mm
-    p.retain = 0.2f;
+    Articulation art = articulation;
+    if ((art == Articulation::pizz || art == Articulation::thumb) && velocity < params.ghostThreshold)
+        art = Articulation::ghost;
+    const auto e = makeExcitation (art, std::max (velocity, 0.05f), params.exciter);
 
+    muteSigma[(size_t) s] = 0.0f;
+    str.setMute (0.0f);
     // The pulled string pushes on the bridge before it is let go: pre-charge the body.
     const float before = str.staticBridgeDrive();
-    str.pluck (p, 1.0f);
+    str.pluck (e.pluck, 1.0f);
     body.primeDelta (str.staticBridgeDrive() - before);
+    if (e.muteSigma > 0.0f)
+        raiseMute ((size_t) s, e.muteSigma);
+}
+
+void BassEngine::handSlap (HandPart part, float velocity) noexcept
+{
+    if (params.mode != EngineMode::standard)
+        return;
+    velocity = std::clamp (velocity, 0.0f, 1.0f);
+    const auto spec = handSlapSpec (part);
+    for (auto& p : pulses)
+    {
+        p.active = true;
+        p.pos = 0;
+        p.length = std::max (1, (int) (spec.duration * sampleRate));
+        p.peak = spec.forceMin + (spec.forceMax - spec.forceMin) * velocity;
+        p.position = spec.position;
+        p.width = spec.width;
+        p.muteAt = params.handSlapMute > 0.0f ? (int) (spec.muteDelay * sampleRate) : -1;
+        p.muteSigma = params.handSlapMute * 6.9078f / spec.muteT60;
+    }
+    clack.trigger (spec, 0.3f + 0.7f * velocity);
 }
 
 void BassEngine::noteOff (int midiNote) noexcept
@@ -126,7 +183,7 @@ void BassEngine::noteOff (int midiNote) noexcept
         if (params.mode == EngineMode::eco)
             eco[s].release();
         else
-            hybrid[s].setMute (6.9078f / std::max (params.releaseMuteT60, 0.01f));
+            raiseMute (s, 6.9078f / std::max (params.releaseMuteT60, 0.01f));
     }
 }
 
@@ -135,12 +192,12 @@ void BassEngine::allNotesOff() noexcept
     for (size_t s = 0; s < heldNote.size(); ++s)
     {
         eco[s].release();
-        hybrid[s].setMute (6.9078f / 0.05f);
+        raiseMute (s, 6.9078f / 0.05f);
         heldNote[s] = -1;
     }
 }
 
-void BassEngine::render (float* out, int numSamples) noexcept
+void BassEngine::render (float* out, int numSamples, float* fingerboardPickup) noexcept
 {
     ScopedFlushDenormals ftz;
     const float g = params.outputGain;
@@ -152,23 +209,44 @@ void BassEngine::render (float* out, int numSamples) noexcept
             for (auto& s : eco)
                 sum += s.processSample();
             out[i] = sum * g * 0.5f;
+            if (fingerboardPickup != nullptr)
+                fingerboardPickup[i] = 0.0f;
         }
         return;
     }
 
     const float gs = g * kStandardGain;
+    const float gc = g * kClackGain * params.handSlapLevel;
+    constexpr float pi = 3.14159265358979f;
     for (int i = 0; i < numSamples; ++i)
     {
         float drive = 0.0f, contact = 0.0f;
-        for (auto& s : hybrid)
+        for (size_t s = 0; s < hybrid.size(); ++s)
         {
-            if (! s.isActive())
+            auto& str = hybrid[s];
+            auto& p = pulses[s];
+            if (p.active)
+            {
+                // Half-sine palm push towards the board, then the hand stays and mutes.
+                const float f = p.pos < p.length ? p.peak * std::sin (pi * (float) p.pos / (float) p.length) : 0.0f;
+                str.setExternalForce (p.position, p.width, -f);
+                if (p.pos == p.muteAt)
+                    raiseMute (s, p.muteSigma);
+                ++p.pos;
+                if (p.pos > p.length && p.pos > p.muteAt)
+                    p.active = false;
+            }
+            if (! str.isActive())
                 continue;
-            s.tick();
-            drive += s.bridgeDrive();
-            contact += s.contactForce();
+            str.tick();
+            drive += str.bridgeDrive();
+            contact += str.contactForce();
         }
-        out[i] = body.process (drive, contact) * gs;
+        const auto y = body.process (drive, contact);
+        const float click = kClickCeiling * std::tanh (y.neck * kStandardGain / kClickCeiling);
+        out[i] = y.body * gs + click * g + clack.process() * gc;
+        if (fingerboardPickup != nullptr)
+            fingerboardPickup[i] = fbPickup.process (contact) * gs;
     }
 }
 } // namespace ssn

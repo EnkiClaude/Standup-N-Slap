@@ -13,9 +13,9 @@ void BodyFilter::prepare (double fs) noexcept
     direct.design (Biquad::Type::lowPass, fs, 2500.0, 0.7071);
     hp1.design (Biquad::Type::highPass, fs, 58.0, 0.5412); // 4th-order Butterworth
     hp2.design (Biquad::Type::highPass, fs, 58.0, 1.3066);
-    // The neck radiates the contact force poorly at low frequencies (4th-order high-pass).
-    neckHp1.design (Biquad::Type::highPass, fs, 800.0, 0.5412);
-    neckHp2.design (Biquad::Type::highPass, fs, 800.0, 1.3066);
+    // The neck radiates the contact force poorly at low frequencies (4th-order high-pass at 1.6 kHz).
+    neckHp1.design (Biquad::Type::highPass, fs, 1600.0, 0.5412);
+    neckHp2.design (Biquad::Type::highPass, fs, 1600.0, 1.3066);
     for (size_t i = 0; i < neckModes.size(); ++i)
         neckModes[i].design (Biquad::Type::bandPass, fs, std::min ((double) kNeckModes[i].f, 0.45 * fs), kNeckModes[i].q);
     reset();
@@ -31,7 +31,7 @@ void BodyFilter::reset() noexcept
         b->reset();
 }
 
-float BodyFilter::process (float drive, float contact) noexcept
+BodyFilter::Output BodyFilter::process (float drive, float contact) noexcept
 {
     float body = 0.0f;
     for (size_t i = 0; i < modes.size(); ++i)
@@ -42,7 +42,7 @@ float BodyFilter::process (float drive, float contact) noexcept
     float neck = 0.0f;
     for (size_t i = 0; i < neckModes.size(); ++i)
         neck += kNeckModes[i].gain * neckModes[i].process (c);
-    return y + neckLevel * neck;
+    return { y, kNeckGain * neckLevel * neck };
 }
 
 void BodyFilter::primeDelta (float delta) noexcept

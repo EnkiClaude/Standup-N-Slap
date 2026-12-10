@@ -41,7 +41,8 @@ TEST_CASE ("Audio-thread engine calls never allocate", "[engine][realtime]")
         for (int mat = 0; mat < 3; ++mat)
         {
             p.material = (ssn::MaterialId) mat;
-            p.pluckAngle = 0.3f * (float) mat + 0.1f;
+            p.exciter.pluckAngle = 0.3f * (float) mat + 0.1f;
+            p.articulation = (ssn::Articulation) ((mat + mode) % 4);
             engine->setParams (p);
             for (int note : { 28, 30, 33, 40, 45, 52 })
             {
@@ -50,7 +51,10 @@ TEST_CASE ("Audio-thread engine calls never allocate", "[engine][realtime]")
             }
             for (int i = 0; i < 80; ++i) // long enough for the grid→modal hand-off
                 engine->render (buf.data(), (int) buf.size());
-            engine->noteOn (31, 0.7f); // legato slide on the E string (30 still held)
+            engine->noteOn (86, 0.8f); // hand slap (fingers)
+            engine->noteOn (14, 1.0f); // keyswitch: slap
+            engine->render (buf.data(), (int) buf.size());
+            engine->noteOn (31, 0.7f); // on the E string (30 still held)
             engine->render (buf.data(), (int) buf.size());
             for (int note : { 28, 30, 31, 33, 40, 45, 52 })
                 engine->noteOff (note);

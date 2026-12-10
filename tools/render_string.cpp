@@ -26,7 +26,8 @@ int main (int argc, char** argv)
     s.material = &getMaterial (std::strcmp (argv[4], "gut") == 0 ? MaterialId::gut
                                : std::strcmp (argv[4], "synthetic") == 0 ? MaterialId::synthetic
                                                                          : MaterialId::steel);
-    s.fingerDamping = 0.0f; // the prototypes have no stopping-finger loss
+    s.fingerDamping = 0.0f;  // the prototypes have no stopping-finger loss …
+    s.contactDamping = 0.0f; // … and a lossless barrier
     s.actionScale = (float) std::atof (argv[12]);
     PluckParams p;
     p.position = (float) std::atof (argv[5]);

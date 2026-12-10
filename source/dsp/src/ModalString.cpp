@@ -156,6 +156,7 @@ void ModalString::tick (float tensionFactor) noexcept
 
     float bridge = 0.0f, pickup = 0.0f, tens = 0.0f;
     const int M = numModes;
+    tensionFactor = std::clamp (tensionFactor, 0.0f, kMaxTensionFactor);
     SSN_SIMD_REDUCE (bridge, pickup, tens)
     for (int i = 0; i < M; ++i)
     {

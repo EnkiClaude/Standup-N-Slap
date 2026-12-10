@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Randomised soak test of the whole engine: random notes, techniques, hand slaps, slides and
+// parameter changes across sample rates; every output sample must be finite and bounded.
+//   usage: ssn_soak [parameterSets=2000] [seed=1]
+#include "ssn/BassEngine.h"
+
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <random>
+#include <vector>
+
+int main (int argc, char** argv)
+{
+    const int sets = argc > 1 ? std::atoi (argv[1]) : 2000;
+    const unsigned seed = argc > 2 ? (unsigned) std::atoi (argv[2]) : 1u;
+    std::mt19937 rng (seed);
+    std::uniform_real_distribution<float> u (0.0f, 1.0f);
+    const double rates[] = { 44100.0, 48000.0, 88200.0, 96000.0 };
+    std::vector<float> buf (512), fb (512);
+    double worstPeak = 0.0;
+    long long samples = 0;
+    int failures = 0;
+
+    for (int set = 0; set < sets; ++set)
+    {
+        const double fs = rates[rng() % 4];
+        ssn::BassEngine e;
+        e.prepare (fs);
+        for (int change = 0; change < 6; ++change)
+        {
+            ssn::EngineParams p;
+            p.mode = u (rng) < 0.1f ? ssn::EngineMode::eco : ssn::EngineMode::standard;
+            p.material = (ssn::MaterialId) (rng() % 3);
+            p.articulation = (ssn::Articulation) (rng() % (int) ssn::Articulation::count);
+            p.exciter.pluckPosition = 0.15f + 0.45f * u (rng);
+            p.exciter.fingerWidth = 0.005f + 0.115f * u (rng);
+            p.exciter.releaseTime = 0.0005f + 0.0115f * u (rng);
+            p.exciter.pluckAngle = u (rng);
+            p.exciter.pullHeight = 0.4f + 1.2f * u (rng);
+            p.actionScale = 1.5f * u (rng);
+            p.clickBrightness = 0.25f + 3.75f * u (rng);
+            p.fingerDamping = 20.0f * u (rng);
+            p.glideTime = 0.3f * u (rng);
+            p.releaseMuteT60 = 0.03f + 2.0f * u (rng);
+            p.neckLevel = 4.0f * u (rng);
+            p.handSlapLevel = 4.0f * u (rng);
+            p.handSlapMute = u (rng);
+            p.ghostThreshold = 0.5f * u (rng);
+            p.a4Hz = 415.0f + 51.0f * u (rng);
+            e.setParams (p);
+            for (int ev = 0; ev < 8; ++ev)
+            {
+                const float r = u (rng);
+                const float vel = u (rng);
+                if (r < 0.6f)
+                    e.noteOn (28 + (int) (rng() % 40), vel);
+                else if (r < 0.7f)
+                    e.noteOn (12 + (int) (rng() % 5), 1.0f);
+                else if (r < 0.85f)
+                    e.noteOn (84 + (int) (rng() % 5), vel);
+                else if (r < 0.97f)
+                    e.noteOff (28 + (int) (rng() % 40));
+                else
+                    e.allNotesOff();
+                const int blocks = 1 + (int) (rng() % 20);
+                for (int b = 0; b < blocks; ++b)
+                {
+                    const int n = 1 + (int) (rng() % 512);
+                    e.render (buf.data(), n, fb.data());
+                    samples += n;
+                    for (int i = 0; i < n; ++i)
+                    {
+                        if (! std::isfinite (buf[(size_t) i]) || std::abs (buf[(size_t) i]) > 20.0f)
+                        {
+                            ++failures;
+                            std::printf ("FAIL set %d fs %.0f: sample %g\n", set, fs, (double) buf[(size_t) i]);
+                            break;
+                        }
+                        worstPeak = std::max (worstPeak, (double) std::abs (buf[(size_t) i]));
+                    }
+                }
+            }
+        }
+        if ((set + 1) % 200 == 0)
+            std::printf ("%d sets, %.0f s of audio, worst peak %.2f, failures %d\n", set + 1,
+                         (double) samples / 48000.0, worstPeak, failures);
+        std::fflush (stdout);
+    }
+    std::printf ("done: %d parameter sets x 6 changes, %lld samples, worst peak %.2f, failures %d\n", sets, samples,
+                 worstPeak, failures);
+    return failures == 0 ? 0 : 1;
+}

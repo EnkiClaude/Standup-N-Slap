@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Renders one note through ssn::BassEngine and prints the Phase 1 metrics used to
 // calibrate it (research/data/REFERENCE_FINDINGS.md): peak level and the click level
-// (> 2 kHz RMS over the first 30 ms, re note peak).
-//   usage: ssn_render_note out.wav midi [velocity] [pluckAngle] [neckLevel] [material] [sampleRate] [eco|standard]
+// (> 2 kHz RMS over the first 30 ms, re the bridge-path note peak). See usage below.
 #include "ssn/BassEngine.h"
 #include "ssn/Biquad.h"
 
@@ -11,6 +10,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string>
 #include <vector>
 
 namespace
@@ -36,57 +36,111 @@ void writeWav24 (const char* path, const std::vector<float>& x, int fs)
 }
 } // namespace
 
+namespace
+{
+struct Metrics { double notePeakDb, totalPeakDb, clickDb, clickRmsDb; };
+
+std::vector<float> renderOne (const ssn::EngineParams& p, int fs, int midi, float vel, ssn::Articulation art,
+                              int handPart, std::vector<float>* fb)
+{
+    ssn::BassEngine engine;
+    engine.prepare (fs);
+    auto q = p;
+    q.articulation = art;
+    engine.setParams (q);
+    const int pre = fs / 20;
+    std::vector<float> out ((size_t) (2.5 * fs), 0.0f), stem (out.size(), 0.0f);
+    engine.render (out.data(), pre, stem.data());
+    if (handPart >= 0)
+        engine.handSlap ((ssn::HandPart) handPart, vel);
+    else
+        engine.noteOn (midi, vel);
+    engine.render (out.data() + pre, fs * 2, stem.data() + pre);
+    engine.noteOff (midi);
+    engine.render (out.data() + pre + fs * 2, (int) out.size() - pre - fs * 2, stem.data() + pre + fs * 2);
+    if (fb != nullptr)
+        *fb = stem;
+    return out;
+}
+
+/** > 2 kHz energy over the first 30 ms: RMS re the bridge-path note peak, as in
+    research/data/REFERENCE_FINDINGS.md (click level). */
+double clickRms (const std::vector<float>& x, int fs)
+{
+    ssn::Biquad h1, h2;
+    h1.design (ssn::Biquad::Type::highPass, fs, 2000.0, 0.5412);
+    h2.design (ssn::Biquad::Type::highPass, fs, 2000.0, 1.3066);
+    const int pre = fs / 20, n30 = (int) (0.03 * fs);
+    double e = 0.0;
+    for (int i = 0; i < pre + n30; ++i)
+    {
+        const float y = h2.process (h1.process (x[(size_t) i]));
+        if (i >= pre)
+            e += (double) y * y;
+    }
+    return std::sqrt (e / n30);
+}
+
+float peakOf (const std::vector<float>& x)
+{
+    float pk = 1e-12f;
+    for (float v : x)
+        pk = std::fmax (pk, std::fabs (v));
+    return pk;
+}
+} // namespace
+
 int main (int argc, char** argv)
 {
     if (argc < 3)
     {
-        std::puts ("usage: ssn_render_note out.wav midi [velocity] [pluckAngle] [neckLevel] [material] [sampleRate] [eco|standard]");
+        std::puts ("usage: ssn_render_note out.wav midi [velocity] [pizz|thumb|slap|snap|ghost|palm|fingers|heel]\n"
+                   "                       [neckLevel] [material] [sampleRate] [actionScale] [eco|standard]\n"
+                   "writes out.wav (mic) and out.wav.fb.wav (fingerboard pickup stem)");
         return 1;
     }
     const char* path = argv[1];
     const int midi = std::atoi (argv[2]);
     const float vel = argc > 3 ? (float) std::atof (argv[3]) : 0.8f;
+    const char* artName = argc > 4 ? argv[4] : "pizz";
     ssn::EngineParams p;
-    if (argc > 4) p.pluckAngle = (float) std::atof (argv[4]);
     if (argc > 5) p.neckLevel = (float) std::atof (argv[5]);
     if (argc > 6)
         p.material = std::strcmp (argv[6], "gut") == 0 ? ssn::MaterialId::gut
                      : std::strcmp (argv[6], "synthetic") == 0 ? ssn::MaterialId::synthetic
                                                                : ssn::MaterialId::steel;
     const int fs = argc > 7 ? std::atoi (argv[7]) : 48000;
-    if (argc > 8 && std::strcmp (argv[8], "eco") == 0) p.mode = ssn::EngineMode::eco;
+    if (argc > 8) p.actionScale = (float) std::atof (argv[8]);
+    if (argc > 9 && std::strcmp (argv[9], "eco") == 0) p.mode = ssn::EngineMode::eco;
 
-    ssn::BassEngine engine;
-    engine.prepare (fs);
-    engine.setParams (p);
-    const int pre = fs / 20;
-    std::vector<float> out ((size_t) (2.5 * fs), 0.0f);
-    engine.render (out.data(), pre);
-    engine.noteOn (midi, vel);
-    engine.render (out.data() + pre, fs * 2);
-    engine.noteOff (midi);
-    engine.render (out.data() + pre + fs * 2, (int) out.size() - pre - fs * 2);
+    ssn::Articulation art = ssn::Articulation::pizz;
+    int handPart = -1;
+    const char* names[] = { "pizz", "thumb", "slap", "snap", "ghost" };
+    for (int i = 0; i < 5; ++i)
+        if (std::strcmp (artName, names[i]) == 0)
+            art = (ssn::Articulation) i;
+    if (std::strcmp (artName, "palm") == 0) handPart = 0;
+    if (std::strcmp (artName, "fingers") == 0) handPart = 1;
+    if (std::strcmp (artName, "heel") == 0) handPart = 2;
 
-    float peak = 0.0f;
+    std::vector<float> fb;
+    const auto out = renderOne (p, fs, midi, vel, art, handPart, &fb);
+    auto noNeck = p;
+    noNeck.neckLevel = 0.0f;
+    noNeck.handSlapLevel = 0.0f;
+    const auto bridgeOnly = renderOne (noNeck, fs, midi, vel, art, handPart, nullptr);
     for (float v : out)
-    {
         if (! std::isfinite (v)) { std::puts ("non-finite output"); return 1; }
-        peak = std::fmax (peak, std::fabs (v));
-    }
-    ssn::Biquad h1, h2;
-    h1.design (ssn::Biquad::Type::highPass, fs, 2000.0, 0.5412);
-    h2.design (ssn::Biquad::Type::highPass, fs, 2000.0, 1.3066);
-    double e = 0.0;
-    const int n30 = (int) (0.03 * fs);
-    for (int i = 0; i < pre + n30; ++i)
-    {
-        const float y = h2.process (h1.process (out[(size_t) i]));
-        if (i >= pre)
-            e += (double) y * y;
-    }
-    const double clickDb = 10.0 * std::log10 (e / n30 + 1e-30) - 20.0 * std::log10 (peak + 1e-30);
-    std::printf ("midi %d vel %.2f angle %.2f neck %.2f: peak %.1f dBFS, click (>2 kHz, 30 ms) %.1f dB re peak\n",
-                 midi, (double) vel, (double) p.pluckAngle, (double) p.neckLevel, 20.0 * std::log10 (peak), clickDb);
+
+    const double notePeak = peakOf (bridgeOnly), total = peakOf (out);
+    const double click = clickRms (out, fs);
+    std::printf ("%s midi %d vel %.2f: note peak %.1f dBFS, total peak %.1f dBFS, click (>2 kHz RMS, 30 ms) %.1f dB re note peak\n",
+                 handPart >= 0 ? artName : names[(int) art], midi, (double) vel, 20.0 * std::log10 (notePeak),
+                 20.0 * std::log10 (total), 20.0 * std::log10 (click / notePeak));
     writeWav24 (path, out, fs);
+    const float fbPeak = peakOf (fb);
+    for (auto& v : fb)
+        v *= 0.7f / fbPeak;
+    writeWav24 ((std::string (path) + ".fb.wav").c_str(), fb, fs);
     return 0;
 }

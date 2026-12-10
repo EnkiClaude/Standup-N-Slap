@@ -58,6 +58,12 @@ private:
     std::atomic<float>* pGlide      = nullptr;
     std::atomic<float>* pReleaseT60 = nullptr;
     std::atomic<float>* pNeck       = nullptr;
+    std::atomic<float>* pTechnique  = nullptr;
+    std::atomic<float>* pPull       = nullptr;
+    std::atomic<float>* pClickBright= nullptr;
+    std::atomic<float>* pHsLevel    = nullptr;
+    std::atomic<float>* pHsMute     = nullptr;
+    std::atomic<float>* pGhost      = nullptr;
     std::atomic<float>* pSustain    = nullptr;
     std::atomic<float>* pBrightness = nullptr;
     std::atomic<float>* pTuning     = nullptr;

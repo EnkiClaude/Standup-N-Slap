@@ -1,0 +1,11 @@
+200 sets, 542 s of audio, worst peak 3.19, failures 0
+400 sets, 1081 s of audio, worst peak 3.70, failures 0
+600 sets, 1617 s of audio, worst peak 4.36, failures 0
+800 sets, 2159 s of audio, worst peak 4.36, failures 0
+1000 sets, 2698 s of audio, worst peak 4.36, failures 0
+1200 sets, 3233 s of audio, worst peak 4.36, failures 0
+1400 sets, 3775 s of audio, worst peak 4.36, failures 0
+1600 sets, 4309 s of audio, worst peak 4.73, failures 0
+1800 sets, 4841 s of audio, worst peak 4.73, failures 0
+2000 sets, 5385 s of audio, worst peak 4.73, failures 0
+done: 2000 parameter sets x 6 changes, 258462457 samples, worst peak 4.73, failures 0

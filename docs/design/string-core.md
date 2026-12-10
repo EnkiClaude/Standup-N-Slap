@@ -292,3 +292,46 @@ Open A1, Synthetic preset, defaults, compared with `compare_recording.analyse`:
 
 - Partial 3 was in a notch because 0.34 m ≈ L/3.
 - The default is now the Phase 1 fit: 0.40 m pluck position and 3 ms release.
+
+## 8. Phase 3: slap, snap and hand slap
+
+Code: `source/dsp/include/ssn/{Exciters,Transients}.h`, `BassEngine` (articulations, hand-slap scheduler), `FdtdString` (contact loss).
+
+### 8.1 Exciters
+- **Sources.** Values come from the Phase 1 prototypes, which were checked against the corpus.
+  - Slap pull: 8–25 mm off the board at 0.26 m, released in 0.8 ms.
+  - Snap: 15–35 mm at 0.30 m, released in 0.5 ms.
+- **Slap Pull Height** scales both.
+- **Thumb:** wider, softer and slower, pressed a little towards the board.
+- **Ghost:** a 60 % pizz with a 60 ms mute right after the pluck. Pizz or thumb notes below the Ghost Velocity threshold become ghost notes.
+- **Hard pizz** adds up to 25 % vertical pull. Very hard notes on stopped strings therefore buzz against the board near the finger, as in jazz recordings.
+
+### 8.2 Hand slap
+- **Push.** A half-sine push towards the board on all four strings (palm 10–40 N, 7 ms, 9 cm wide at 0.33 m).
+- **Hand parts.** Fingers are narrower, shorter and brighter; the heel is heavier and darker.
+- **Mute.** After the push the hand mutes the strings (T60 30–50 ms, × Hand-Slap Mute). Mutes only get firmer until the next pluck lifts them.
+- **Clack.** The skin-on-wood part, which the string model cannot make, is procedural: band-passed noise with a 0.3 ms attack and 3–5 ms decay, plus an 80–120 Hz thump. Level is set by Hand-Slap Level.
+
+### 8.3 Findings
+1. **Contact loss.**
+   - With the lossless barrier, snaps rebounded for about 100 ms: 6 impacts within 20 dB on E.
+   - A damping term −r u_t, active only while touching, fixes this. It goes into the pointwise IEQ update implicitly (centred), so the scheme stays unconditionally stable.
+   - r = 1200 N·s/m² gives 3 impacts within 20 dB over 22–40 ms on E/A/D (corpus: 2–3 in about 28 ms [27, 33]). Slaps barely change.
+   - The Python cross-check keeps r = 0 for parity.
+2. **Impact timing tracks pitch.**
+   - The second impact comes about 0.6 periods after the first on every open string: 15.4 / 11.7 / 8.6 / 6.5 ms on E/A/D/G.
+   - It comes about 0.36 periods after on notes stopped a fifth or more up. The ratio depends on where the pull sits relative to the stopped length.
+   - The corpus snap showed a second impact at 1.1–1.2 T on E1 with weak periodicity, so this remains to be checked against real slap recordings.
+3. **Click spectrum.** With the first neck voicing (800 Hz high-pass, strong 1.4 kHz mode), the D-string click peaked at 1.26 kHz. Moving the high-pass to 1.6 kHz and weighting the upper neck modes puts the click peak between 2 and 10 kHz on every string. The corpus snap has its centroid at 9.7 kHz.
+4. **Headroom.**
+   - The click's peaks sit 20–25 dB above its RMS. Linear mixing put slaps at +6 … +15 dBFS.
+   - The neck path now goes through a smooth ceiling, 0.5 · tanh(x / 0.5) before the output gain, as a mic preamp would. The overall gain dropped 6 dB.
+   - Result: slaps and hand slaps peak at about −3 … 0 dBFS at velocity 0.8.
+   - Pizz walking lines now peak around −21 dBFS. Phase 4's pickup/mic models should revisit gain staging.
+5. **Tension-modulation limit.**
+   - A maximum-pull snap (56 mm) on E drove ΔT/T past 0.37. At 44.1 kHz that made the top modal partials unstable (NaN).
+   - Both cores now clamp ΔT/T at `kMaxTensionFactor` = 0.25. The FDTD grid has been sized for 0.25 since Phase 2.
+6. **Snap vs slap level.**
+   - Physically the click grows in step with the note, so the snap is not 6–12 dB hotter than the slap: both sit at −8 … −10 dB.
+   - The measured snap (−2.5 dB) is hotter.
+   - Raising the global click level would push slaps past the [est] range. This is left for real slap recordings.

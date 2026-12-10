@@ -375,7 +375,7 @@ Implementation notes: [`docs/design/string-core.md` §7](design/string-core.md#7
   - idle and exact zeros;
   - no heap allocation on the audio path.
 
-  The fuzz covers 144 randomised runs, not 10⁶. A long soak run is still open.
+  The fuzz covers 144 randomised runs, not 10⁶. A long soak run followed in Phase 3 (`ssn_soak`).
 - [x] Cross-check against the Python prototype hybrid (`research/prototypes/crosscheck_cpp.py`, report `research/data/CPP_CROSSCHECK.txt`):
   - pizz spectra within 0.1–0.6 dB;
   - slap spectra within 3.8 dB;
@@ -394,6 +394,33 @@ Implementation notes: [`docs/design/string-core.md` §7](design/string-core.md#7
   - level is −6 to −15 dB RMS relative to the note, adjustable;
   - stable at the extremes: zero action with maximum pull;
   - slap phrases score ≥ 40 % "real" in blind A/B against Bill Black / Lee Rocker-style references.
+
+### Phase 3 — status
+Implementation notes: [`docs/design/string-core.md` §8](design/string-core.md#8-phase-3-slap-snap-and-hand-slap).
+- [x] Exciters (`ssn/Exciters.h`): Pizz, Thumb, Slap pull, Snap, Ghost. Velocity drives amplitude, width and release; hard pizz pulls slightly off the board, so it buzzes.
+- [x] Hand slap: palm / fingers / heel. Each is a half-sine push on all four strings, then a mute, plus a procedural skin-on-wood clack and thump.
+- [x] Board contact loss (wood damping while touching), fitted to the corpus snap statistics.
+- [x] Click path: neck resonances tilted towards 2–10 kHz, calibrated level, and a smooth click ceiling for headroom.
+- [x] Fingerboard pickup stem (`BassEngine::render` third argument; `ssn_render_note` writes `*.fb.wav`).
+- [x] Minimal performance layer:
+  - keyswitches C0–E0 (MIDI 12–16);
+  - hand-slap keys C6–E6 (MIDI 84–88);
+  - ghost-velocity threshold;
+  - Technique parameter.
+
+  The full Phase 5 layer (CC selection, Slap Groove, humaniser) is still to come.
+- [x] Plugin parameters: Technique, Slap Pull Height, Click Brightness, Hand-Slap Level, Hand-Slap Mute, Ghost Velocity. Action now goes down to 0. pluginval strictness 10 passes.
+- [x] Acceptance tests (`tests/test_Slap.cpp`; 28 test cases in total):
+  - **Click band:** click energy peaks between 2 and 10 kHz.
+  - **Click level:** slap click −7.6 … −8.8 dB re note peak (target −6 … −15), adjustable with Click Level, peaks < 0 dBFS at velocity 0.8.
+  - **Pitch tracking:** the second impact comes 0.5–0.75 periods after the first on every string and sample rate.
+  - **Snap rebounds:** 2–5 impacts within 20 dB, the last 15–50 ms in (corpus: 2–3 in about 28 ms).
+  - **Extremes:** zero action, maximum pull, stiffness × 0.25 … × 4, all materials: finite, bounded, penetration < 2 mm.
+  - **Hand slap:** touches all four strings and mutes the held note by more than 30 dB.
+  - **Articulation layer:** keyswitches and ghost notes behave as specified.
+- [x] Soak run (`ssn_soak`, `research/data/SOAK_phase3.txt`): 2000 random parameter sets × 6 changes each (12 000 configurations), 44.1–96 kHz, 258 M samples (≈ 1.5 h of audio). **0 failures.** The worst peak was 4.7 FS, with click and clack levels at × 4.
+- [ ] Snap is not hotter than slap in the model (both about −8 … −10 dB). Measured snaps reach −2.5 dB [§7.3]; real slap data is needed to settle this.
+- [ ] Blind A/B of slap phrases against Bill Black / Lee Rocker-style references (needs the user's ratings).
 
 ### Phase 4 — Body, bridge, sympathetic strings, pickups (≈ 2–3 weeks)
 - Bridge admittance and coupling matrix; sympathetic resonance.

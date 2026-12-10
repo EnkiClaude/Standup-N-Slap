@@ -3,14 +3,14 @@ E open pizz    python          0.0      0.0    0  -51.6  4.16   +0.0
 E open pizz    c++ 96k         0.6      0.0    0  -51.6  4.13   +0.0
 E open pizz    c++ 48k         0.3      0.0    0  -52.7  4.13   +0.0
 E open slap    python          0.0     37.4    5  -21.2  5.66   +0.0
-E open slap    c++ 96k         2.8     57.0    4  -24.2  5.17  +26.0
-E open slap    c++ 48k         2.6     58.5    4  -23.4 11.96  +26.0
+E open slap    c++ 96k         2.9     57.0    5  -24.2  5.01  +26.0
+E open slap    c++ 48k         2.5     81.0    5  -23.3  7.05  +26.0
 A open pizz    python          0.0      0.0    0  -54.9  4.64   +0.0
 A open pizz    c++ 96k         0.3      0.0    0  -54.6  4.60   +0.0
 A open pizz    c++ 48k         0.2      0.0    0  -55.8  4.61   +0.0
 A open slap    python          0.0     43.5    5  -22.1  4.54   +0.0
-A open slap    c++ 96k         2.3     42.6    4  -21.8  6.89  +19.6
-A open slap    c++ 48k         2.6     43.2    4  -22.1  8.20  +19.6
+A open slap    c++ 96k         2.4     42.6    4  -21.9  6.87  +19.6
+A open slap    c++ 48k         2.9     43.3    4  -22.4  9.10  +19.6
 D open pizz    python          0.0      0.0    0  -50.2  4.96   +4.9
 D open pizz    c++ 96k         0.2      0.0    0  -50.1  4.92   +4.9
 D open pizz    c++ 48k         0.1      0.0    0  -51.3  4.92   +4.9
@@ -27,6 +27,6 @@ D +5 pizz      python          0.0      0.0    0  -56.1  4.72   +0.0
 D +5 pizz      c++ 96k         0.3      0.0    0  -55.7  4.65   +0.0
 D +5 pizz      c++ 48k         0.1      0.0    0  -56.9  4.65   +0.0
 A +7 slap      python          0.0     41.2   12  -19.8  4.58   +0.0
-A +7 slap      c++ 96k         3.8     31.0   11  -19.5 11.87  +13.1
-A +7 slap      c++ 48k         2.8     65.7    9  -19.7 12.15  +13.1
-worst C++ spectrum error vs Python: 3.8 dB
+A +7 slap      c++ 96k         4.1     31.4   13  -19.6 14.49  +13.1
+A +7 slap      c++ 48k         3.9     43.1   11  -19.5 33.74  +13.1
+worst C++ spectrum error vs Python: 4.1 dB

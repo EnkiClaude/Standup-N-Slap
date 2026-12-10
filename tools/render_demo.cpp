@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Offline renderer: plays a short walking-bass line through ssn::BassEngine and
 // writes a 24-bit mono WAV. Used for listening reviews and golden renders.
-//   usage: ssn_render_demo out.wav [sampleRate] [eco|standard] [steel|synthetic|gut] [pluckAngle]
+//   usage: ssn_render_demo out.wav [sampleRate] [eco|standard] [steel|synthetic|gut] [walk|rockabilly] [pluckAngle]
 #include "ssn/BassEngine.h"
 
 #include <algorithm>
@@ -41,16 +41,38 @@ int main (int argc, char** argv)
 {
     const char* path = argc > 1 ? argv[1] : "demo.wav";
     const int fs = argc > 2 ? std::atoi (argv[2]) : 48000;
-    const double bpm = 132.0, spb = 60.0 / bpm;
+    const bool rockabilly = argc > 5 && std::strcmp (argv[5], "rockabilly") == 0;
+    const double bpm = rockabilly ? 168.0 : 132.0, spb = 60.0 / bpm;
 
-    // Two choruses-worth of a walking line over F blues changes (first 8 bars).
-    const int line[] = { 29, 33, 36, 38,  39, 38, 36, 34,  29, 33, 36, 39,  41, 39, 38, 36,
-                         34, 38, 41, 40,  39, 37, 35, 33,  29, 31, 33, 36,  38, 36, 34, 33 };
     std::vector<Note> notes;
     double beat = 0.0;
-    for (int i = 0; i < 32; ++i, beat += 1.0)
-        notes.push_back ({ beat, 0.9, line[i], (i % 4 == 0) ? 0.9f : 0.65f + 0.1f * (float) (i % 2) });
-    notes.push_back ({ beat, 3.0, 29, 1.0f }); // final root, let it ring
+    if (! rockabilly)
+    {
+        // Two choruses-worth of a walking line over F blues changes (first 8 bars).
+        const int line[] = { 29, 33, 36, 38,  39, 38, 36, 34,  29, 33, 36, 39,  41, 39, 38, 36,
+                             34, 38, 41, 40,  39, 37, 35, 33,  29, 31, 33, 36,  38, 36, 34, 33 };
+        for (int i = 0; i < 32; ++i, beat += 1.0)
+            notes.push_back ({ beat, 0.9, line[i], (i % 4 == 0) ? 0.9f : 0.65f + 0.1f * (float) (i % 2) });
+        notes.push_back ({ beat, 3.0, 29, 1.0f }); // final root, let it ring
+    }
+    else
+    {
+        // Rockabilly in E: slap-pull on every beat, hand slaps in between (palm / fingers
+        // alternating, "double" feel), a snap to finish.
+        notes.push_back ({ 0.0, 0.05, ssn::midimap::kKeyswitchFirst + (int) ssn::Articulation::slap, 1.0f });
+        const int bars[][4] = { { 28, 32, 35, 37 }, { 28, 32, 35, 37 }, { 33, 37, 40, 42 }, { 28, 32, 35, 37 },
+                                { 35, 39, 42, 44 }, { 33, 37, 40, 42 }, { 28, 32, 35, 37 }, { 35, 34, 33, 32 } };
+        for (const auto& bar : bars)
+            for (int i = 0; i < 4; ++i, beat += 1.0)
+            {
+                notes.push_back ({ beat, 0.45, bar[i], i == 0 ? 0.85f : 0.7f });
+                notes.push_back ({ beat + 0.5, 0.05, i % 2 ? 86 : 84, 0.75f });
+                notes.push_back ({ beat + 0.75, 0.05, 86, 0.45f });
+            }
+        notes.push_back ({ beat - 0.1, 0.05, ssn::midimap::kKeyswitchFirst + (int) ssn::Articulation::snap, 1.0f });
+        notes.push_back ({ beat, 2.0, 28, 1.0f });
+        beat += 1.0;
+    }
 
     ssn::BassEngine engine;
     engine.prepare (fs);
@@ -60,8 +82,10 @@ int main (int argc, char** argv)
         p.material = std::strcmp (argv[4], "gut") == 0         ? ssn::MaterialId::gut
                      : std::strcmp (argv[4], "synthetic") == 0 ? ssn::MaterialId::synthetic
                                                                : ssn::MaterialId::steel;
-    if (argc > 5)
-        p.pluckAngle = (float) std::atof (argv[5]);
+    if (rockabilly)
+        p.actionScale = 0.65f; // slap players set the action low
+    if (argc > 6)
+        p.exciter.pluckAngle = (float) std::atof (argv[6]);
     p.string.t60Seconds = 2.5f;
     p.string.brightness = 0.55f;
     p.string.pluckPosition = 0.27f;
@@ -77,7 +101,7 @@ int main (int argc, char** argv)
         events.push_back ({ (size_t) (n.beat * spb * fs), n.midi, n.velocity, true });
         events.push_back ({ (size_t) ((n.beat + n.lengthBeats) * spb * fs), n.midi, 0.0f, false });
     }
-    std::sort (events.begin(), events.end(), [] (auto& a, auto& b) { return a.sample < b.sample || (a.sample == b.sample && ! a.on); });
+    std::stable_sort (events.begin(), events.end(), [] (auto& a, auto& b) { return a.sample < b.sample || (a.sample == b.sample && ! a.on); });
 
     size_t pos = 0;
     for (const auto& e : events)

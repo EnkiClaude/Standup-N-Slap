@@ -16,6 +16,12 @@ namespace ids
     static const juce::ParameterID glide      { "glideTime", 2 };
     static const juce::ParameterID releaseT60 { "releaseDecay", 2 };
     static const juce::ParameterID neck       { "clickLevel", 2 };
+    static const juce::ParameterID technique  { "technique", 3 };
+    static const juce::ParameterID pull       { "pullHeight", 3 };
+    static const juce::ParameterID brightness3{ "clickBrightness", 3 };
+    static const juce::ParameterID hsLevel    { "handSlapLevel", 3 };
+    static const juce::ParameterID hsMute     { "handSlapMute", 3 };
+    static const juce::ParameterID ghost      { "ghostThreshold", 3 };
     static const juce::ParameterID sustain    { "sustain", 1 };
     static const juce::ParameterID brightness { "brightness", 1 };
     static const juce::ParameterID tuning     { "tuningA4", 1 };
@@ -38,6 +44,12 @@ StandupNSlapProcessor::StandupNSlapProcessor()
     pGlide      = raw (ids::glide);
     pReleaseT60 = raw (ids::releaseT60);
     pNeck       = raw (ids::neck);
+    pTechnique  = raw (ids::technique);
+    pPull       = raw (ids::pull);
+    pClickBright= raw (ids::brightness3);
+    pHsLevel    = raw (ids::hsLevel);
+    pHsMute     = raw (ids::hsMute);
+    pGhost      = raw (ids::ghost);
     pSustain    = raw (ids::sustain);
     pBrightness = raw (ids::brightness);
     pTuning     = raw (ids::tuning);
@@ -68,8 +80,20 @@ juce::AudioProcessorValueTreeState::ParameterLayout StandupNSlapProcessor::creat
                                                        NormalisableRange<float> (0.0005f, 0.012f, 0.0f, 0.5f), 0.003f, ms));
     layout.add (std::make_unique<AudioParameterFloat> (ids::angle, "Pull Off Board",
                                                        NormalisableRange<float> (0.0f, 1.0f), 0.15f, percent));
+    layout.add (std::make_unique<AudioParameterChoice> (ids::technique, "Technique",
+                                                        StringArray { "Pizz", "Thumb", "Slap", "Snap", "Ghost" }, 0));
     layout.add (std::make_unique<AudioParameterFloat> (ids::action, "Action",
-                                                       NormalisableRange<float> (0.3f, 1.5f), 0.8f, percent));
+                                                       NormalisableRange<float> (0.0f, 1.5f), 0.8f, percent));
+    layout.add (std::make_unique<AudioParameterFloat> (ids::pull, "Slap Pull Height",
+                                                       NormalisableRange<float> (0.4f, 1.6f), 1.0f, percent));
+    layout.add (std::make_unique<AudioParameterFloat> (ids::brightness3, "Click Brightness",
+                                                       NormalisableRange<float> (0.25f, 4.0f, 0.0f, 0.5f), 1.0f, percent));
+    layout.add (std::make_unique<AudioParameterFloat> (ids::hsLevel, "Hand-Slap Level",
+                                                       NormalisableRange<float> (-40.0f, 12.0f, 0.1f), 0.0f, db));
+    layout.add (std::make_unique<AudioParameterFloat> (ids::hsMute, "Hand-Slap Mute",
+                                                       NormalisableRange<float> (0.0f, 1.0f), 1.0f, percent));
+    layout.add (std::make_unique<AudioParameterFloat> (ids::ghost, "Ghost Velocity",
+                                                       NormalisableRange<float> (0.0f, 0.5f), 0.1f, percent));
     layout.add (std::make_unique<AudioParameterFloat> (ids::stopDamp, "Stopped-Note Damping",
                                                        NormalisableRange<float> (0.0f, 20.0f, 0.0f, 0.6f), 5.0f,
                                                        AudioParameterFloatAttributes().withLabel ("1/s")));
@@ -112,19 +136,25 @@ void StandupNSlapProcessor::updateEngineParams() noexcept
     ssn::EngineParams p;
     p.mode           = pEngine->load() > 0.5f ? ssn::EngineMode::standard : ssn::EngineMode::eco;
     p.material       = (ssn::MaterialId) juce::jlimit (0, 2, (int) pMaterial->load());
-    p.pluckPosition  = pPluckPos->load();
-    p.fingerWidth    = pFinger->load();
-    p.releaseTime    = pSoftness->load();
-    p.pluckAngle     = pAngle->load();
+    p.articulation   = (ssn::Articulation) juce::jlimit (0, (int) ssn::Articulation::count - 1, (int) pTechnique->load());
+    p.exciter.pluckPosition = pPluckPos->load();
+    p.exciter.fingerWidth   = pFinger->load();
+    p.exciter.releaseTime   = pSoftness->load();
+    p.exciter.pluckAngle    = pAngle->load();
+    p.exciter.pullHeight    = pPull->load();
     p.actionScale    = pAction->load();
+    p.clickBrightness = pClickBright->load();
+    p.handSlapLevel  = pHsLevel->load() <= -39.9f ? 0.0f : juce::Decibels::decibelsToGain (pHsLevel->load());
+    p.handSlapMute   = pHsMute->load();
+    p.ghostThreshold = pGhost->load();
     p.fingerDamping  = pStopDamp->load();
     p.glideTime      = pGlide->load();
     p.releaseMuteT60 = pReleaseT60->load();
     p.neckLevel      = pNeck->load() <= -39.9f ? 0.0f : juce::Decibels::decibelsToGain (pNeck->load());
     p.string.t60Seconds    = pSustain->load();
     p.string.brightness    = pBrightness->load();
-    p.string.pluckPosition = juce::jlimit (0.1f, 0.5f, p.pluckPosition / ssn::kScaleLength);
-    p.string.fingerWidth   = juce::jlimit (0.0f, 0.15f, p.fingerWidth / ssn::kScaleLength);
+    p.string.pluckPosition = juce::jlimit (0.1f, 0.5f, p.exciter.pluckPosition / ssn::kScaleLength);
+    p.string.fingerWidth   = juce::jlimit (0.0f, 0.15f, p.exciter.fingerWidth / ssn::kScaleLength);
     p.a4Hz           = pTuning->load();
     p.outputGain     = 1.0f; // applied with smoothing in processBlock
     engine.setParams (p);

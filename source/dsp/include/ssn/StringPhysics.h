@@ -13,6 +13,11 @@ inline constexpr float kScaleLength    = 1.05f;   ///< m, 3/4 bass [cited]
 inline constexpr float kFingerboardEnd = 0.17f;   ///< m from the bridge [est]
 inline constexpr float kNutGap         = 0.0008f; ///< m, string height over the board at the nut [est]
 
+/** Upper limit of the tension-modulation factor ΔT/T. Both cores are sized for it (the FDTD
+    grid has this much wave-speed headroom; modal recursions stay stable below 12 kHz at
+    44.1 kHz). Only extreme pulls (> 4 cm) reach it. */
+inline constexpr float kMaxTensionFactor = 0.25f;
+
 /** Medium-setup action at the end of the fingerboard, E..G (m) [cited: G 6–7 mm … E 9–10 mm]. */
 inline constexpr std::array<float, kNumStrings> kActionMedium { 0.0095f, 0.0085f, 0.0075f, 0.0065f };
 
@@ -73,6 +78,10 @@ struct StringSetup
     float actionScale = 0.8f;     ///< × medium action
     float a4Hz = 440.0f;
     float fingerDamping = 5.0f;   ///< 1/s added decay rate at a stopping fingertip (≈ 0 at the nut)
+    float contactStiffnessScale = 1.0f; ///< × material collision stiffness ("click brightness")
+    /** N·s/m² while touching the board (wood loss) [est: fitted so snaps give 2–3 impacts
+        within 20 dB over ≈ 25–40 ms, as the corpus snaps do]. */
+    float contactDamping = 1200.0f;
 
     float openF0() const noexcept { return (float) midiToHz (kOpenStringMidi[(size_t) stringIndex], a4Hz); }
     float f0() const noexcept { return openF0() * std::pow (2.0f, semitones / 12.0f); }

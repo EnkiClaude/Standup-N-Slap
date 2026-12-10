@@ -17,7 +17,16 @@ An open-source, physically modelled upright (double) bass instrument plugin in *
 - the two share tension modulation (pitch glide);
 - it has Steel, Synthetic and Gut presets, legato slides and an interim body model.
 
-The **Eco** engine is the Phase 0 waveguide. Slap and snap exciters, the hand slap, the full body and the pickups arrive in Phases 3–4.
+Techniques (Phase 3): pizz, thumb, slap pull, snap and ghost notes; hand slaps with palm, fingers or heel. The slap click comes from the string physically hitting the fingerboard. The **Eco** engine is the Phase 0 waveguide. The full body, bridge coupling and pickups arrive in Phase 4.
+
+### Playing it (MIDI, scientific pitch names)
+
+| Keys | What they do |
+|---|---|
+| E1 (28) … G4 (67) | Notes. Each goes to the lowest-position string; notes on the same string slide when legato. |
+| C0 (12) Pizz · C#0 (13) Thumb · D0 (14) Slap · D#0 (15) Snap · E0 (16) Ghost | Keyswitches: choose the technique for the following notes. The **Technique** parameter does the same. |
+| C6/C#6 (84/85) palm · D6/D#6 (86/87) fingers · E6 (88) heel | Hand slap on all strings (velocity = force). |
+| Velocity below **Ghost Velocity** | Pizz/thumb notes become ghost (dead) notes. |
 
 ## Building
 
