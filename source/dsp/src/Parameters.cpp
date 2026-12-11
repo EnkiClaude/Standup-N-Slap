@@ -131,7 +131,14 @@ float sanitise (int i, float value) noexcept
         return p.def;
     float v = std::clamp (value, p.min, p.max);
     if (p.step > 0.0f)
-        v = std::clamp (p.min + p.step * std::round ((v - p.min) / p.step), p.min, p.max);
+    {
+        // A value already on the grid is kept as it is: recomputing min + step·k is not exact
+        // in float (0.1 is not representable, and FMA contraction differs between compilers).
+        const double k = std::round (((double) v - p.min) / p.step);
+        const double snapped = (double) p.min + (double) p.step * k;
+        if (std::abs (snapped - (double) v) > 1.0e-4 * p.step)
+            v = std::clamp ((float) snapped, p.min, p.max);
+    }
     return v;
 }
 
