@@ -6,10 +6,15 @@
 //   SSN_GROOVE_VEL, SSN_HUMANISE (0–1), SSN_ALLOC (lowest|open|position), SSN_LEGATO
 //   (slide|hammer|auto), SSN_MPE (1), SSN_CHANNEL_STRINGS (1), SSN_MATERIAL (steel|synthetic|gut),
 //   SSN_ARTICULATION (pizz|thumb|slap|snap|ghost), SSN_VIBRATO (cents), SSN_FOLLOW (0–1).
+// SSN_PRESET (factory preset name or 1-based index) and SSN_SET (id=value,id=value…, plugin
+//   parameter IDs and plain values) go through the plugin's parameter mapping first; the other
+//   overrides then apply on top.
 // SSN_CHECK_BLOCKS=1 renders with block sizes 1, 64, 512 and random, and reports the largest
 // difference from the 512-sample render (sample-accurate timing check).
 #include "MidiFile.h"
+#include "ssn/Parameters.h"
 #include "ssn/Performer.h"
+#include "ssn/Presets.h"
 
 #include <cmath>
 #include <cstdio>
@@ -44,8 +49,54 @@ void writeWav24 (const char* path, const std::vector<float>& x, int fs)
 const char* env (const char* name) { return std::getenv (name); }
 bool envIs (const char* name, const char* v) { return env (name) != nullptr && std::strcmp (env (name), v) == 0; }
 
+float outputGain = 1.0f;
+
 void configure (ssn::EngineParams& ep, ssn::PerformerParams& pp)
 {
+    if (env ("SSN_PRESET") != nullptr || env ("SSN_SET") != nullptr)
+    {
+        auto values = ssn::params::defaults();
+        if (const char* name = env ("SSN_PRESET"))
+        {
+            const auto bank = ssn::presets::factory();
+            const int index = std::atoi (name);
+            bool found = false;
+            for (size_t i = 0; i < bank.size(); ++i)
+                if (bank[i].name == name || index == (int) i + 1)
+                {
+                    values = ssn::presets::values (bank[i]);
+                    std::fprintf (stderr, "preset: %.*s\n", (int) bank[i].name.size(), bank[i].name.data());
+                    found = true;
+                }
+            if (! found)
+            {
+                std::fprintf (stderr, "unknown preset '%s'\n", name);
+                std::exit (1);
+            }
+        }
+        if (const char* set = env ("SSN_SET"))
+        {
+            std::string list (set);
+            size_t pos = 0;
+            while (pos < list.size())
+            {
+                const size_t end = std::min (list.find (',', pos), list.size());
+                const auto item = list.substr (pos, end - pos);
+                const auto eq = item.find ('=');
+                const int i = eq == std::string::npos ? -1 : ssn::params::indexOf (item.substr (0, eq));
+                if (i < 0)
+                {
+                    std::fprintf (stderr, "unknown parameter in SSN_SET: '%s'\n", item.c_str());
+                    std::exit (1);
+                }
+                values[(size_t) i] = ssn::params::sanitise (i, (float) std::atof (item.c_str() + eq + 1));
+                pos = end + 1;
+            }
+        }
+        ssn::params::apply (values, ep, pp);
+        outputGain = ssn::params::outputGainLinear (values);
+    }
+
     using namespace ssn;
     if (envIs ("SSN_GROOVE", "single")) pp.groove = GrooveMode::single;
     if (envIs ("SSN_GROOVE", "double")) pp.groove = GrooveMode::doubled;
@@ -113,6 +164,8 @@ std::vector<float> render (const ssn::smf::File& midi, int fs, int blockSize)
         perf->render (out.data() + pos, n, block.data(), (int) block.size());
         pos += n;
     }
+    for (auto& v : out)
+        v *= outputGain;
     return out;
 }
 } // namespace

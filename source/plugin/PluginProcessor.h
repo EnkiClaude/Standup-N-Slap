@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 
+#include "ssn/Parameters.h"
 #include "ssn/Performer.h"
+#include "ssn/Presets.h"
 
 #include <clap-juce-extensions/clap-juce-extensions.h>
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -37,11 +39,14 @@ public:
     void handleDirectEvent (const clap_event_header_t* event, int sampleOffset) override;
     double getTailLengthSeconds() const override { return 8.0; }
 
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return {}; }
+    // Programs: 0 = Init (all defaults), then the factory presets (ssn/Presets.h).
+    int getNumPrograms() override;
+    int getCurrentProgram() override { return currentProgram; }
+    void setCurrentProgram (int index) override;
+    const juce::String getProgramName (int index) override;
     void changeProgramName (int, const juce::String&) override {}
+    /** Sets every parameter (notifying the host) to the given plain values. */
+    void loadValues (const ssn::params::Values& v);
 
     void getStateInformation (juce::MemoryBlock& destData) override;
     void setStateInformation (const void* data, int sizeInBytes) override;
@@ -61,65 +66,10 @@ private:
     juce::HeapBlock<float> mono;
     int monoCapacity = 0;
 
-    std::atomic<float>* pEngine     = nullptr;
-    std::atomic<float>* pMaterial   = nullptr;
-    std::atomic<float>* pPluckPos   = nullptr;
-    std::atomic<float>* pFinger     = nullptr;
-    std::atomic<float>* pSoftness   = nullptr;
-    std::atomic<float>* pAngle      = nullptr;
-    std::atomic<float>* pAction     = nullptr;
-    std::atomic<float>* pStopDamp   = nullptr;
-    std::atomic<float>* pGlide      = nullptr;
-    std::atomic<float>* pReleaseT60 = nullptr;
-    std::atomic<float>* pNeck       = nullptr;
-    std::atomic<float>* pTechnique  = nullptr;
-    std::atomic<float>* pPull       = nullptr;
-    std::atomic<float>* pClickBright= nullptr;
-    std::atomic<float>* pHsLevel    = nullptr;
-    std::atomic<float>* pHsMute     = nullptr;
-    std::atomic<float>* pGhost      = nullptr;
-    std::atomic<float>* pFloor      = nullptr;
-    std::atomic<float>* pSympathetic= nullptr;
-    std::atomic<float>* pMic        = nullptr;
-    std::atomic<float>* pPiezo      = nullptr;
-    std::atomic<float>* pPiezoType  = nullptr;
-    std::atomic<float>* pMagnetic   = nullptr;
-    std::atomic<float>* pFingerboard= nullptr;
-    std::atomic<float>* pEqLow      = nullptr;
-    std::atomic<float>* pEqMid      = nullptr;
-    std::atomic<float>* pEqMidFreq  = nullptr;
-    std::atomic<float>* pEqHigh     = nullptr;
-    std::atomic<float>* pCompression= nullptr;
-    // Phase 5: performance
-    std::atomic<float>* pAllocation = nullptr;
-    std::atomic<float>* pStringSel  = nullptr;
-    std::atomic<float>* pLegato     = nullptr;
-    std::atomic<float>* pVibRate    = nullptr;
-    std::atomic<float>* pVibDepth   = nullptr;
-    std::atomic<float>* pVibDelay   = nullptr;
-    std::atomic<float>* pScoop      = nullptr;
-    std::atomic<float>* pScoopTime  = nullptr;
-    std::atomic<float>* pFall       = nullptr;
-    std::atomic<float>* pFallTime   = nullptr;
-    std::atomic<float>* pSlideNoise = nullptr;
-    std::atomic<float>* pHammerNoise= nullptr;
-    std::atomic<float>* pReleaseNoise = nullptr;
-    std::atomic<float>* pFollow     = nullptr;
-    std::atomic<float>* pGroove     = nullptr;
-    std::atomic<float>* pGrooveRate = nullptr;
-    std::atomic<float>* pSwing      = nullptr;
-    std::atomic<float>* pGrooveVel  = nullptr;
-    std::atomic<float>* pGrooveTime = nullptr;
-    std::atomic<float>* pAccent     = nullptr;
-    std::atomic<float>* pAlternate  = nullptr;
-    std::atomic<float>* pHumanise   = nullptr;
-    std::atomic<float>* pBendRange  = nullptr;
-    std::atomic<float>* pMpe        = nullptr;
-    std::atomic<float>* pMpeRange   = nullptr;
-    std::atomic<float>* pSustain    = nullptr;
-    std::atomic<float>* pBrightness = nullptr;
-    std::atomic<float>* pTuning     = nullptr;
-    std::atomic<float>* pOutput     = nullptr;
+    /** Raw parameter values, indexed by ssn::params::Index. */
+    std::array<std::atomic<float>*, ssn::params::count> raw {};
+    ssn::params::Values values {};
+    int currentProgram = 0;
 
     juce::SmoothedValue<float> outputGain;
     static constexpr int kMaxEventsPerBatch = 1024;

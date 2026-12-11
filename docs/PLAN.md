@@ -261,15 +261,15 @@ Each variation is within ±2–5 %. This replaces sampled round-robins, so repea
 | **Output** | Mic level / position / distance, Piezo level / type, Magnetic level, Slap pickup level / voicing, Room, Preamp EQ, Output |
 | **Quality** | Engine (Eco DWG / Standard Modal / HQ FDTD), Oversampling |
 
-**Preset bank (v1):**
-1. "Sun Records '54"
+**Preset bank (v1)** (`source/dsp/src/Presets.cpp`; descriptive names that do not refer to real artists or labels):
+1. "Memphis Slap '54"
 2. "Psychobilly Steel"
 3. "Swing Slap Gut"
-4. "Ray's Walking"
-5. "Mingus Growl"
+4. "Uptown Walking"
+5. "Growl Pizz"
 6. "Bluegrass Thump"
-7. "Studio Piezo+Mic"
-8. "Dark Realist Ballad"
+7. "Studio Piezo + Mic"
+8. "Dark Ballad"
 
 ---
 
@@ -443,7 +443,7 @@ Implementation notes: [`docs/design/body-pickups.md`](design/body-pickups.md).
 - [x] Plugin parameters (version hint 4): Floor Coupling, Sympathetic Strings, Mic, Piezo, Piezo Type, Magnetic and Fingerboard levels, EQ Low/Mid/Mid Frequency/High, Compression. pluginval strictness 10 passes.
 - [x] Pickups are spectrally distinct: 3.6–10.9 dB RMS (1/3 octave) between every pair. **The ABX listening test is the user's to run** (`research/renders/phase4/abx_*`).
 - [ ] Two-way bridge coupling between sounding strings, and the wolf coupler. They need body feedback into the strings' bridge end; deferred.
-- [ ] Mic positions and distance, body presets (plywood vs carved), and separate output buses per pickup. Deferred to Phase 6, together with the UI.
+- [ ] Mic positions and distance, body presets (plywood vs carved), and separate output buses per pickup. Deferred to Phase 6, together with the UI. *(Phase 6: mic placement and body construction done; separate pickup buses still open.)*
 - [ ] Snap is still not hotter than slap (−6.5 … −11 vs −6.7 … −10 dB re note).
 
 ### Phase 5 — Performance layer (≈ 2–3 weeks)
@@ -516,7 +516,15 @@ Implementation notes: [`docs/design/body-pickups.md`](design/body-pickups.md).
   - Demo renders: LTAS within 0.2 dB of Phase 5. Vibrato tails ring up to 5 dB longer, because the energy loss is gone.
   - Bit-identical output across block sizes.
   - 2000-set soak (`research/data/SOAK_phase6.txt`): 258 M samples, 0 failures. The worst peak is 0.34 of the allowed (Phase 5: 0.22), because vibrato notes no longer lose energy.
-  - pluginval at strictness 10. — Stretch goals (post-v1)
+  - pluginval at strictness 10.
+- [x] **Presets, body construction, mic placement:**
+  - **Parameter registry** `ssn/Parameters.h`, framework-free: the plugin builds its parameters from it, and tests and tools apply presets through the same mapping. A script checked that the 58 released parameters keep their IDs, version hints, names, ranges, skews, steps and defaults.
+  - **New parameters (version 6):** Body (Carved / Hybrid / Plywood), Mic Position, Mic Distance.
+  - **Toggles** are now two-entry choices ("Off" / "On"; same values and host mapping). `AudioParameterBool` failed pluginval's state-restoration test on some seeds.
+  - **Factory presets** (`ssn/Presets.h`) are host programs 1–8 (0 = Init), level-matched to −25.7 … −29.0 dB RMS on their test phrases (the sparse ballad phrase −35.7 dB, with peaks matching the pizz presets). Golden-render tests (`tests/test_Presets.cpp`, `tests/golden/presets.txt`) compare level, peak and octave bands. A Debug (-O0) build lands within 0.14 dB of the Release golden values; the tolerance is 0.75 dB (2 dB for the top octave). Every pair of presets differs by > 1 dB RMS across the bands.
+  - **Body variants and mic model:** `docs/design/body-pickups.md` §2. Both are estimates; no measured plywood-versus-carved data was found.
+  - **Renderer:** `ssn_render_midi` takes `SSN_PRESET` and `SSN_SET=id=value,…`.
+  - **pluginval:** strictness 10 passes with seeds 1–6. — Stretch goals (post-v1)
 - Arco (Desvages-style friction bow), col legno, sul ponticello.
 - Neural residual generator (RTNeural) for skin and wood noises.
 - Parameter fitting from recordings ("make it sound like this bass"), using differentiable versions of the model.

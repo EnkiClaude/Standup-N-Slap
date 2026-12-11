@@ -21,7 +21,10 @@ void BassEngine::prepare (double fs)
         hybrid[(size_t) s].setStop (makeSetup (s, kOpenStringMidi[(size_t) s]), 0.0f);
         hybrid[(size_t) s].prepare (fs);
     }
+    body.setConstruction (params.bodyConstruction);
     body.prepare (fs);
+    mic.setSettings (params.mic);
+    mic.prepare (fs);
     sympathetic.prepare (fs);
     pickups.prepare (fs);
     preamp.prepare (fs);
@@ -51,6 +54,7 @@ void BassEngine::reset() noexcept
     muteSigma.fill (0.0f);
     handMuted.fill (false);
     body.reset();
+    mic.reset();
     sympathetic.reset();
     pickups.reset();
     preamp.reset();
@@ -82,6 +86,8 @@ void BassEngine::setParams (const EngineParams& p) noexcept
         s.setParams (params.string);
     body.setNeckLevel (params.neckLevel);
     body.setFloorDb (params.floorDb);
+    body.setConstruction (params.bodyConstruction);
+    mic.setSettings (params.mic);
     sympathetic.setLevel (params.sympathetic);
     auto levels = params.pickups;
     levels.magnetic *= kMagneticSensitivity[(size_t) params.material];
@@ -543,7 +549,7 @@ void BassEngine::render (float* out, int numSamples, float* fingerboardPickup) n
         const float slap = clack.process() * gc + kSqueakGain * hands + kBurstGain * bursts.process();
 
         PickupInputs in;
-        in.mic = bodyOut + click + slap;
+        in.mic = mic.process (bodyOut, click, slap);
         in.bodyLow = bodyOut;
         in.bridgeForce = drive;
         in.contact = contact;

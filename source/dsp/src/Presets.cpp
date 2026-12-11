@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "ssn/Presets.h"
+
+#include <array>
+
+namespace ssn::presets
+{
+namespace
+{
+    // Choice indices: strings 0 steel / 1 synthetic / 2 gut; body 0 carved / 1 hybrid / 2 plywood;
+    // technique 0 pizz / 1 thumb / 2 slap / 3 snap / 4 ghost; groove 0 off / 1 single / 2 double /
+    // 3 triplet / 4 swing; groove rate 0 1/2 / 1 1/4 / 2 1/8; piezo 0 foot / 1 wing / 2 adjuster.
+
+    constexpr Setting kRockabilly[] {
+        { "strings", 2 }, { "body", 2 }, { "technique", 2 },
+        { "action", 1.0f }, { "pullHeight", 1.1f }, { "clickBrightness", 1.3f },
+        { "slapGroove", 2 }, { "grooveRate", 1 }, { "grooveVelocity", 0.85f }, { "grooveSwing", 0.55f },
+        { "micPosition", 0.2f }, { "micDistance", 0.5f },
+        { "eqLow", 1.5f }, { "eqHigh", 2.0f }, { "compression", 0.3f }, { "outputGain", -2.0f },
+    };
+    constexpr Setting kPsychobilly[] {
+        { "strings", 0 }, { "body", 2 }, { "technique", 2 },
+        { "action", 1.2f }, { "pullHeight", 1.4f }, { "clickBrightness", 2.0f }, { "clickLevel", 2.0f },
+        { "slapGroove", 3 }, { "grooveRate", 1 }, { "grooveVelocity", 1.0f },
+        { "micLevel", -6.0f }, { "micPosition", 0.4f }, { "micDistance", 0.25f },
+        { "fingerboardLevel", 0.0f },
+        { "eqLow", 2.0f }, { "eqMid", -2.0f }, { "eqMidFreq", 500.0f }, { "eqHigh", 3.0f }, { "compression", 0.6f },
+        { "outputGain", -2.0f },
+    };
+    constexpr Setting kSwingSlap[] {
+        { "strings", 2 }, { "body", 0 }, { "technique", 2 },
+        { "action", 0.8f }, { "pullHeight", 0.85f }, { "clickBrightness", 0.8f },
+        { "slapGroove", 4 }, { "grooveRate", 1 }, { "grooveSwing", 0.66f }, { "grooveVelocity", 0.7f },
+        { "humanise", 0.4f },
+        { "micPosition", -0.2f }, { "micDistance", 0.6f }, { "eqHigh", -1.5f }, { "compression", 0.15f },
+    };
+    constexpr Setting kWalking[] {
+        { "strings", 0 }, { "body", 0 }, { "technique", 0 },
+        { "pluckPositionM", 0.45f }, { "pluckAngle", 0.1f }, { "attackSoftness", 0.0015f },
+        { "followThrough", 0.7f }, { "humanise", 0.4f }, { "legatoStyle", 2 },
+        { "micPosition", 0.1f }, { "micDistance", 0.35f },
+        { "piezoLevel", -6.0f }, { "piezoType", 1 },
+        { "eqMid", -2.0f }, { "eqMidFreq", 400.0f }, { "compression", 0.2f }, { "outputGain", 4.0f },
+    };
+    constexpr Setting kGrowl[] {
+        { "strings", 0 }, { "body", 0 }, { "technique", 0 },
+        { "pluckPositionM", 0.52f }, { "fingerWidthM", 0.06f }, { "pluckAngle", 0.35f },
+        { "action", 1.3f }, { "clickLevel", 3.0f },
+        { "micPosition", 0.3f }, { "micDistance", 0.3f },
+        { "eqMid", 2.0f }, { "eqMidFreq", 800.0f }, { "compression", 0.25f }, { "outputGain", 4.0f },
+    };
+    constexpr Setting kBluegrass[] {
+        { "strings", 1 }, { "body", 1 }, { "technique", 0 },
+        { "pluckPositionM", 0.5f }, { "fingerWidthM", 0.06f }, { "attackSoftness", 0.002f },
+        { "releaseDecay", 0.08f }, { "stoppedDamping", 9.0f }, { "followThrough", 0.8f },
+        { "micPosition", -0.3f }, { "micDistance", 0.25f }, { "floorCoupling", 3.0f },
+        { "eqLow", 1.0f }, { "compression", 0.2f }, { "outputGain", 4.0f },
+    };
+    constexpr Setting kStudio[] {
+        { "strings", 0 }, { "body", 0 }, { "technique", 0 },
+        { "micDistance", 0.35f },
+        { "piezoLevel", -3.0f }, { "piezoType", 0 },
+        { "eqLow", -1.0f }, { "compression", 0.35f }, { "outputGain", 2.0f },
+    };
+    constexpr Setting kBallad[] {
+        { "strings", 2 }, { "body", 0 }, { "technique", 0 },
+        { "pluckPositionM", 0.48f }, { "fingerWidthM", 0.07f }, { "attackSoftness", 0.003f },
+        { "releaseDecay", 0.4f }, { "vibratoDepth", 25.0f }, { "vibratoDelay", 0.4f }, { "vibratoRate", 4.8f },
+        { "legatoStyle", 0 }, { "glideTime", 0.1f },
+        { "micPosition", -0.4f }, { "micDistance", 0.5f },
+        { "eqHigh", -3.0f }, { "compression", 0.1f }, { "outputGain", 10.0f },
+    };
+
+    constexpr std::array<Preset, 8> kFactory { {
+        { "Memphis Slap '54", "Gut strings on a plywood bass, double slap groove: 1950s rockabilly.", Phrase::slap, kRockabilly },
+        { "Psychobilly Steel", "Steel strings, high action, triplet slaps, slap pickup blended with a close mic.", Phrase::slap, kPsychobilly },
+        { "Swing Slap Gut", "Carved bass with gut strings, swung grace slaps: 1930s swing.", Phrase::slap, kSwingSlap },
+        { "Uptown Walking", "Modern jazz walking: steel strings, carved bass, mic plus bridge-wing piezo.", Phrase::walking, kWalking },
+        { "Growl Pizz", "High action, pulled off the board near the end of the fingerboard: a growling pizz.", Phrase::walking, kGrowl },
+        { "Bluegrass Thump", "Synthetic strings, short notes, plucked over the fingerboard, mic toward the f-hole.", Phrase::walking, kBluegrass },
+        { "Studio Piezo + Mic", "Neutral studio sound: mic in front of the bridge plus a bridge-foot piezo.", Phrase::walking, kStudio },
+        { "Dark Ballad", "Gut strings, soft wide finger, slow vibrato, mic toward the f-hole.", Phrase::ballad, kBallad },
+    } };
+} // namespace
+
+std::span<const Preset> factory() noexcept { return kFactory; }
+
+params::Values values (const Preset& p) noexcept
+{
+    auto v = params::defaults();
+    for (const auto& s : p.settings)
+    {
+        const int i = params::indexOf (s.id);
+        if (i >= 0)
+            v[(size_t) i] = params::sanitise (i, s.value);
+    }
+    return v;
+}
+} // namespace ssn::presets

@@ -36,6 +36,21 @@ public:
     /** Floor coupling through the end pin: a low shelf at 120 Hz, dB (0 = as fitted). */
     void setFloorDb (float db) noexcept;
 
+    /** Body construction: 0 = carved (as fitted to the corpus), 0.5 = hybrid (carved top,
+        laminated back and ribs), 1 = laminated plywood. [est] No measured comparison was
+        found (docs/design/body-pickups.md §Body variants).
+        - Laminated plates are stiffer (plate modes +6 %, corpus modes +4 %) and more damped by
+          the glue layers (Q × 0.65 / × 0.8).
+        - Plate modes: a mode's peak mobility scales with Q, so the gain follows the Q.
+        - Corpus modes keep their strength (the laminated back and ribs are stiff).
+        - Above 2 kHz the laminate loses a further 2 dB (less "complexity"), and the bridge
+          hill is 25 % weaker.
+        - The air mode A0 is unchanged.
+        The result: quieter, relatively bassier and shorter-ringing, as players describe
+        plywood basses. */
+    void setConstruction (float construction) noexcept;
+    float getConstruction() const noexcept { return construction; }
+
     /** Neck path calibration: with the engine's click ceiling, a slap pull at velocity 0.8
         gives a click (> 2 kHz, 30 ms) of −8 … −11 dB re note peak (target −6 … −15). */
     static constexpr float kNeckGain = 2.5f;
@@ -83,7 +98,9 @@ private:
     BiquadBank<1 + kNumLowModes + kNumTailModes> modes;
     BiquadBank<4> neckModes;
     Biquad hp1, hp2, floorShelf, neckHp1, neckHp2;
+    void designModes() noexcept;
+
     double sampleRate = 48000.0;
-    float neckLevel = 1.0f, floorDb = 0.0f;
+    float neckLevel = 1.0f, floorDb = 0.0f, construction = 0.0f;
 };
 } // namespace ssn

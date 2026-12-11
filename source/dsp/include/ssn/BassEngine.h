@@ -2,6 +2,7 @@
 #pragma once
 
 #include "ssn/BodyModel.h"
+#include "ssn/Mic.h"
 #include "ssn/Exciters.h"
 #include "ssn/HandNoise.h"
 #include "ssn/HybridString.h"
@@ -98,6 +99,8 @@ struct EngineParams
     // Body, pickups and preamp (Phase 4)
     float floorDb         = 0.0f;   ///< end-pin / floor coupling, low shelf at 120 Hz
     float sympathetic     = 1.0f;   ///< sympathetic resonance of silent strings, linear (1 = calibrated)
+    float bodyConstruction = 0.0f;  ///< 0 carved (as fitted) … 0.5 hybrid … 1 laminated (plywood) [Phase 6]
+    MicSettings mic;                ///< microphone position and distance [Phase 6]
     PickupLevels pickups;           ///< blend; the magnetic level is also scaled by the material
     PreampSettings preamp;
 
@@ -209,6 +212,7 @@ private:
     /** A hand rests on the string (hand slap, all notes off): no sympathetic ringing until the next pluck. */
     std::array<bool, kNumStrings> handMuted {};
     BodyModel body;
+    MicModel mic;
     SympatheticStrings sympathetic;
     Pickups pickups;
     Preamp preamp;

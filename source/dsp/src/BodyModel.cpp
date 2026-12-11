@@ -10,21 +10,8 @@ void BodyModel::prepare (double fs) noexcept
 {
     sampleRate = fs;
     const double fMax = 0.45 * fs;
+    designModes();
     Biquad q;
-    q.design (Biquad::Type::bandPass, fs, kBridgeHillHz, kBridgeHillQ);
-    modes.set (0, q, kBridgeHillGain);
-    for (size_t i = 0; i < kLowModes.size(); ++i)
-    {
-        q.design (Biquad::Type::bandPass, fs, kLowModes[i].f, kLowModes[i].q);
-        modes.set (1 + (int) i, q, kLowModes[i].gain);
-    }
-    for (size_t i = 0; i < kTailModes.size(); ++i)
-    {
-        // At low sample rates the top modes would alias: drop them rather than fold them down.
-        const bool fits = kTailModes[i].f < fMax;
-        q.design (Biquad::Type::bandPass, fs, std::min ((double) kTailModes[i].f, fMax), kTailModes[i].q);
-        modes.set (1 + kNumLowModes + (int) i, q, fits ? kTailModes[i].gain : 0.0f);
-    }
     hp1.design (Biquad::Type::highPass, fs, kRadiationHighPassHz, 0.5412); // 4th-order Butterworth
     hp2.design (Biquad::Type::highPass, fs, kRadiationHighPassHz, 1.3066);
     floorShelf.design (Biquad::Type::lowShelf, fs, 120.0, 0.7071, floorDb);
@@ -37,6 +24,42 @@ void BodyModel::prepare (double fs) noexcept
         neckModes.set ((int) i, q, kNeckModes[i].gain);
     }
     reset();
+}
+
+void BodyModel::designModes() noexcept
+{
+    const double fs = sampleRate, fMax = 0.45 * fs;
+    const double b = construction;
+    const double plateQ = 1.0 - 0.35 * b, corpusQ = 1.0 - 0.2 * b;
+    const double plateF = 1.0 + 0.06 * b, corpusF = 1.0 + 0.04 * b;
+    Biquad q;
+    q.design (Biquad::Type::bandPass, fs, kBridgeHillHz * plateF, kBridgeHillQ);
+    modes.set (0, q, kBridgeHillGain * (float) (1.0 - 0.25 * b));
+    for (size_t i = 0; i < kLowModes.size(); ++i)
+    {
+        const bool air = i == 0; // A0: the cavity, not the plates
+        const double f = kLowModes[i].f * (air ? 1.0 : corpusF), qs = air ? 1.0 : corpusQ;
+        q.design (Biquad::Type::bandPass, fs, f, kLowModes[i].q * qs);
+        modes.set (1 + (int) i, q, kLowModes[i].gain); // stiff laminated back/ribs keep the corpus modes' strength
+    }
+    for (size_t i = 0; i < kTailModes.size(); ++i)
+    {
+        const double f = kTailModes[i].f * plateF;
+        // At low sample rates the top modes would alias: drop them rather than fold them down.
+        const bool fits = f < fMax;
+        const double extra = f > 2000.0 ? 1.0 - 0.206 * b : 1.0; // −2 dB at b = 1
+        q.design (Biquad::Type::bandPass, fs, std::min (f, fMax), kTailModes[i].q * plateQ);
+        modes.set (1 + kNumLowModes + (int) i, q, fits ? kTailModes[i].gain * (float) (plateQ * extra) : 0.0f);
+    }
+}
+
+void BodyModel::setConstruction (float c) noexcept
+{
+    c = std::clamp (c, 0.0f, 1.0f);
+    if (std::abs (c - construction) < 1.0e-4f)
+        return;
+    construction = c;
+    designModes(); // coefficients only: the state carries over
 }
 
 void BodyModel::setFloorDb (float db) noexcept

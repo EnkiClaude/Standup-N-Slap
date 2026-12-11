@@ -6,7 +6,9 @@ add_library(ssn_dsp STATIC
     src/ModalString.cpp
     src/FdtdString.cpp
     src/HybridString.cpp
-    src/BodyModel.cpp)
+    src/BodyModel.cpp
+    src/Parameters.cpp
+    src/Presets.cpp)
 target_include_directories(ssn_dsp PUBLIC include)
 target_compile_features(ssn_dsp PUBLIC cxx_std_20)
 if(MSVC)

@@ -13,7 +13,7 @@ Code: `source/dsp/include/ssn/{BodyModel,Sympathetic,Pickups,Preamp}.h`,
 strings ──bridge force──┬──► sympathetic strings ──┐
    │                    │                          ▼
    │                    └──────────────► (+) bridge force ──► body modes ─► radiation ─► floor ─┐
-   │                                          │                                                  ├► Mic
+   │                                          │                                     mic placement ├► Mic
    ├──contact force──► neck modes ─► click ceiling ────────────────────────────────────────────┤
    │                                          │                                hand-slap clack ┘
    │                                          ├──► Piezo (Bridge Foot / Bridge Wing / Adjuster)
@@ -84,6 +84,52 @@ to check it against.
 sample rate. At 96 kHz the attack weighs more, and the same audio read 4–6 dB brighter at 1 kHz.
 `ltas_fit.py` therefore resamples renders to 48 kHz first. The audio itself is identical across
 rates (partial amplitudes match within 0.1 dB).
+
+### Body variants (Phase 6, `BodyModel::setConstruction`)
+
+The Body parameter selects Carved (0, the corpus fit), Hybrid (0.5: carved top, laminated back
+and ribs) or Plywood (1). No measured comparison of laminated and carved double basses was found.
+A search turned up only qualitative reports: plywood basses are "a little quieter and often somewhat
+bassier", with "less tonal complexity". The variants are therefore estimates **[est]**:
+
+| | Carved | Plywood |
+|---|---|---|
+| Plate (tail) modes | as fitted | f × 1.06; Q × 0.65; gain × Q (peak mobility ∝ Q); −2 dB more above 2 kHz |
+| Corpus modes (CBR … fitted) | as fitted | f × 1.04; Q × 0.8; gain kept (stiff laminated back and ribs) |
+| Air mode A0 | as fitted | unchanged |
+| Bridge hill | as fitted | gain × 0.75 |
+
+Measured on the response averaged over the modes:
+
+| Octave band | 63 Hz | 125 Hz | 500 Hz | 1 kHz | 2 kHz | 4 kHz |
+|---|---|---|---|---|---|---|
+| Plywood vs carved | 0 dB | +1 dB | −1 dB | −4 dB | −7.6 dB | −7 dB |
+
+- **On notes:** 2.3 dB quieter on pizz notes across the strings. On a low walking line, whose energy is mostly in the A0 band, the level is about the same and the difference is the darker tone.
+- **Ring:** the plate modes ring shorter (energy 3–12 ms after an impulse, 1–4 kHz: < 0.7× carved).
+- **Tests:** `tests/test_Presets.cpp` "Body construction".
+
+### Mic placement (Phase 6, `MicModel`)
+
+The body was fitted to recordings made with a microphone roughly in front of the bridge. The
+default placement (Mic Position = Bridge, Mic Distance = 30 cm) is therefore an **exact bypass**,
+and every other placement is relative to it.
+
+- **Position** −1 (f-hole) … 0 (bridge) … +1 (end of the fingerboard) **[est]**, from
+  recording practice. The f-hole is boomier with less finger detail; toward the fingerboard
+  is leaner, with more finger and fingerboard detail.
+
+  | | Low shelf 180 Hz | High shelf 2.5 kHz | Peak 3 kHz | Click | Finger / hand noises |
+  |---|---|---|---|---|---|
+  | f-hole (−1) | +4 dB | −3 dB | 0 | × 0.7 | × 0.8 |
+  | neck (+1) | −3 dB | 0 | +2.5 dB | × 1.6 | × 1.4 |
+
+- **Distance** 5 cm … 2 m:
+  - **Proximity effect:** cardioid, 0.5 + 0.5 √(1 + 1/(kr)²) at 80 Hz, relative to 30 cm, as a low shelf at 120 Hz: +6.6 dB at 10 cm, −3 dB at 1 m.
+  - **Floor reflection:** mic and bridge 0.95 m above the floor. The reflected path is √(d² + 4h²) and the gain is 0.8 (d/r − d₀/r₀), so only the extra beyond what the fitted recordings already contain is added. The reflection is darkened by a 4 kHz low-pass and its fractional delay is smoothed over 50 ms. At 2 m the first notch is at 226 Hz.
+  - **Level:** the direct level does not follow 1/r. Distance changes the tone, Mic Level sets the level.
+- **Not modelled:** room reverberation (use a DAW reverb). The mic is mono; a stereo pair is not modelled.
+- **Tests:** `tests/test_Presets.cpp` "Mic placement".
 
 ## 3. Sympathetic strings (`SympatheticStrings`)
 

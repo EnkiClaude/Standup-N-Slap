@@ -1,0 +1,10 @@
+# Factory preset fingerprints (tests/test_Presets.cpp): name | RMS dB, peak dB, octave bands
+# 63 Hz … 8 kHz re the total (dB). Regenerate with SSN_UPDATE_GOLDEN=1 after an intended change.
+Memphis Slap '54|-29.00 -2.38 -8.62 -9.85 -16.76 -21.29 -22.43 -14.02 -9.25 -5.09
+Psychobilly Steel|-25.69 -4.96 -8.00 -6.35 -11.39 -15.10 -14.26 -15.94 -12.31 -9.73
+Swing Slap Gut|-28.82 -5.13 -6.11 -8.92 -15.60 -18.99 -19.95 -13.20 -10.33 -6.88
+Uptown Walking|-26.96 -13.90 -1.93 -9.56 -11.31 -18.92 -25.99 -38.46 -48.11 -59.45
+Growl Pizz|-27.29 -13.39 -1.02 -10.89 -14.96 -20.82 -30.94 -43.29 -51.03 -60.44
+Bluegrass Thump|-27.23 -13.18 -0.84 -11.12 -20.97 -30.89 -42.13 -52.67 -56.21 -61.63
+Studio Piezo + Mic|-26.93 -12.36 -2.86 -8.70 -9.28 -14.38 -25.41 -38.73 -46.89 -59.66
+Dark Ballad|-35.66 -17.76 -1.80 -7.23 -19.97 -30.34 -39.00 -48.76 -52.41 -61.26
