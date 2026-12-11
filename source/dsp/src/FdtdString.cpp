@@ -103,6 +103,32 @@ void FdtdString::configure (const StringSetup& s, bool glide) noexcept
     computeBarrier();
     updateExternalRange();
     pickIdx = std::clamp ((int) std::lround (std::min (kPickupX, 0.5f * length) / h), 1, N - 1);
+    baseH = h;
+    baseLength = length;
+    baseLam2 = lam2;
+    baseMu2 = mu2;
+    // retune() may spend part of the stability margin: an upward bend of kRetuneSemitones
+    // (2.9 %) leaves 1.15 / 1.029 ≈ 1.12. Otherwise every bend on a grid at the limit would be
+    // resampled (lossy) and the sound would decay faster with vibrato.
+    hStable = (float) (hMin * std::exp2 (-kRetuneSemitones / 12.0));
+}
+
+bool FdtdString::retune (float ratio) noexcept
+{
+    if (N <= 0 || ratio <= 0.0f)
+        return false;
+    const float hNew = baseH / ratio;
+    if (hNew < hStable)
+        return false;
+    const float r2 = ratio * ratio;
+    h = hNew;
+    length = baseLength / ratio;
+    lam2 = baseLam2 * r2;
+    mu2 = baseMu2 * r2 * r2;
+    computeCoefficients();
+    updateExternalRange();
+    pickIdx = std::clamp ((int) std::lround (std::min (kPickupX, 0.5f * length) / h), 1, N - 1);
+    return true;
 }
 
 void FdtdString::computeCoefficients() noexcept

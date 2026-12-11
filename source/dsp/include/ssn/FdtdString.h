@@ -21,6 +21,8 @@ class FdtdString
 {
 public:
     static constexpr int kMaxPoints = 640;
+    /** retune() can raise the pitch of a fresh grid by this many semitones and stay stable. */
+    static constexpr float kRetuneSemitones = 0.5f;
 
     void prepare (double hostSampleRate) noexcept;
     void reset() noexcept;
@@ -28,6 +30,12 @@ public:
     /** New stopping point / material. glide = true keeps the grid while that is stable
         (smooth pitch slides); otherwise the state is re-sampled onto a new grid. */
     void configure (const StringSetup& setup, bool glide = false) noexcept;
+
+    /** Cheap pitch change for expression: the grid of the last configure() is kept and
+        shortened by ratio (λ² ∝ r², μ² ∝ r⁴; κ does not depend on length). The barrier and
+        loss fit are not recomputed. Returns false when the grid would become unstable:
+        then call configure(). */
+    bool retune (float ratio) noexcept;
 
     void setMuteDamping (float sigma) noexcept;
     void pluck (const PluckParams& p, float gainScale) noexcept;
@@ -88,6 +96,7 @@ private:
     int os = 2, N = 0, contactStart = 0, contactEnd = 0, pickIdx = 1;
     float k = 0.0f, h = 0.0f, length = 1.0f, tension = 300.0f, rhoA = 0.03f;
     float lam2 = 0.0f, mu2 = 0.0f, sigma0 = 0.0f, sigma1 = 0.0f, muteSigma = 0.0f;
+    float baseH = 0.0f, baseLength = 1.0f, baseLam2 = 0.0f, baseMu2 = 0.0f, hStable = 0.0f; // retune() reference
     float tensionTerm = 0.0f, alpha = 1.5f, kContact = 0.0f, gammaContact = 0.0f, gScale = 0.0f, gExp = 0.25f;
     float c1 = 1.0f, inv0 = 1.0f, s1c = 0.0f, forceScale = 0.0f, tmScale = 0.0f, bridgeScale = 0.0f;
     float extForce = 0.0f; int extStart = 0, extEnd = -1; float extPos = 0.0f, extWidth = 0.0f;

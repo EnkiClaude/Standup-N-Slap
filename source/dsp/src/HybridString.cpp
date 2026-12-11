@@ -12,6 +12,10 @@ namespace
     constexpr float kClearFraction = 0.4f; ///< hand off when the string stays above 40 % of the gap
     constexpr double kClearTime = 0.1;     ///< … for this long
     constexpr double kMinGridTime = 0.15;  ///< never hand off sooner than this after an excitation
+    // A muted string (hand slap, release, ghost: T60 < 0.23 s) is dying away, so a hand-off
+    // transient cannot be heard: it goes back to the cheap modal form much sooner (Phase 6).
+    constexpr float kFastLodSigma = 30.0f;
+    constexpr double kMutedClearTime = 0.02, kMutedMinGridTime = 0.04;
 
     /** Damped mode q(t) = e^{−σt}(C cos ωt + S sin ωt) through q(0) = q0 and q(−k) = qk,
         evaluated at t = tau. Moves a mode's state through time exactly. */
@@ -52,12 +56,38 @@ void HybridString::reset() noexcept
 
 void HybridString::applySetup (bool glide) noexcept
 {
-    appliedOffset = pitchOffset;
+    appliedOffset = baseOffset = pitchOffset;
+    vertStale = false;
     auto s = setup;
     s.semitones += appliedOffset;
     horiz.configure (s, false);
     vertModal.configure (s, true);
     vert.configure (s, glide);
+}
+
+void HybridString::applyOffset() noexcept
+{
+    const float d = pitchOffset - baseOffset;
+    if (std::abs (d) > kRetuneRange)
+    {
+        applySetup (true);
+        return;
+    }
+    const float r = std::exp2 (d / 12.0f);
+    if (onGrid && fadePos < 0)
+    {
+        if (! vert.retune (r))
+        {
+            // A grid kept through a glide has no headroom: build a fresh one (once).
+            applySetup (false);
+            return;
+        }
+    }
+    else
+        vertStale = true; // the grid is idle: re-tuned when the string goes back onto it
+    horiz.retune (r);
+    vertModal.retune (r);
+    appliedOffset = pitchOffset;
 }
 
 void HybridString::setStop (const StringSetup& s, float glideSeconds) noexcept
@@ -100,6 +130,14 @@ void HybridString::moveToGrid() noexcept
     if (onGrid)
         return;
     onGrid = true;
+    if (vertStale)
+    {
+        // Expression moved the pitch while the grid was idle: bring it to the sounding pitch.
+        auto s = setup;
+        s.semitones += appliedOffset;
+        vert.configure (s, false);
+        vertStale = false;
+    }
     if (! vertModal.isActive())
         return;
 
@@ -156,6 +194,7 @@ void HybridString::setExternalForce (float position, float width, float newtons)
 
 void HybridString::setMute (float sigma) noexcept
 {
+    muteSigma = sigma;
     horiz.setMuteDamping (sigma);
     vertModal.setMuteDamping (sigma);
     vert.setMuteDamping (sigma);
@@ -176,8 +215,10 @@ void HybridString::tick() noexcept
                 glideStep = 0.0f;
             }
             setup.semitones = s;
+            applySetup (true);
         }
-        applySetup (true);
+        else
+            applyOffset(); // expression only: cheap retune
     }
 
     float v = 0.0f, pv = 0.0f;
@@ -211,7 +252,10 @@ void HybridString::tick() noexcept
                 clearSamples += kLodInterval;
             else
                 clearSamples = 0;
-            if (clearSamples >= (int) (kClearTime * fs) && sinceExcite >= (int) (kMinGridTime * fs))
+            const bool muted = muteSigma >= kFastLodSigma;
+            const double clearTime = muted ? kMutedClearTime : kClearTime;
+            const double minGrid = muted ? kMutedMinGridTime : kMinGridTime;
+            if (clearSamples >= (int) (clearTime * fs) && sinceExcite >= (int) (minGrid * fs))
                 moveToModes();
         }
     }

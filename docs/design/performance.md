@@ -72,7 +72,15 @@ offset = globalBend + stringBend + scoop − fall + depth · amount · env(t) ·
 | Scoop | Linear from −Scoop Amount to 0 over Scoop Time. |
 | Fall | Linear down to Fall Amount over Fall Time, then the normal release mute. |
 
-`HybridString::setPitchOffset` applies the offset at the slide update rate (every 64 samples, reusing the grid when possible). The cost was measured with `ssn_bench`.
+`HybridString::setPitchOffset` applies the offset at the slide update rate (every 64 samples). Since Phase 6 this is a cheap **retune** of the last configuration rather than a full re-configure:
+
+- **Modal parts** (horizontal and the vertical modal copy): mode frequencies scale by r = 2^(Δ/12). The new cos θ comes from cos(θ + δ) with a Taylor series in δ = θ(r − 1). Losses (the decay factor per mode) are kept, and the tension coupling scales by r².
+- **FDTD grid:** N is kept and h shrinks by r, so λ² ∝ r², μ² ∝ r⁴ and the loss terms are re-derived from h. The barrier and the loss fit are not recomputed.
+- **Range:** up to ±0.5 semitone from the last configuration (`FdtdString::kRetuneSemitones`). Beyond that, the string re-configures.
+- **Headroom:** a grid sits at its stability limit (with a 1.15 margin), so a retune up may spend up to 2.9 % of that margin. Without this headroom every upward bend would resample the grid. That interpolation lost about 15 dB per second of vibrato, and the regression test `Hybrid string: vibrato does not shorten the decay` guards against it.
+- **Stop damping:** expression no longer changes the stop's damping. Before Phase 6, an open string bent up was treated as stopped and picked up finger damping.
+
+Full vibrato on every string costs about 0.3 % of a core (it was about 1.4 %); see `research/data/CPP_BENCH_48k.txt`.
 
 ### Legato (`BassEngine::legatoMove`)
 

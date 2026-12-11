@@ -79,11 +79,10 @@ private:
     static constexpr std::array<Mode, 4> kNeckModes { { { 1400.0f, 6.0f, 0.3f }, { 2700.0f, 7.0f, 0.8f },
                                                        { 4800.0f, 7.0f, 1.0f }, { 8500.0f, 6.0f, 1.2f } } };
 
-    std::array<Biquad, kNumLowModes> lowModes;
-    std::array<Biquad, kNumTailModes> tailModes;
-    std::array<float, kNumTailModes> tailGain {};
-    std::array<Biquad, 4> neckModes;
-    Biquad hill, hp1, hp2, floorShelf, neckHp1, neckHp2;
+    /** Bridge hill + low modes + tail modes, gains folded in (one vectorised bank). */
+    BiquadBank<1 + kNumLowModes + kNumTailModes> modes;
+    BiquadBank<4> neckModes;
+    Biquad hp1, hp2, floorShelf, neckHp1, neckHp2;
     double sampleRate = 48000.0;
     float neckLevel = 1.0f, floorDb = 0.0f;
 };

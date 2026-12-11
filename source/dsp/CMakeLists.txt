@@ -12,6 +12,8 @@ target_compile_features(ssn_dsp PUBLIC cxx_std_20)
 if(MSVC)
     target_compile_options(ssn_dsp PRIVATE /W4)
 else()
-    # -fopenmp-simd: honour `omp simd` hints (no OpenMP runtime is linked)
-    target_compile_options(ssn_dsp PRIVATE -Wall -Wextra -Wpedantic -fopenmp-simd)
+    target_compile_options(ssn_dsp PRIVATE -Wall -Wextra -Wpedantic)
+    # -fopenmp-simd: honour `omp simd` hints (no OpenMP runtime is linked). PUBLIC: some
+    # vectorised loops live in headers (BiquadBank, Sympathetic) and inline into the plugin.
+    target_compile_options(ssn_dsp PUBLIC -fopenmp-simd)
 endif()

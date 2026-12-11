@@ -66,6 +66,7 @@ public:
 
 private:
     void applySetup (bool glide) noexcept;
+    void applyOffset() noexcept;
     void moveToGrid() noexcept;
     void moveToModes() noexcept;
 
@@ -75,10 +76,12 @@ private:
     double fs = 48000.0;
     float targetSemis = 0.0f, glideStep = 0.0f, drive = 0.0f, contact = 0.0f, pickup = 0.0f;
     int glideCounter = 0;
-    float pitchOffset = 0.0f, appliedOffset = 0.0f;
+    float pitchOffset = 0.0f, appliedOffset = 0.0f, baseOffset = 0.0f, muteSigma = 0.0f;
+    /** Offsets within this many semitones of the last full configure use the cheap retune. */
+    static constexpr float kRetuneRange = FdtdString::kRetuneSemitones;
     static constexpr int kGlideInterval = 64; // samples between re-configurations during a slide
 
-    bool onGrid = true, lodEnabled = true;
+    bool onGrid = true, lodEnabled = true, vertStale = false;
     int lodCounter = 0, clearSamples = 0, sinceExcite = 0;
     int fadeLength = 480, fadePos = -1; // ≥ 0 while cross-fading grid → modes
     static constexpr int kLodInterval = 128;

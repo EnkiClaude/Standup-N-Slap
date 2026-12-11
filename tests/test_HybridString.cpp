@@ -62,6 +62,50 @@ TEST_CASE ("Hybrid string: grid-to-modal hand-off is inaudible", "[hybrid][lod]"
     CHECK (errDb < -45.0);
 }
 
+TEST_CASE ("Hybrid string: vibrato does not shorten the decay", "[hybrid][expression]")
+{
+    // Phase 6 regression: the cheap retune once fell back to resampling the grid on every
+    // upward bend (the grid sits at its stability limit), losing ~15 dB in a second.
+    ScopedFlushDenormals ftz;
+    const double fs = GENERATE (44100.0, 96000.0);
+    const int string = GENERATE (0, 2, 3);
+    const float semis = GENERATE (0.0f, 7.0f);
+    const bool lod = GENERATE (false, true);
+    StringSetup setup;
+    setup.stringIndex = string;
+    setup.semitones = semis;
+    setup.material = &getMaterial (MaterialId::steel);
+
+    double energy[2][2] {}; // [vibrato][first / last 0.2 s]
+    for (int vib = 0; vib < 2; ++vib)
+    {
+        HybridString h;
+        h.setStop (setup, 0.0f);
+        h.prepare (fs);
+        h.setLevelOfDetail (lod);
+        PluckParams p;
+        p.verticalFraction = 0.5f;
+        h.pluck (p, 1.0f);
+        const int n = (int) fs;
+        for (int i = 0; i < n; ++i)
+        {
+            if (vib == 1)
+                h.setPitchOffset (0.3f * (float) std::sin (2.0 * 3.141592653589793 * 5.5 * i / fs));
+            h.tick();
+            const double b = h.bridgeDrive();
+            if (i < n / 5)
+                energy[vib][0] += b * b;
+            else if (i >= n - n / 5)
+                energy[vib][1] += b * b;
+        }
+    }
+    const double decayPlain = 10.0 * std::log10 (energy[0][0] / energy[0][1]);
+    const double decayVib = 10.0 * std::log10 (energy[1][0] / energy[1][1]);
+    INFO ("fs=" << fs << " string=" << string << " semis=" << semis << " lod=" << lod
+                << ": decay " << decayPlain << " dB plain, " << decayVib << " dB with vibrato");
+    CHECK (std::abs (decayVib - decayPlain) < 1.5);
+}
+
 TEST_CASE ("Hybrid string: re-plucks, slides and palm forces across hand-offs stay finite", "[hybrid][fuzz]")
 {
     ScopedFlushDenormals ftz;

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 
+#include "ssn/Simd.h"
+
+#include <array>
 #include <cmath>
 
 namespace ssn
@@ -68,6 +71,68 @@ struct Biquad
         s2 += d2;
         s1 += b1 * delta - a1 * y + d2;
         return y;
+    }
+};
+/** N biquads in parallel on one input, outputs summed: structure-of-arrays so the loop
+    vectorises (used for the body's modal bank). Each filter's gain is folded into its
+    numerator. Unused slots have zero coefficients. */
+template <int N>
+struct BiquadBank
+{
+    static constexpr size_t kSize = (N + 7) / 8 * 8;
+    alignas (32) std::array<float, kSize> b0 {}, b1 {}, b2 {}, a1 {}, a2 {}, s1 {}, s2 {};
+
+    void set (int i, const Biquad& q, float gain) noexcept
+    {
+        const auto n = (size_t) i;
+        b0[n] = gain * q.b0;
+        b1[n] = gain * q.b1;
+        b2[n] = gain * q.b2;
+        a1[n] = q.a1;
+        a2[n] = q.a2;
+    }
+
+    void reset() noexcept
+    {
+        s1.fill (0.0f);
+        s2.fill (0.0f);
+    }
+
+    float process (float x) noexcept
+    {
+        float* __restrict p1 = s1.data();
+        float* __restrict p2 = s2.data();
+        const float* __restrict c0 = b0.data();
+        const float* __restrict c1 = b1.data();
+        const float* __restrict c2 = b2.data();
+        const float* __restrict d1 = a1.data();
+        const float* __restrict d2 = a2.data();
+        float sum = 0.0f;
+        SSN_SIMD_REDUCE (sum)
+        for (size_t i = 0; i < kSize; ++i)
+        {
+            const float y = c0[i] * x + p1[i];
+            p1[i] = c1[i] * x - d1[i] * y + p2[i];
+            p2[i] = c2[i] * x - d2[i] * y;
+            sum += y;
+        }
+        return sum;
+    }
+
+    /** See Biquad::primeDelta; returns the summed output shift. */
+    float primeDelta (float delta) noexcept
+    {
+        float sum = 0.0f;
+        for (size_t i = 0; i < kSize; ++i)
+        {
+            const float den = 1.0f + a1[i] + a2[i];
+            const float y = (den > 0.0f || den < 0.0f) ? (b0[i] + b1[i] + b2[i]) / den * delta : 0.0f;
+            const float d = b2[i] * delta - a2[i] * y;
+            s2[i] += d;
+            s1[i] += b1[i] * delta - a1[i] * y + d;
+            sum += y;
+        }
+        return sum;
     }
 };
 } // namespace ssn

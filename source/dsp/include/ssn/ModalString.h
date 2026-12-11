@@ -32,6 +32,11 @@ public:
         so calling this every block during a glide slides the pitch smoothly. */
     void configure (const StringSetup& setup, bool vertical = false) noexcept;
 
+    /** Cheap pitch change for expression (vibrato, small bends): every mode frequency of the
+        last configure() is scaled by ratio (≈ ±3 %), without re-deriving losses or
+        inharmonicity. No transcendental functions per mode. */
+    void retune (float ratio) noexcept;
+
     /** Adds damping on all modes (1/s); 0 = none. Used for left-hand release and mutes. */
     void setMuteDamping (float sigma) noexcept;
 
@@ -64,6 +69,9 @@ private:
 
     alignas (32) std::array<float, kMaxModes> q {}, v {}, ca {}, cb {}, tmLin {}, tmW {},
                                                bridgeW {}, pickW {}, modeFreq {}, sigma {};
+    // State of the last configure(), the reference for retune()
+    alignas (32) std::array<float, kMaxModes> baseFreq {}, baseTmLin {}, baseTmW {}, baseBridgeW {};
+    alignas (32) std::array<double, kMaxModes> baseCos {}, baseSin {}, baseTheta {}, decay {};
     int numModes = 0;
     double sampleRate = 48000.0;
     float muteSigma = 0.0f;

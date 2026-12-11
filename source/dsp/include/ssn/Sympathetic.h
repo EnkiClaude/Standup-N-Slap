@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 
+#include "ssn/Simd.h"
 #include "ssn/StringPhysics.h"
 
 #include <array>
@@ -25,6 +26,7 @@ class SympatheticStrings
 {
 public:
     static constexpr int kModes = 12;
+    static constexpr int kTotal = kNumStrings * kModes; // 48: a multiple of 8, vectorises cleanly
     /** Coupling at level 1: a partial driven exactly at resonance settles at this fraction
         of the driving bridge force [est; calibrated in tests/test_Body.cpp]. */
     static constexpr float kCoupling = 2.0f;
@@ -37,45 +39,41 @@ public:
 
     void reset() noexcept
     {
-        for (auto& s : strings)
-            for (auto& m : s.modes)
-                m.re = m.im = 0.0f;
+        re.fill (0.0f);
+        im.fill (0.0f);
     }
 
     /** Tunes string s (open, i.e. not stopped) for the material and tuning. */
     void configure (int s, const Material& mat, float a4Hz) noexcept
     {
-        auto& st = strings[(size_t) s];
         const auto f0 = (float) midiToHz (kOpenStringMidi[(size_t) s], a4Hz);
         const float B = mat.inharmonicity[(size_t) s];
         for (int m = 0; m < kModes; ++m)
         {
+            const auto n = (size_t) (s * kModes + m);
             const float mf = (float) (m + 1);
             const float f = mf * f0 * std::sqrt (1.0f + B * mf * mf);
-            auto& md = st.modes[(size_t) m];
             if (f > 0.45f * (float) fs)
             {
-                md.rOpen = 0.0f;
-                md.c = md.sn = md.b = 0.0f;
+                rOpen[n] = 0.0f;
+                c[n] = sn[n] = 0.0f;
                 continue;
             }
             const float w = 2.0f * 3.14159265f * f / (float) fs;
-            md.rOpen = std::exp (-6.9078f / (mat.t60 (f, false) * (float) fs));
-            md.c = std::cos (w);
-            md.sn = std::sin (w);
-            md.weight = 1.0f;
+            rOpen[n] = std::exp (-6.9078f / (mat.t60 (f, false) * (float) fs));
+            c[n] = std::cos (w);
+            sn[n] = std::sin (w);
         }
-        applyDamping (st);
+        applyDamping (s);
     }
 
     /** Enabled strings ring along; a disabled one decays with T60 ≈ 50 ms. */
-    void setEnabled (int s, bool enabled) noexcept
+    void setEnabled (int s, bool on) noexcept
     {
-        auto& st = strings[(size_t) s];
-        if (st.enabled != enabled)
+        if (enabled[(size_t) s] != on)
         {
-            st.enabled = enabled;
-            applyDamping (st);
+            enabled[(size_t) s] = on;
+            applyDamping (s);
         }
     }
 
@@ -86,53 +84,49 @@ public:
         if (level <= 0.0f)
             return 0.0f;
         const float x = drive * level * kCoupling;
+        float* __restrict pr = re.data();
+        float* __restrict pi = im.data();
+        const float* __restrict rr = rc.data();
+        const float* __restrict rs = rsn.data();
+        const float* __restrict bb = b.data();
         float y = 0.0f;
-        for (auto& st : strings)
+        SSN_SIMD_REDUCE (y)
+        for (int n = 0; n < kTotal; ++n)
         {
-            for (auto& m : st.modes)
-            {
-                // z ← r e^{jω} z + b x
-                const float re = m.r * (m.c * m.re - m.sn * m.im) + m.b * x;
-                const float im = m.r * (m.sn * m.re + m.c * m.im);
-                m.re = re;
-                m.im = im;
-                y += m.weight * re;
-            }
+            // z ← r e^{jω} z + b x  (r folded into rc = r cos ω, rsn = r sin ω)
+            const float a = rr[n] * pr[n] - rs[n] * pi[n] + bb[n] * x;
+            const float i = rs[n] * pr[n] + rr[n] * pi[n];
+            pr[n] = a;
+            pi[n] = i;
+            y += a;
         }
         return y;
     }
 
 private:
-    struct Mode
-    {
-        float re = 0.0f, im = 0.0f;
-        float r = 0.0f, rOpen = 0.0f, c = 1.0f, sn = 0.0f, b = 0.0f, weight = 0.0f;
-    };
-    struct String
-    {
-        std::array<Mode, kModes> modes {};
-        bool enabled = true;
-    };
-
-    void applyDamping (String& st) noexcept
+    void applyDamping (int s) noexcept
     {
         const float rMute = std::exp (-6.9078f / (0.05f * (float) fs));
-        for (auto& m : st.modes)
+        for (int m = 0; m < kModes; ++m)
         {
-            if (m.rOpen <= 0.0f)
+            const auto n = (size_t) (s * kModes + m);
+            if (rOpen[n] <= 0.0f)
             {
-                m.r = m.b = 0.0f;
-                m.re = m.im = 0.0f;
+                rc[n] = rsn[n] = b[n] = 0.0f;
+                re[n] = im[n] = 0.0f;
                 continue;
             }
-            m.r = st.enabled ? m.rOpen : std::fmin (m.rOpen, rMute);
+            const float r = enabled[(size_t) s] ? rOpen[n] : std::fmin (rOpen[n], rMute);
+            rc[n] = r * c[n];
+            rsn[n] = r * sn[n];
             // Unit gain at resonance for the open string (kept when muting: the input is
             // the same, only the ring-out shortens).
-            m.b = 1.0f - m.rOpen;
+            b[n] = 1.0f - rOpen[n];
         }
     }
 
-    std::array<String, kNumStrings> strings {};
+    alignas (32) std::array<float, kTotal> re {}, im {}, rc {}, rsn {}, b {}, rOpen {}, c {}, sn {};
+    std::array<bool, kNumStrings> enabled { true, true, true, true };
     double fs = 48000.0;
     float level = 1.0f;
 };

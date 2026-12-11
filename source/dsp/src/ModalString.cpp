@@ -73,8 +73,46 @@ void ModalString::configure (const StringSetup& s, bool isVertical) noexcept
         pickW[(size_t) i] = std::sin (kn * xp);
         sigma[(size_t) i] = 6.9078f / s.material->t60 (modeFreq[(size_t) i], vertical)
                             + s.stopDamping (modeFreq[(size_t) i]);
+        baseFreq[(size_t) i] = modeFreq[(size_t) i];
+        baseTmLin[(size_t) i] = tmLin[(size_t) i];
+        baseTmW[(size_t) i] = tmW[(size_t) i];
+        baseBridgeW[(size_t) i] = bridgeW[(size_t) i];
+        const double th = 2.0 * kPi * modeFreq[(size_t) i] / sampleRate;
+        baseTheta[(size_t) i] = th;
+        baseCos[(size_t) i] = std::cos (th);
+        baseSin[(size_t) i] = std::sin (th);
     }
     updateCoefficients();
+}
+
+void ModalString::retune (float ratio) noexcept
+{
+    const double r = ratio;
+    const float rf = ratio, rf2 = ratio * ratio;
+    for (int i = 0; i < numModes; ++i)
+    {
+        const auto n = (size_t) i;
+        // cos(θr) = cos θ cos δ − sin θ sin δ, δ = θ(r − 1) small: Taylor series to δ⁸ / δ⁹.
+        const double d = baseTheta[n] * (r - 1.0), d2 = d * d;
+        double cd, sd;
+        if (d2 < 0.36)
+        {
+            cd = 1.0 - d2 / 2.0 * (1.0 - d2 / 12.0 * (1.0 - d2 / 30.0 * (1.0 - d2 / 56.0)));
+            sd = d * (1.0 - d2 / 6.0 * (1.0 - d2 / 20.0 * (1.0 - d2 / 42.0 * (1.0 - d2 / 72.0))));
+        }
+        else
+        {
+            cd = std::cos (d);
+            sd = std::sin (d);
+        }
+        const double c = baseCos[n] * cd - baseSin[n] * sd;
+        const double e = decay[n];
+        cb[n] = (float) (2.0 * e * c - 1.0 - e * e);
+        modeFreq[n] = baseFreq[n] * rf;
+        tmLin[n] = baseTmLin[n] * rf2;
+        tmW[n] = baseTmW[n] * rf2;
+        bridgeW[n] = baseBridgeW[n] * rf;
+    }
 }
 
 void ModalString::setMuteDamping (float s) noexcept
@@ -93,6 +131,7 @@ void ModalString::updateCoefficients() noexcept
         const double sig = (double) sigma[(size_t) i] + muteSigma;
         const double w = 2.0 * kPi * modeFreq[(size_t) i];
         const double e = std::exp (-sig * k);
+        decay[(size_t) i] = e;
         const double a1 = 2.0 * e * std::cos (w * k), a2 = e * e;
         ca[(size_t) i] = (float) a2;
         cb[(size_t) i] = (float) (a1 - 1.0 - a2); // small: computed in double, exact in float
@@ -137,6 +176,7 @@ float ModalString::staticBridgeForce() const noexcept
     return f;
 }
 
+SSN_HOT_CLONES
 void ModalString::tick (float tensionFactor) noexcept
 {
     if (! active)
