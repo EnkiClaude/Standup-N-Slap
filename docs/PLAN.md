@@ -515,7 +515,7 @@ Implementation notes: [`docs/design/body-pickups.md`](design/body-pickups.md).
   Checks:
   - Demo renders: LTAS within 0.2 dB of Phase 5. Vibrato tails ring up to 5 dB longer, because the energy loss is gone.
   - Bit-identical output across block sizes.
-  - 2000-set soak.
+  - 2000-set soak (`research/data/SOAK_phase6.txt`): 258 M samples, 0 failures. The worst peak is 0.34 of the allowed (Phase 5: 0.22), because vibrato notes no longer lose energy.
   - pluginval at strictness 10. — Stretch goals (post-v1)
 - Arco (Desvages-style friction bow), col legno, sul ponticello.
 - Neural residual generator (RTNeural) for skin and wood noises.
