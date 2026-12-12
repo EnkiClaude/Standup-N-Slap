@@ -13,7 +13,7 @@ namespace
     juce::String shortName (const juce::String& id, const juce::String& hostName)
     {
         static const std::pair<const char*, const char*> names[] {
-            { "stoppedDamping", "Stop Damping" }, { "sympathetic", "Sympathetic" }, { "stringByChannel", "String by Ch." },
+            { "stoppedDamping", "Damping" }, { "sympathetic", "Sympathetic" }, { "stringByChannel", "String by Ch." },
             { "bendRange", "Bend Range" }, { "mpeBendRange", "MPE Range" }, { "grooveVelocity", "Slap Velocity" },
             { "grooveTiming", "Spread" }, { "grooveAccent", "Accent 2 & 4" }, { "grooveAlternate", "Alternate" },
             { "fingerboardLevel", "Fingerboard" }, { "magneticLevel", "Magnetic" }, { "piezoLevel", "Piezo" }, { "micLevel", "Level" },
@@ -23,7 +23,7 @@ namespace
             { "ghostThreshold", "Ghost Below" }, { "pluckPositionM", "Pluck Pos." }, { "pluckAngle", "Off Board" },
             { "attackSoftness", "Softness" }, { "followThrough", "Rest Stroke" }, { "releaseDecay", "Release" },
             { "glideTime", "Slide Time" }, { "scoopAmount", "Scoop" }, { "fallAmount", "Fall-Off" }, { "fallTime", "Fall Time" },
-            { "tuningA4", "Tuning A4" }, { "floorCoupling", "Floor" }, { "slideNoise", "Slide Noise" }, { "hammerNoise", "Hammer Noise" },
+            { "tuningA4", "Tuning A4" }, { "floorCoupling", "Floor" }, { "slideNoise", "Slide Noise" }, { "hammerNoise", "Tap Noise" },
             { "releaseNoise", "Lift Noise" }, { "vibratoRate", "Rate" }, { "vibratoDepth", "Depth" }, { "vibratoDelay", "Delay" },
             { "grooveSwing", "Swing" }, { "grooveRate", "Rate" }, { "slapGroove", "Groove" }, { "stringAllocation", "String Allocation" },
             { "compression", "Compression" }, { "outputGain", "Output" },

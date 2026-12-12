@@ -50,7 +50,7 @@ The window can be resized from the corner, from 700 to 2000 px wide. It keeps it
 - **Engine:** *Standard* is the full physical model. *Eco* is a light waveguide model, for big sessions or slow computers. Most of the string and technique controls apply only to Standard. Eco has its own Sustain and Brightness controls (Instrument page).
 - **CPU:** the share of each audio block's time that Standup-N-Slap uses (smoothed).
 
-Hover over a control to see its full name. Drag a knob up and down to change it, or double-click it to reset it to its default. In your host's generic parameter view, you can type values with units (e.g. `30 cm`, `-6 dB`, `1.2 kHz`).
+The knobs have short labels; the tables below give the full parameter names your host shows. Hover over a control to see its full name. Drag a knob up and down to change it, or double-click it to reset it to its default. In your host's generic parameter view, you can type values with units (e.g. `30 cm`, `-6 dB`, `1.2 kHz`).
 
 ### 3.1 Play page
 
