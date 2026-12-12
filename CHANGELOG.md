@@ -1,0 +1,33 @@
+# Changelog
+
+All notable changes are listed here. Versions follow [semantic versioning](https://semver.org/); until 1.0, presets and parameters may still change between betas.
+
+## [0.9.0-beta.1] — first public beta
+
+The first build for testers. Everything below is new.
+
+### Sound engine
+- **Physical string model** on each of the four strings (E1 A1 D2 G2): a finite-difference vertical polarisation that hits a distributed fingerboard, a modal horizontal polarisation, and tension-modulated pitch glide. String sets: Steel, Synthetic and Gut.
+- **Techniques:** Pizz, Thumb, Slap, Snap (Bartók) and Ghost. The slap click comes from the string physically hitting the fingerboard.
+- **Hand slaps** with palm, fingers or heel (C6–E6), which also mute the strings.
+- **Body:** a modal body fitted to recorded pizz notes (within ±3 dB, 40 Hz – 5 kHz), in Carved, Hybrid and Plywood variants. Sympathetic resonance of the open strings and a floor-coupling shelf.
+- **Recording chain:** a movable, distance-aware microphone, a bridge piezo (three positions), a magnetic pickup, a fingerboard (clack) pickup, a three-band preamp EQ, a compressor and a soft output ceiling.
+- **Eco engine:** a light waveguide model for big sessions.
+
+### Performance
+- Legato slides, hammer-ons and pull-offs; scoop and fall-off keys; delayed vibrato; pitch bend.
+- String allocation (Lowest Position, Prefer Open, Stay in Position); double stops; CC20 string select.
+- **Slap Groove:** automatic hand slaps on the host tempo (Single, Double, Triplet, Swing), with swing, accent and palm/fingers alternation.
+- Humaniser (repeatable), finger and winding noises, and rest-stroke follow-through.
+- MPE, string-per-channel mode for MIDI guitars, and CLAP note expressions.
+- Sample-accurate: offline bounces are identical at any buffer size.
+
+### Plugin
+- VST3, AU, CLAP and a Standalone app, for Windows, macOS (universal) and Linux.
+- Eight level-matched factory presets.
+- A resizable vector editor with Play, Instrument and Mix pages, a live picture of the strings and hands, and a CPU meter.
+- A user manual and a one-page articulation map.
+
+### Known limitations
+- The macOS and Windows builds are not signed yet; see INSTALL for how to allow them.
+- No arco (bowing) or natural harmonics yet; scoops use a held key rather than the mod wheel; the pickups share one stereo output.

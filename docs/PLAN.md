@@ -549,6 +549,11 @@ Implementation notes: [`docs/design/body-pickups.md`](design/body-pickups.md).
 - Linux: a tarball with VST3, CLAP and Standalone.
 - Versioning, changelog, crash-free telemetry: opt-in, none by default.
 
+**Status:**
+- [x] **Beta packaging:** version 0.9.0. CI packages a zip per platform on every push (`tools/package_release.sh`): plugins, the stand-alone app, HTML docs, the articulation map, the licence and demo MIDI. macOS bundles are ad-hoc signed. A `v*` tag builds everything and creates a **draft** GitHub release with the CHANGELOG section as notes; publishing it is a manual step.
+- [x] Tester material: `docs/INSTALL.md`, `docs/BETA_TESTING.md`, a *Beta feedback* issue form, and `CHANGELOG.md`.
+- [ ] Developer ID signing and notarisation (macOS) and Authenticode signing (Windows) need accounts and certificates from the owner.
+
 ---
 
 ## 8. Quality, testing and real-time safety

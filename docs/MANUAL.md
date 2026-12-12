@@ -245,4 +245,4 @@ The bass picture shows where the microphone is. Its dot moves between the bridge
 
 ## 8. Licence
 
-Standup-N-Slap is free software under the GNU AGPL v3. Source code and build instructions: see the [README](../README.md).
+Standup-N-Slap is free software under the GNU AGPL v3. Source code and build instructions: <https://github.com/enkiclaude/standup-n-slap>.

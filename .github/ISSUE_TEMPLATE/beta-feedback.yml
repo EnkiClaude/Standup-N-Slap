@@ -1,0 +1,68 @@
+name: Beta feedback
+description: Tell us how Standup-N-Slap sounds and plays (see docs/BETA_TESTING.md).
+title: "[Beta] "
+labels: ["beta-feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing! The checklist is in `docs/BETA_TESTING.md` (also in the zip, under `Docs/`). Fill in what you tried; skip the rest.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: From the zip name, e.g. 0.9.0-beta.1
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System, DAW and format
+      description: e.g. macOS 15 on M2, Logic 11, AU, buffer 128
+    validations:
+      required: true
+  - type: dropdown
+    id: background
+    attributes:
+      label: Your background
+      multiple: true
+      options:
+        - I play upright bass
+        - I play electric bass
+        - I record or produce upright bass
+        - Keyboard player / producer
+  - type: dropdown
+    id: realism_jazz
+    attributes:
+      label: Realism, jazz pizz (1 = unconvincing, 5 = could fool a bassist)
+      options: ["1", "2", "3", "4", "5", "Did not try"]
+  - type: dropdown
+    id: realism_slap
+    attributes:
+      label: Realism, rockabilly / swing slap
+      options: ["1", "2", "3", "4", "5", "Did not try"]
+  - type: dropdown
+    id: playability
+    attributes:
+      label: Playability from a keyboard
+      options: ["1", "2", "3", "4", "5", "Did not try"]
+  - type: textarea
+    id: sound
+    attributes:
+      label: What sounds wrong or right?
+      description: Attack, decay, low end, click, noises, groove feel, pitch… Name the preset and the notes if you can. Audio clips are very welcome (drag them in, zipped).
+  - type: textarea
+    id: usability
+    attributes:
+      label: Editor, mapping and workflow
+      description: Anything unclear, missing, or that you would map differently.
+  - type: textarea
+    id: bugs
+    attributes:
+      label: Crashes, glitches or other bugs
+      description: Steps to reproduce, and what you expected.
+  - type: input
+    id: cpu
+    attributes:
+      label: CPU meter while playing
+      description: The figure in the top-right corner of the editor, and your buffer size.
