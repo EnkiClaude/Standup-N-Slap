@@ -58,12 +58,16 @@ done
 cp docs/articulation-map.pdf "$STAGE/Docs/"
 cp LICENSE "$STAGE/Docs/LICENSE.txt"
 cp resources/midi/demo/*.mid "$STAGE/Demo MIDI/"
+if [ -e "$STAGE/AU/$PRODUCT.component" ]; then # macOS: one-step installer at the top of the zip
+    cp tools/macos/Install.command "$STAGE/Install.command"
+    chmod +x "$STAGE/Install.command"
+fi
 
 cat > "$STAGE/README.txt" <<TXT
 Standup-N-Slap $VERSION ($PLATFORM)
 A physically modelled upright bass: VST3, CLAP, AU (macOS) and a stand-alone app.
 
-Start with Docs/INSTALL.html, then Docs/MANUAL.html and Docs/articulation-map.pdf.
+Start with Docs/INSTALL.html (on a Mac: run Install.command), then Docs/MANUAL.html and Docs/articulation-map.pdf.
 Testers: Docs/BETA_TESTING.html says what to try and how to send feedback.
 
 Free software under the GNU AGPL v3 (Docs/LICENSE.txt).
