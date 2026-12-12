@@ -1,0 +1,248 @@
+# Standup-N-Slap — User Manual
+
+Standup-N-Slap is a physically modelled upright (double) bass. It does not use samples. Each of the four strings is a simulated string that vibrates, hits the fingerboard, and drives a modelled body, microphone and pickups. That is where the slap click, the buzz, the ghost-note thud and the "growl" of a hard pizz come from: they are not layered noises.
+
+It runs as **VST3, AU, CLAP** and a **Standalone** app. It is mono: the same signal goes to both outputs.
+
+The printable one-page key map is [`articulation-map.pdf`](articulation-map.pdf).
+
+---
+
+## 1. Quick start
+
+1. Insert Standup-N-Slap on an instrument track and pick a preset from the menu at the top. Use **<** / **>** to step through them.
+2. Play E1 (MIDI 28) to G4 (67). The lowest open string is E1.
+3. Change the technique with the keyswitches C0–E0 (Pizz, Thumb, Slap, Snap, Ghost). You can also use the **Technique** menu on the Play page.
+4. For rockabilly, choose **Slap**, then set **Slap Groove** to *Double*. The plugin adds the hand slaps between your notes on the host tempo. Or play them yourself on C6–E6.
+5. Hold the mod wheel for vibrato. Play overlapping notes for slides or hammer-ons.
+
+Notes in this manual use scientific pitch, where middle C = C4 = MIDI 60. Some DAWs call MIDI 60 "C3"; in those, every note name here is one octave lower.
+
+---
+
+## 2. Factory presets
+
+| # | Preset | Character |
+|---|---|---|
+| 0 | Init | All parameters at default: carved body, steel strings, pizz, mic only. |
+| 1 | Memphis Slap '54 | Gut strings, plywood body, slap with a double groove. Early rockabilly. |
+| 2 | Psychobilly Steel | Steel strings, plywood, triplet groove, fingerboard pickup up for a hard clack. |
+| 3 | Swing Slap Gut | Carved body, swing groove, mic further back and towards the f-hole. Big-band slap. |
+| 4 | Uptown Walking | Steel strings on a carved body, piezo (bridge wing) blended under the mic. Jazz walking lines. |
+| 5 | Growl Pizz | Pizz close to the fingerboard end, more pull, for a "growling" modern jazz tone. |
+| 6 | Bluegrass Thump | Synthetic strings, hybrid body, short and punchy. |
+| 7 | Studio Piezo + Mic | A clean blend of piezo and mic, for recording. |
+| 8 | Dark Ballad | Gut strings, soft attack, long sustain and slow vibrato. |
+
+The presets are level-matched, so switching between them does not jump in volume. Presets are host programs: program change messages are *not* used for preset selection, because program change 0–4 selects the technique (see §4). Pick presets from the editor or from your host's program list.
+
+None of the presets is meant to copy a particular player or recording.
+
+---
+
+## 3. The editor
+
+The window can be resized from the corner, from 700 to 2000 px wide. It keeps its shape, and everything is drawn as vectors, so it stays sharp at any size. It reopens on the page you used last.
+
+**Header (always visible)**
+- **Preset menu, < and >:** load a factory preset.
+- **Play / Instrument / Mix:** the three pages.
+- **Engine:** *Standard* is the full physical model. *Eco* is a light waveguide model, for big sessions or slow computers. Most of the string and technique controls apply only to Standard. Eco has its own Sustain and Brightness controls (Instrument page).
+- **CPU:** the share of each audio block's time that Standup-N-Slap uses (smoothed).
+
+Hover over a control to see its full name. Drag a knob up and down to change it, or double-click it to reset it to its default. In your host's generic parameter view, you can type values with units (e.g. `30 cm`, `-6 dB`, `1.2 kHz`).
+
+### 3.1 Play page
+
+On the left, a picture of the bass shows the four strings vibrating as you play. A dot marks where the left hand stops each string, a dashed line shows where the right hand plucks (**Pluck Position**), and the palm flashes on hand slaps.
+
+**Right hand**
+
+| Control | Range (default) | What it does |
+|---|---|---|
+| Technique | Pizz / Thumb / Slap / Snap / Ghost (Pizz) | How the strings are plucked. Also set by keyswitches C0–E0, CC32 and program change 0–4. See §5. |
+| Pluck Pos. | 15–60 cm from the bridge (40 cm) | Near the bridge is tight and bright; near the end of the fingerboard is round and fat. |
+| Off Board | 0–100 % (15 %) | How much of the pull goes away from the fingerboard rather than across it. More gives more fingerboard contact and buzz. |
+| Softness | 0.5–12 ms (1.2 ms) | How long the finger takes to release the string. Short is bright and hard; long is soft and dark. |
+| Finger Width | 0.5–12 cm (4 cm) | Contact width of the finger. Wider is darker and fatter. |
+| Rest Stroke | 0–100 % (50 %) | After a pizz the finger lands on the next lower string: a soft thump, and that string is damped. |
+
+**Slap**
+
+| Control | Range (default) | What it does |
+|---|---|---|
+| Pull Height | 40–160 % (100 %) | How far the string is pulled away from the board in Slap and Snap. Higher gives a louder, sharper click. |
+| Click Tone | 25–400 % (100 %) | Stiffness of the string–fingerboard collision. Higher is a brighter, more metallic click. |
+| Click Level | Off, −40 to +12 dB (0 dB) | Level of the string-on-fingerboard click in the mic. The collision itself always happens: this sets how much of its noise you hear. |
+| Hand Slap | Off, −40 to +12 dB (0 dB) | Level of the hand-slap clack (from Slap Groove or keys C6–E6). |
+| Slap Mute | 0–100 % (100 %) | How much a hand slap mutes the ringing strings. 100 % is the classic choked "chuck"; lower lets the note ring through. |
+| Ghost Below | 0–50 % (10 %) | Pizz and thumb notes softer than this velocity become ghost (dead) notes. |
+
+**Slap groove**
+
+Slap Groove adds hand slaps after each note you play, locked to the host tempo, so you only play the notes of the bass line.
+
+| Control | Range (default) | What it does |
+|---|---|---|
+| Groove | Off / Single / Double / Triplet / Swing (Off) | *Single:* one slap on the off-beat. *Double:* two slaps after each note (the classic rockabilly "slap-slap"). *Triplet:* two slaps on the triplet. *Swing:* a light grace slap, then the main one. |
+| Rate | 1/2, 1/4, 1/8 (1/4) | The length of one note "cell" that the slaps divide. |
+| Swing | 50–75 % (50 % = straight) | Moves the off-beat slaps later. 67 % is triplet swing. |
+| Slap Velocity | 0–150 % (80 %) | Level of the generated slaps, relative to the note's velocity. |
+| Spread | 0–15 ms (4 ms) | Random timing variation of the slaps. |
+| Accent 2 & 4 | On / Off (On) | Slaps on beats 2 and 4 are 25 % harder. |
+| Alternate | On / Off (On) | Alternates palm and fingers, like a real right hand. |
+| Humanise | 0–100 % (30 %) | Varies every note a few percent (pluck position, finger width, release, pull, click stiffness, vibrato rate) and delays it by up to 6 ms. Repeatable: the same MIDI always renders the same. |
+
+A generated slap is cancelled when the next note starts, or when you play a hand-slap key yourself.
+
+**Vibrato**
+
+| Control | Range (default) | What it does |
+|---|---|---|
+| Rate | 3.5–7 Hz (5 Hz) | Vibrato speed. |
+| Depth | 0–50 cents (20 ct) | Vibrato width at full mod wheel / pressure. |
+| Delay | 0–1 s (250 ms) | Time before the vibrato fades in after each note starts. |
+
+Vibrato is driven by the mod wheel, channel aftertouch, polyphonic aftertouch or MPE pressure.
+
+### 3.2 Instrument page
+
+**Instrument**
+
+| Control | Range (default) | What it does |
+|---|---|---|
+| Strings | Steel / Synthetic / Gut (Steel) | Steel is bright with long sustain (modern jazz). Gut is dark, thumpy and short (rockabilly, early jazz). Synthetic sits between them. |
+| Body | Carved / Hybrid / Plywood (Carved) | Carved is rich and ringing. Plywood (the classic slap bass) is drier and punchier, with less top end. |
+| Action | 0–150 % (80 %) | String height above the fingerboard. Low action buzzes and clicks more easily. |
+| Stopped Damping | 0–20 /s (5 /s) | Extra damping of stopped notes (the fingertip absorbs energy). Open strings are not affected. |
+| Release Decay | 0.03–2 s (0.15 s) | How quickly a note dies when you release the key. |
+| Sympathetic | 0–400 % (100 %) | How strongly the open strings you are not playing ring along. |
+| Floor Coupling | −6 to +9 dB (0 dB) | Low-end lift from the end pin resting on the floor (a wooden stage gives more). |
+| Tuning | 415–466 Hz (440 Hz) | Reference pitch of A4. |
+
+**Left hand**
+
+| Control | Range (default) | What it does |
+|---|---|---|
+| Legato Style | Slide / Hammer / Pull / Auto (Auto) | What happens when notes overlap on one string. *Auto* hammers on (going up) or pulls off (going down) up to a whole tone, and slides for wider intervals. |
+| Legato Slide | 0–300 ms (60 ms) | Slide time. |
+| Scoop Amount / Time | 0.5–5 st (2), 30–300 ms (100 ms) | Depth and time of the scoop when F0 is held. |
+| Fall-Off Amount / Time | 1–12 st (5), 0.1–1 s (0.3 s) | Depth and time of the fall-off when F#0 is held. |
+| Slide Noise | Off, −40 to +12 dB (0 dB) | Winding squeak of the finger sliding along the string. It is loudest with steel and nearly silent with gut. |
+| Hammer Noise | Off, −40 to +12 dB (0 dB) | The finger tap of hammer-ons and pull-offs. |
+| Release Noise | Off, −40 to +12 dB (0 dB) | The small click when a finger leaves a stopped string. |
+
+**MIDI**
+
+| Control | Range (default) | What it does |
+|---|---|---|
+| String Allocation | Lowest Position / Prefer Open / Stay in Position (Lowest Position) | How a note picks its string. *Stay in Position* follows your left hand up the neck, as a bassist would. CC20 can force a string. |
+| String by MIDI Channel | Off / On (Off) | For guitar-style MIDI controllers: channels 1–4 (2–5 with MPE) play strings E, A, D, G. |
+| Pitch-Bend Range | 0–12 st (2) | Pitch bend range for ordinary pitch bend. |
+| MPE | Off / On (Off) | MPE lower zone: per-note bend, pressure (vibrato) and slide (CC74). |
+| MPE Bend Range | 1–96 st (48) | Per-note bend range on MPE member channels. |
+
+**Eco engine** (used only when Engine = Eco)
+
+| Control | Range (default) | What it does |
+|---|---|---|
+| Eco Sustain | 0.3–10 s (3 s) | Decay time (T60) of the Eco strings. |
+| Eco Brightness | 0–100 % (60 %) | Tone of the Eco strings. |
+
+### 3.3 Mix page
+
+The bass picture shows where the microphone is. Its dot moves between the bridge, the f-hole and the neck, and it gets smaller as the mic moves away.
+
+**Microphone**
+
+| Control | Range (default) | What it does |
+|---|---|---|
+| Level | Off, −60 to +12 dB (0 dB) | Mic level in the blend. |
+| Position | F-hole −100 % … Bridge 0 … Neck +100 % (Bridge) | *Towards the f-hole:* boomier, fewer finger noises. *Towards the neck:* more click, finger noise and definition, less boom. |
+| Distance | 5 cm – 2 m (30 cm) | Closer gives more bass (proximity effect); further gives a thinner, roomier sound with a floor reflection. |
+
+**Pickups.** All pickups can be blended with the mic and with each other. Each is *Off* at the bottom of its range.
+
+| Control | Range (default) | What it does |
+|---|---|---|
+| Piezo | Off, −60 to +12 dB (Off) | A bridge piezo: the direct, punchy amplified sound. |
+| Piezo Type | Bridge Foot / Bridge Wing / Adjuster (Bridge Foot) | Where the piezo sits. *Foot* is full, woody and dark. *Wing* (in the side of the bridge) has punchy mids and little sub. *Adjuster* (in the bridge's height adjusters) is bright and quacky. |
+| Magnetic | Off, −60 to +12 dB (Off) | A magnetic pickup under the strings, 20 cm from the bridge: round and "electric". It reads only steel strings; with synthetic it is much quieter, and with gut nearly silent. |
+| Fingerboard | Off, −60 to +12 dB (Off) | A transducer under the fingerboard that picks up mostly the slap clack. Blend it in for psychobilly attack. |
+
+**Preamp**
+
+| Control | Range (default) | What it does |
+|---|---|---|
+| Low | ±12 dB (0) | Low shelf. |
+| Mid | ±12 dB (0) | Mid peak, at Mid Freq. |
+| Mid Freq | 100 Hz – 3 kHz (700 Hz) | Mid frequency. |
+| High | ±12 dB (0) | High shelf. |
+| Compression | 0–100 % (0) | Evens out the level of plucks and slaps. |
+| Output | −48 to +12 dB (0) | Final level, after a soft ceiling that catches the hottest slaps. |
+
+---
+
+## 4. Playing it (MIDI)
+
+| Input | What it does |
+|---|---|
+| **E1 (28) … G4 (67)** | Notes. Notes started together become double stops on separate strings. |
+| **Overlapping notes** | Legato on one string: slide, hammer-on or pull-off (**Legato Style**). |
+| **C0 (12)** Pizz · **C#0 (13)** Thumb · **D0 (14)** Slap · **D#0 (15)** Snap · **E0 (16)** Ghost | Keyswitches for the technique of the following notes. CC32 (five equal bins) and program change 0–4 do the same. |
+| **F0 (17)** held | Scoop: notes started while it is held slide up into pitch. |
+| **F#0 (18)** held | Fall-off: notes released while it is held slide down as they stop. |
+| **C6 / C#6 (84 / 85)** palm · **D6 / D#6 (86 / 87)** fingers · **E6 (88)** heel | Hand slaps on the strings (velocity = force). |
+| **Velocity below Ghost Below** | Pizz and thumb notes become ghost notes. |
+| **Mod wheel (CC1), aftertouch** | Vibrato amount. |
+| **Pitch bend** | ± Pitch-Bend Range. |
+| **CC20** | Force the string: 0 = automatic, 1 = E, 2 = A, 3 = D, 4 = G. |
+| **CC64** | Sustain: note releases wait for the pedal. |
+| **CC74** | Pluck position for the next notes on that channel (higher = nearer the bridge, brighter). |
+| **CC120 / CC123** | All sound off / all notes off. |
+| **MPE** | Per-note pitch bend, pressure (vibrato) and CC74 (pluck position). |
+| **CLAP note expressions** | Tuning (per-note bend), vibrato and pressure (vibrato), brightness (pluck position). |
+
+---
+
+## 5. Techniques
+
+| Technique | How it is played | Sound |
+|---|---|---|
+| **Pizz** | Side of the index finger, pulled across the string. | The standard jazz pluck: round, with a long bloom. |
+| **Thumb** | Soft pad of the thumb. | Darker and softer than pizz; good for ballads and bossa. |
+| **Slap** | The string is pulled away from the fingerboard and let go, so it slaps back onto it. | The pitched "click" or "clack" of rockabilly: a short burst of fingerboard contact, then the note. |
+| **Snap** | Pulled further and released harder (a Bartók pizzicato). | Louder and harder than slap, with a longer buzz. |
+| **Ghost** | Left hand lightly touching the string. | A pitch-less, percussive thud. |
+| **Hand slap** (C6–E6 or Slap Groove) | The palm or fingers hit the strings against the fingerboard. | The "chuck" between notes. It mutes the strings (Slap Mute). |
+
+**Rockabilly slap in two ways:**
+1. *Groove:* choose Slap and a Slap Groove (Double for the classic sound), then play only the notes. The groove follows the host tempo, even when transport is stopped.
+2. *By hand:* choose Slap, leave Slap Groove off, and play the slaps on C6–E6 between the notes. Alternate palm (C6) and fingers (D6) for the most natural result.
+
+**Walking jazz:** Pizz on steel strings with String Allocation set to *Stay in Position*, Legato Style *Auto*, and a little piezo under the mic. Use velocity: soft notes become ghost notes.
+
+---
+
+## 6. Performance tips
+
+- **CPU:** the Standard engine uses about 4–5 % of one core on a typical slap line (measured at 48 kHz on a slower cloud machine; a desktop is usually faster). Silence costs very little, because strings that have stopped switch to a cheap model. If a session gets heavy, switch to *Eco*, or freeze or bounce the track.
+- **Sample rate:** any rate works. The string model runs at the host rate, so 44.1 and 48 kHz are the cheapest.
+- **Latency:** none. The plugin reports no latency and a tail of 8 s.
+- **Determinism:** with the same MIDI and settings, offline bounces are identical every time, at any buffer size.
+
+---
+
+## 7. Known limitations
+
+- No bowing (arco) yet.
+- No natural harmonics, and no dedicated "hand slap only" articulation (use the C6–E6 keys).
+- Scoops are triggered by a held key (F0), not by the mod wheel.
+- The Slap Groove follows tempo changes at each note, not inside a beat.
+- The body variants and mic model are based on published acoustics and careful estimates. They are not measured from specific instruments.
+
+---
+
+## 8. Licence
+
+Standup-N-Slap is free software under the GNU AGPL v3. Source code and build instructions: see the [README](../README.md).
