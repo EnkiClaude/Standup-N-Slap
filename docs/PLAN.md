@@ -550,7 +550,7 @@ Implementation notes: [`docs/design/body-pickups.md`](design/body-pickups.md).
 - Versioning, changelog, crash-free telemetry: opt-in, none by default.
 
 **Status:**
-- [x] **Beta packaging:** version 0.9.0. CI packages a zip per platform on every push (`tools/package_release.sh`): plugins, the stand-alone app, HTML docs, the articulation map, the licence and demo MIDI. macOS bundles are ad-hoc signed. A `v*` tag builds everything and creates a **draft** GitHub release with the CHANGELOG section as notes; publishing it is a manual step.
+- [x] **Beta packaging:** version 0.9.0. CI packages a zip per platform on every push (`tools/package_release.sh`): plugins, the stand-alone app, HTML docs, the articulation map, the licence and demo MIDI. macOS bundles are ad-hoc signed. A `v*` tag builds everything and attaches the zips to the release: it creates a **draft** release if there is none, or fills in the one made on github.com (publishing a release for a new tag there creates the tag). Once the workflow is on the default branch, its **Run workflow** button with a version does the same without a tag.
 - [x] Tester material: `docs/INSTALL.md`, `docs/BETA_TESTING.md`, a *Beta feedback* issue form, and `CHANGELOG.md`.
 - [ ] Developer ID signing and notarisation (macOS) and Authenticode signing (Windows) need accounts and certificates from the owner.
 

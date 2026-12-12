@@ -6,6 +6,11 @@ on:
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      release_version:
+        description: "Make a draft release of this version, e.g. 0.9.0-beta.1 (leave empty for a normal build)"
+        required: false
+        default: ""
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -116,9 +121,13 @@ jobs:
       - name: Package
         id: pkg
         shell: bash
+        env:
+          RELEASE_VERSION: ${{ inputs.release_version }}
         run: |
           python3 -m pip install --quiet markdown || python -m pip install --quiet markdown
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+          if [[ -n "$RELEASE_VERSION" ]]; then
+            VERSION="$RELEASE_VERSION"
+          elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             VERSION="${GITHUB_REF_NAME#v}"
           else
             VERSION="$(sed -n 's/^project(StandupNSlap VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)-dev.${GITHUB_SHA::7}"
@@ -143,7 +152,7 @@ jobs:
 
   release:
     name: Draft release
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.release_version != ''
     needs: build
     runs-on: ubuntu-24.04
     permissions:
@@ -161,13 +170,36 @@ jobs:
       - name: Create draft release
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ inputs.release_version }}
         run: |
-          TAG="$GITHUB_REF_NAME"
-          VERSION="${TAG#v}"
+          # A tag (pushed, or made by publishing a release on github.com) names the release.
+          # The "Run workflow" button passes a version instead; the tag is then created on
+          # this commit when the draft is published.
+          if [[ -n "$RELEASE_VERSION" ]]; then
+            VERSION="$RELEASE_VERSION"
+            TAG="v$VERSION"
+          else
+            TAG="$GITHUB_REF_NAME"
+            VERSION="${TAG#v}"
+          fi
+          if ! grep -q "^## \[$VERSION\]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no section for $VERSION"
+            exit 1
+          fi
           # Release notes: the CHANGELOG section for this version, then the install pointer.
           awk -v v="[$VERSION]" 'index($0, "## " v) == 1 {on=1; next} /^## \[/ {on=0} on' CHANGELOG.md > notes.md
           printf '\n---\n**Install:** download the zip for your system and follow `Docs/INSTALL.html` inside it. The macOS and Windows builds are not signed yet. **Testers:** see `Docs/BETA_TESTING.html` and use the *Beta feedback* issue form.\n' >> notes.md
           PRE=""
           [[ "$VERSION" == *-* ]] && PRE="--prerelease"
           ls -l dist
-          gh release create "$TAG" dist/*.zip --draft $PRE --title "Standup-N-Slap $VERSION" --notes-file notes.md
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            # Made on github.com (which also made the tag): attach the zips, and fill in the
+            # notes only if they were left empty.
+            gh release upload "$TAG" dist/*.zip --clobber
+            if [[ -z "$(gh release view "$TAG" --json body --jq .body)" ]]; then
+              gh release edit "$TAG" --notes-file notes.md
+            fi
+          else
+            gh release create "$TAG" dist/*.zip --draft $PRE --target "$GITHUB_SHA" \
+              --title "Standup-N-Slap $VERSION" --notes-file notes.md
+          fi
