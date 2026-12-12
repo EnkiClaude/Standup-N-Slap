@@ -150,6 +150,14 @@ public:
 
     Articulation currentArticulation() const noexcept { return articulation; }
     int heldNoteOnString (int stringIndex) const noexcept { return heldNote[(size_t) stringIndex]; }
+
+    // Visual taps for the UI (read on the audio thread after render, then published).
+    /** Peak-hold level of the string's bridge drive (decays ~20 dB per 0.25 s), N. */
+    float stringLevel (int stringIndex) const noexcept { return meter[(size_t) stringIndex]; }
+    /** Sounding position of the string, semitones above the open string (stop + bends). */
+    float stringSemitones (int stringIndex) const noexcept;
+    /** Counts hand slaps (palm or fingers) since prepare. */
+    uint32_t handSlapCount() const noexcept { return handSlaps; }
     bool isStringActive (int stringIndex) const noexcept;
     HybridString& hybridString (int i) noexcept { return hybrid[(size_t) i]; }
     /** Current expressive pitch offset of a string (bend + vibrato + scoop/fall), semitones. */
@@ -226,6 +234,9 @@ private:
     float bendCoef = 0.0f, vibCoef = 0.0f, speedCoef = 0.0f;
     int64_t now = 0;
     std::array<int, kNumStrings> heldNote { -1, -1, -1, -1 };
+    std::array<float, kNumStrings> meter {};
+    float meterDecay = 0.9998f;
+    uint32_t handSlaps = 0;
     EngineParams params;
     Articulation articulation = Articulation::pizz;
     double sampleRate = 48000.0;

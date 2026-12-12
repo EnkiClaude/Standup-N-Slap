@@ -4,36 +4,88 @@
 
 namespace
 {
-juce::AudioParameterFloatAttributes attributesFor (ssn::params::Unit unit)
+juce::AudioParameterFloatAttributes attributesFor (const ssn::params::Info& info)
 {
     using juce::String;
     using U = ssn::params::Unit;
-    auto fmt = [] (auto f) { return juce::AudioParameterFloatAttributes().withStringFromValueFunction (f); };
-    switch (unit)
+    const float step = info.step;
+    // Value → text (hosts and the editor) and text → value (typed entry; units understood).
+    std::function<String (float, int)> toText;
+    std::function<float (const String&)> fromText;
+    auto number = [] (const String& t) { return t.retainCharacters ("0123456789.-+eE").getFloatValue(); };
+    auto lower = [] (const String& t) { return t.toLowerCase(); };
+    switch (info.unit)
     {
-        case U::seconds:      return juce::AudioParameterFloatAttributes().withLabel ("s");
-        case U::milliseconds: return fmt ([] (float v, int) { return String (v * 1000.0f, 1) + " ms"; });
-        case U::centimetres:  return fmt ([] (float v, int) { return String (v * 100.0f, 1) + " cm"; });
-        case U::metres:       return fmt ([] (float v, int) { return String (v * 100.0f, 0) + " cm"; });
-        case U::percent:      return fmt ([] (float v, int) { return String (juce::roundToInt (v * 100.0f)) + " %"; });
-        case U::db:           return juce::AudioParameterFloatAttributes().withLabel ("dB");
+        case U::seconds:
+            toText = [] (float v, int) { return v < 1.0f ? String (juce::roundToInt (v * 1000.0f)) + " ms" : String (v, 2) + " s"; };
+            fromText = [=] (const String& t) { return lower (t).contains ("ms") ? number (t) / 1000.0f : number (t); };
+            break;
+        case U::milliseconds:
+            toText = [] (float v, int) { return v >= 0.1f ? String (juce::roundToInt (v * 1000.0f)) + " ms" : String (v * 1000.0f, 1) + " ms"; };
+            fromText = [=] (const String& t) { return lower (t).contains ("ms") || ! lower (t).contains ("s") ? number (t) / 1000.0f : number (t); };
+            break;
+        case U::centimetres:
+            toText = [] (float v, int) { return String (v * 100.0f, 1) + " cm"; };
+            fromText = [=] (const String& t) { return lower (t).contains ("m") && ! lower (t).contains ("cm") ? number (t) : number (t) / 100.0f; };
+            break;
+        case U::metres:
+            toText = [] (float v, int) { return String (juce::roundToInt (v * 100.0f)) + " cm"; };
+            fromText = [=] (const String& t) { return lower (t).contains ("cm") || ! lower (t).contains ("m") ? number (t) / 100.0f : number (t); };
+            break;
+        case U::percent:
+            toText = [] (float v, int) { return String (juce::roundToInt (v * 100.0f)) + " %"; };
+            fromText = [=] (const String& t) { return number (t) / 100.0f; };
+            break;
+        case U::db:
+            toText = [] (float v, int) { return String (v, 1) + " dB"; };
+            fromText = number;
+            break;
         case U::pickupDb:
-            return fmt ([] (float v, int) { return v <= ssn::params::kPickupOffDb ? String ("Off") : String (v, 1) + " dB"; });
+            toText = [] (float v, int) { return v <= ssn::params::kPickupOffDb ? String ("Off") : String (v, 1) + " dB"; };
+            fromText = [=] (const String& t) { return lower (t).contains ("off") ? -60.0f : number (t); };
+            break;
         case U::noiseDb:
-            return fmt ([] (float v, int) { return v <= ssn::params::kNoiseOffDb ? String ("Off") : String (v, 1) + " dB"; });
-        case U::hertz:        return juce::AudioParameterFloatAttributes().withLabel ("Hz");
-        case U::cents:        return juce::AudioParameterFloatAttributes().withLabel ("ct");
-        case U::semitones:    return juce::AudioParameterFloatAttributes().withLabel ("st");
-        case U::perSecond:    return juce::AudioParameterFloatAttributes().withLabel ("1/s");
+            toText = [] (float v, int) { return v <= ssn::params::kNoiseOffDb ? String ("Off") : String (v, 1) + " dB"; };
+            fromText = [=] (const String& t) { return lower (t).contains ("off") ? -40.0f : number (t); };
+            break;
+        case U::hertz:
+            toText = [step] (float v, int) {
+                if (v >= 1000.0f)
+                    return String (v / 1000.0f, 2) + " kHz";
+                return String (v, step > 0.0f && step < 1.0f ? 1 : (v < 20.0f ? 2 : 0)) + " Hz";
+            };
+            fromText = [=] (const String& t) { return lower (t).contains ("k") ? number (t) * 1000.0f : number (t); };
+            break;
+        case U::cents:
+            toText = [] (float v, int) { return String (juce::roundToInt (v)) + " ct"; };
+            fromText = number;
+            break;
+        case U::semitones:
+            toText = [step] (float v, int) { return String (v, step >= 1.0f ? 0 : 1) + " st"; };
+            fromText = number;
+            break;
+        case U::perSecond:
+            toText = [] (float v, int) { return String (v, 1) + " /s"; };
+            fromText = number;
+            break;
         case U::bipolar:
-            return fmt ([] (float v, int) {
+            toText = [] (float v, int) {
                 if (std::abs (v) < 0.02f)
                     return String ("Bridge");
                 return String (juce::roundToInt (std::abs (v) * 100.0f)) + (v < 0.0f ? " % F-hole" : " % Neck");
-            });
-        case U::none: break;
+            };
+            fromText = [=] (const String& t) {
+                const auto l = lower (t);
+                if (l.contains ("bridge"))
+                    return 0.0f;
+                const float x = std::abs (number (t)) / 100.0f;
+                return l.contains ("f") ? -x : x;
+            };
+            break;
+        case U::none:
+            return {};
     }
-    return {};
+    return juce::AudioParameterFloatAttributes().withStringFromValueFunction (toText).withValueFromStringFunction (fromText);
 }
 } // namespace
 
@@ -78,7 +130,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout StandupNSlapProcessor::creat
                 break;
             case ssn::params::Kind::real:
                 layout.add (std::make_unique<AudioParameterFloat> (id, name, NormalisableRange<float> (p.min, p.max, p.step, p.skew),
-                                                                   p.def, attributesFor (p.unit)));
+                                                                   p.def, attributesFor (p)));
                 break;
         }
     }
@@ -128,8 +180,19 @@ bool StandupNSlapProcessor::isBusesLayoutSupported (const BusesLayout& layouts) 
     return out == juce::AudioChannelSet::mono() || out == juce::AudioChannelSet::stereo();
 }
 
+int StandupNSlapProcessor::getLastEditorPage() const
+{
+    return juce::jlimit (0, 2, (int) state.state.getProperty ("uiPage", 0));
+}
+
+void StandupNSlapProcessor::setLastEditorPage (int page)
+{
+    state.state.setProperty ("uiPage", page, nullptr);
+}
+
 void StandupNSlapProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
+    loadMeasurer.reset (sampleRate, samplesPerBlock);
     performer.prepare (sampleRate);
     events.clear();
     events.reserve (kMaxEventsPerBatch);
@@ -227,6 +290,7 @@ void StandupNSlapProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
         return;
     }
 
+    juce::AudioProcessLoadMeasurer::ScopedTimer loadTimer (loadMeasurer, numSamples);
     updateEngineParams();
     updateTransport();
     outputGain.setTargetValue (juce::Decibels::decibelsToGain (raw[ssn::params::outputGain]->load()));
@@ -279,6 +343,15 @@ void StandupNSlapProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
 
     for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
         buffer.copyFrom (ch, 0, mono.get(), numSamples);
+
+    auto& engine = performer.getEngine();
+    for (int s = 0; s < ssn::kNumStrings; ++s)
+    {
+        visuals.level[(size_t) s].store (engine.stringLevel (s), std::memory_order_relaxed);
+        visuals.semitones[(size_t) s].store (engine.stringSemitones (s), std::memory_order_relaxed);
+    }
+    visuals.handSlaps.store (engine.handSlapCount(), std::memory_order_relaxed);
+    visuals.cpuLoad.store ((float) loadMeasurer.getLoadAsProportion(), std::memory_order_relaxed);
 }
 
 juce::AudioProcessorEditor* StandupNSlapProcessor::createEditor()

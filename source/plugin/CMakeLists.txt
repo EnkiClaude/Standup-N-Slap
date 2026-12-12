@@ -12,7 +12,7 @@ juce_add_plugin(StandupNSlap
     COPY_PLUGIN_AFTER_BUILD    FALSE
     VST3_CATEGORIES            Instrument Synth
     AU_MAIN_TYPE               kAudioUnitType_MusicDevice
-    FORMATS                    VST3 AU)
+    FORMATS                    VST3 AU Standalone)
 
 clap_juce_extensions_plugin(TARGET StandupNSlap
     CLAP_ID       "com.standupnslap.bass"
@@ -20,7 +20,10 @@ clap_juce_extensions_plugin(TARGET StandupNSlap
 
 target_sources(StandupNSlap PRIVATE
     PluginProcessor.cpp
-    PluginEditor.cpp)
+    PluginEditor.cpp
+    ui/Theme.cpp
+    ui/Controls.cpp
+    ui/BassView.cpp)
 
 target_compile_definitions(StandupNSlap PUBLIC
     JUCE_WEB_BROWSER=0
@@ -37,3 +40,19 @@ target_link_libraries(StandupNSlap
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags)
+
+# Headless editor snapshots (development aid): hosts the built VST3 and saves PNGs.
+option(SSN_BUILD_UI_SNAPSHOT "Build the ssn_ui_snapshot tool" OFF)
+if(SSN_BUILD_UI_SNAPSHOT)
+    juce_add_console_app(ssn_ui_snapshot PRODUCT_NAME "ssn_ui_snapshot")
+    target_sources(ssn_ui_snapshot PRIVATE tools/ui_snapshot.cpp)
+    target_compile_definitions(ssn_ui_snapshot PRIVATE
+        JUCE_PLUGINHOST_VST3=1
+        JUCE_MODAL_LOOPS_PERMITTED=1
+        JUCE_WEB_BROWSER=0
+        JUCE_USE_CURL=0)
+    target_link_libraries(ssn_ui_snapshot PRIVATE
+        juce::juce_audio_processors
+        juce::juce_gui_basics
+        juce::juce_recommended_config_flags)
+endif()

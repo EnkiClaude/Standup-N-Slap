@@ -524,7 +524,18 @@ Implementation notes: [`docs/design/body-pickups.md`](design/body-pickups.md).
   - **Factory presets** (`ssn/Presets.h`) are host programs 1–8 (0 = Init), level-matched to −25.7 … −29.0 dB RMS on their test phrases (the sparse ballad phrase −35.7 dB, with peaks matching the pizz presets). Golden-render tests (`tests/test_Presets.cpp`, `tests/golden/presets.txt`) compare level, peak and octave bands. A Debug (-O0) build lands within 0.14 dB of the Release golden values; the tolerance is 0.75 dB (2 dB for the top octave). Every pair of presets differs by > 1 dB RMS across the bands.
   - **Body variants and mic model:** `docs/design/body-pickups.md` §2. Both are estimates; no measured plywood-versus-carved data was found.
   - **Renderer:** `ssn_render_midi` takes `SSN_PRESET` and `SSN_SET=id=value,…`.
-  - **pluginval:** strictness 10 passes with seeds 1–6. — Stretch goals (post-v1)
+  - **pluginval:** strictness 10 passes with seeds 1–6.
+- [x] **UI** (`source/plugin/ui/`): a vector editor drawn in code (no bitmaps), designed at 1000 × 620 and scaled as a whole from 700 to 2000 px wide with a fixed aspect ratio.
+  - **Header:** preset menu with previous / next, the three page tabs, the Engine (quality / level-of-detail) switch and a smoothed CPU meter (`AudioProcessLoadMeasurer`).
+  - **Play:** a visual bass, with string vibration from per-string levels, a finger dot at the stopped position, the right-hand line at Pluck Position and a palm flash on hand slaps. Next to it are Right hand, Slap, Slap groove and Vibrato.
+  - **Instrument:** Instrument, Left hand, MIDI and Eco engine.
+  - **Mix:** the bass with the mic placement (position and distance), plus Microphone, Pickups and Preamp.
+  - The controls are built from the parameter registry: knob, menu or toggle by kind, with unit-aware text in and out (ms, cm, dB, Off, Hz / kHz, cents, Bridge / F-hole / Neck). The plugin remembers the last page.
+  - **Visual taps:** the engine publishes per-string levels, pitch offsets and a hand-slap counter after each block, through atomics read by the editor's timers. They are not in the signal path.
+  - **Checks:** pluginval at strictness 10 passes, including the editor tests, under Xvfb. `ssn_ui_snapshot` (CMake option `SSN_BUILD_UI_SNAPSHOT`) hosts the built VST3, plays notes while the editor is open and saves screenshots.
+  - Not done: an oversampling choice. The Engine switch (Eco / Standard) is the quality control, and the FDTD grid already runs at its stability limit.
+
+### Phase 7 — Stretch goals (post-v1)
 - Arco (Desvages-style friction bow), col legno, sul ponticello.
 - Neural residual generator (RTNeural) for skin and wood noises.
 - Parameter fitting from recordings ("make it sound like this bass"), using differentiable versions of the model.

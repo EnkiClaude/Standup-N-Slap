@@ -53,6 +53,20 @@ public:
 
     juce::AudioProcessorValueTreeState& getState() noexcept { return state; }
 
+    /** Published by the audio thread after each block, read by the editor's timers. */
+    struct Visuals
+    {
+        std::array<std::atomic<float>, ssn::kNumStrings> level {};     ///< bridge-drive peak hold, N
+        std::array<std::atomic<float>, ssn::kNumStrings> semitones {}; ///< sounding position above the open string
+        std::atomic<uint32_t> handSlaps { 0 };
+        std::atomic<float> cpuLoad { 0.0f };                           ///< processBlock time / block duration
+    };
+    const Visuals& getVisuals() const noexcept { return visuals; }
+
+    /** The editor page shown last (saved with the session). */
+    int getLastEditorPage() const;
+    void setLastEditorPage (int page);
+
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     void updateEngineParams() noexcept;
@@ -71,6 +85,8 @@ private:
     ssn::params::Values values {};
     int currentProgram = 0;
 
+    Visuals visuals;
+    juce::AudioProcessLoadMeasurer loadMeasurer;
     juce::SmoothedValue<float> outputGain;
     static constexpr int kMaxEventsPerBatch = 1024;
 

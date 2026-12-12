@@ -21,6 +21,7 @@ void BassEngine::prepare (double fs)
         hybrid[(size_t) s].setStop (makeSetup (s, kOpenStringMidi[(size_t) s]), 0.0f);
         hybrid[(size_t) s].prepare (fs);
     }
+    meterDecay = (float) std::pow (0.1, 1.0 / (0.25 * fs)); // −20 dB in 0.25 s
     body.setConstruction (params.bodyConstruction);
     body.prepare (fs);
     mic.setSettings (params.mic);
@@ -53,6 +54,7 @@ void BassEngine::reset() noexcept
         p = {};
     muteSigma.fill (0.0f);
     handMuted.fill (false);
+    meter.fill (0.0f);
     body.reset();
     mic.reset();
     sympathetic.reset();
@@ -125,6 +127,14 @@ StringSetup BassEngine::makeSetup (int stringIndex, int midiNote) const noexcept
     s.fingerDamping = params.fingerDamping;
     s.contactStiffnessScale = params.clickBrightness;
     return s;
+}
+
+float BassEngine::stringSemitones (int s) const noexcept
+{
+    if (params.mode == EngineMode::standard)
+        return hybrid[(size_t) s].soundingSemitones();
+    const int n = heldNote[(size_t) s];
+    return n < 0 ? 0.0f : (float) (n - kOpenStringMidi[(size_t) s]);
 }
 
 bool BassEngine::isStringActive (int s) const noexcept
@@ -409,6 +419,7 @@ void BassEngine::handSlap (HandPart part, float velocity) noexcept
 {
     if (params.mode != EngineMode::standard)
         return;
+    ++handSlaps;
     velocity = std::clamp (velocity, 0.0f, 1.0f);
     const auto spec = handSlapSpec (part);
     for (auto& p : pulses)
@@ -530,6 +541,7 @@ void BassEngine::render (float* out, int numSamples, float* fingerboardPickup) n
             sympathetic.setEnabled ((int) s, ! active && ! handMuted[s]);
             if (! active)
             {
+                meter[s] *= meterDecay;
                 squeaks[s].setSpeed (0.0f, kWindingPitch[mat], 0.0f);
                 hands += squeaks[s].process();
                 continue;
@@ -538,6 +550,7 @@ void BassEngine::render (float* out, int numSamples, float* fingerboardPickup) n
             squeaks[s].setSpeed (e.slideSpeed, kWindingPitch[mat], muteSigma[s] > 50.0f ? 0.0f : squeakLevel);
             hands += squeaks[s].process();
             str.tick();
+            meter[s] = std::max (std::abs (str.bridgeDrive()), meter[s] * meterDecay);
             drive += str.bridgeDrive();
             contact += str.contactForce();
             velocity += str.pickupVelocity();
