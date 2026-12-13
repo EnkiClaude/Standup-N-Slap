@@ -135,6 +135,39 @@ jobs:
           case "$RUNNER_OS" in macOS) LABEL=macOS ;; Windows) LABEL=Windows-x64 ;; *) LABEL=Linux-x64 ;; esac
           tools/package_release.sh "${{ steps.art.outputs.dir }}" "$LABEL" "$VERSION" dist
           echo "name=$PRODUCT-$VERSION-$LABEL" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Installer package (macOS)
+        id: macpkg
+        if: runner.os == 'macOS'
+        run: |
+          NAME="${{ steps.pkg.outputs.name }}"
+          bash tools/macos/make_pkg.sh "${{ steps.art.outputs.dir }}" "${{ steps.pkg.outputs.version }}" "dist/$NAME.pkg"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Test the installer package (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          # Install it on this runner as a user would, then check every file and auval the AU.
+          rm -rf ~/Library/Audio/Plug-Ins/Components/$PRODUCT.component
+          sudo installer -pkg "dist/${{ steps.macpkg.outputs.name }}.pkg" -target /
+          for f in /Library/Audio/Plug-Ins/Components/$PRODUCT.component /Library/Audio/Plug-Ins/VST3/$PRODUCT.vst3 \
+                   /Library/Audio/Plug-Ins/CLAP/$PRODUCT.clap /Applications/$PRODUCT.app; do
+            test -d "$f" || { echo "::error::$f was not installed"; exit 1; }
+            codesign --verify --deep --strict "$f"
+            echo "installed $f"
+          done
+          pkgutil --pkgs | grep com.standupnslap
+          killall -9 AudioComponentRegistrar || true
+          auval -strict -v aumu Ssb1 Snsl | tail -5
+
+      - name: Upload installer package (macOS)
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.macpkg.outputs.name }}-installer
+          path: dist/${{ steps.macpkg.outputs.name }}.pkg
+          if-no-files-found: error
 
       - name: Upload package
         uses: actions/upload-artifact@v4
@@ -188,18 +221,18 @@ jobs:
           fi
           # Release notes: the CHANGELOG section for this version, then the install pointer.
           awk -v v="[$VERSION]" 'index($0, "## " v) == 1 {on=1; next} /^## \[/ {on=0} on' CHANGELOG.md > notes.md
-          printf '\n---\n**Install:** download the zip for your system and follow `Docs/INSTALL.html` inside it. The macOS and Windows builds are not signed yet. **Testers:** see `Docs/BETA_TESTING.html` and use the *Beta feedback* issue form.\n' >> notes.md
+          printf '\n---\n**Install:** on a Mac, download the `.pkg` and open it. Otherwise download the zip for your system and follow `Docs/INSTALL.html` inside it. The macOS and Windows builds are not signed yet. **Testers:** see `Docs/BETA_TESTING.html` and use the *Beta feedback* issue form.\n' >> notes.md
           PRE=""
           [[ "$VERSION" == *-* ]] && PRE="--prerelease"
           ls -l dist
           if gh release view "$TAG" > /dev/null 2>&1; then
             # Made on github.com (which also made the tag): attach the zips, and fill in the
             # notes only if they were left empty.
-            gh release upload "$TAG" dist/*.zip --clobber
+            gh release upload "$TAG" dist/*.zip dist/*.pkg --clobber
             if [[ -z "$(gh release view "$TAG" --json body --jq .body)" ]]; then
               gh release edit "$TAG" --notes-file notes.md
             fi
           else
-            gh release create "$TAG" dist/*.zip --draft $PRE --target "$GITHUB_SHA" \
+            gh release create "$TAG" dist/*.zip dist/*.pkg --draft $PRE --target "$GITHUB_SHA" \
               --title "Standup-N-Slap $VERSION" --notes-file notes.md
           fi

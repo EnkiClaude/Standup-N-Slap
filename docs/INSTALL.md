@@ -1,6 +1,6 @@
 # Installing Standup-N-Slap
 
-Download the zip for your system from the project's Releases page and unzip it. It contains:
+**On a Mac, the installer package (.pkg) is the easiest way:** see [macOS](#macos-11-big-sur-or-later-apple-silicon-and-intel). Otherwise download the zip for your system from the project's Releases page and unzip it. It contains:
 
 | Folder or file | What it is |
 |---|---|
@@ -26,7 +26,20 @@ The beta is not code-signed. If Windows SmartScreen warns about the stand-alone 
 
 ## macOS (11 Big Sur or later; Apple Silicon and Intel)
 
-### The easy way: Install.command
+### The easiest way: the installer package (.pkg)
+
+Download **Standup-N-Slap-<version>-macOS.pkg** from the Releases page and open it. Click through, enter your password, and you're done. It installs the Audio Unit, VST3 and CLAP plug-ins for all users (in `/Library/Audio/Plug-Ins`) and the stand-alone app in `/Applications`. Click **Customize** on the "Installation Type" page to leave out formats you don't need. There is no quarantine step: files installed by the macOS Installer are not blocked.
+
+**The first time only:** the beta package is not signed by Apple yet, so macOS refuses to open it ("cannot be opened" or "Apple could not verify…"):
+
+- **macOS 15 Sequoia and later:** click **Done** in that message. Open **System Settings → Privacy & Security**, scroll down to the message about Standup-N-Slap, click **Open Anyway** and confirm with your password. Then open the package again.
+- **macOS 14 and earlier:** right-click (or Control-click) the package, choose **Open**, then **Open** again.
+
+Installing the package replaces copies that an earlier manual install left in your own Library, so your DAW sees only one version.
+
+To uninstall, delete `Standup-N-Slap.component`, `.vst3` and `.clap` from the folders under `/Library/Audio/Plug-Ins`, and the app from `/Applications`.
+
+### Without the package: Install.command
 
 The macOS zip has an **Install.command** script at the top. It installs every format (AU, VST3, CLAP and the stand-alone app), replaces any older copy, removes the download quarantine and refreshes Logic's Audio Unit list. It does not need your password.
 

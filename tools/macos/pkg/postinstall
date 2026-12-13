@@ -1,0 +1,16 @@
+#!/bin/bash
+# SPDX-License-Identifier: AGPL-3.0-only
+# Runs as root after each plug-in component. Removes copies in the user's own Library that an
+# earlier manual install (or Install.command) left, so hosts do not see two versions, and
+# makes Logic rescan Audio Units.
+USER_NAME=$(stat -f%Su /dev/console 2> /dev/null || true)
+if [ -n "$USER_NAME" ] && [ "$USER_NAME" != root ]; then
+    USER_HOME=$(dscl . -read "/Users/$USER_NAME" NFSHomeDirectory 2> /dev/null | awk '{print $2}')
+    if [ -n "$USER_HOME" ] && [ -d "$USER_HOME/Library/Audio/Plug-Ins" ]; then
+        for f in Components/Standup-N-Slap.component VST3/Standup-N-Slap.vst3 CLAP/Standup-N-Slap.clap; do
+            rm -rf "$USER_HOME/Library/Audio/Plug-Ins/$f"
+        done
+    fi
+fi
+killall -9 AudioComponentRegistrar > /dev/null 2>&1 || true
+exit 0

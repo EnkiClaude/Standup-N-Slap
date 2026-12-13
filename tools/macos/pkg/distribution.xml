@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+    <title>Standup-N-Slap @VERSION@</title>
+    <welcome file="welcome.html" mime-type="text/html"/>
+    <license file="license.txt" mime-type="text/plain"/>
+    <options customize="allow" require-scripts="false" hostArchitectures="arm64,x86_64"/>
+    <domains enable_localSystem="true"/>
+    <os-version min="11.0"/>
+    <choices-outline>
+        <line choice="au"/>
+        <line choice="vst3"/>
+        <line choice="clap"/>
+        <line choice="app"/>
+    </choices-outline>
+    <choice id="au" title="Audio Unit" description="For Logic Pro, GarageBand and MainStage. Installs to /Library/Audio/Plug-Ins/Components.">
+        <pkg-ref id="@ID@.au"/>
+    </choice>
+    <choice id="vst3" title="VST3" description="For most other DAWs. Installs to /Library/Audio/Plug-Ins/VST3.">
+        <pkg-ref id="@ID@.vst3"/>
+    </choice>
+    <choice id="clap" title="CLAP" description="For Bitwig, Reaper and other CLAP hosts. Installs to /Library/Audio/Plug-Ins/CLAP.">
+        <pkg-ref id="@ID@.clap"/>
+    </choice>
+    <choice id="app" title="Stand-alone app" description="Play without a DAW, from a MIDI keyboard. Installs to /Applications.">
+        <pkg-ref id="@ID@.app"/>
+    </choice>
+    <pkg-ref id="@ID@.au" version="@PKGVERSION@">Standup-N-Slap-au.pkg</pkg-ref>
+    <pkg-ref id="@ID@.vst3" version="@PKGVERSION@">Standup-N-Slap-vst3.pkg</pkg-ref>
+    <pkg-ref id="@ID@.clap" version="@PKGVERSION@">Standup-N-Slap-clap.pkg</pkg-ref>
+    <pkg-ref id="@ID@.app" version="@PKGVERSION@">Standup-N-Slap-app.pkg</pkg-ref>
+</installer-gui-script>
