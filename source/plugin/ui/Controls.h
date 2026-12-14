@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 
+#include "Textures.h"
 #include "Theme.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -31,7 +32,7 @@ private:
     void handleAsyncUpdate() override;
 
     juce::RangedAudioParameter* param = nullptr;
-    juce::Label name, value;
+    juce::String nameText, valueText;
     std::unique_ptr<juce::Slider> knob;
     std::unique_ptr<juce::ComboBox> menu;
     std::unique_ptr<juce::ToggleButton> toggle;
@@ -39,6 +40,8 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> menuAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> toggleAttachment;
     float units = 1.0f;
+    bool hasValue = true;
+    juce::Rectangle<int> valueArea;
 };
 
 /** A titled panel that flows its controls left to right and wraps. */
@@ -57,6 +60,7 @@ private:
 
     juce::String title;
     std::vector<std::unique_ptr<ParamControl>> controls;
-    static constexpr int kTitle = 22, kCellW = 74, kCellH = 86, kPad = 8;
+    juce::SharedResourcePointer<textures::Shared> textures;
+    static constexpr int kTitle = 26, kCellW = 74, kCellH = 86, kPad = 10;
 };
 } // namespace ssnui

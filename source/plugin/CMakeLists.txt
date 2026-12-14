@@ -22,6 +22,7 @@ target_sources(StandupNSlap PRIVATE
     PluginProcessor.cpp
     PluginEditor.cpp
     ui/Theme.cpp
+    ui/Textures.cpp
     ui/Controls.cpp
     ui/BassView.cpp)
 
@@ -31,9 +32,19 @@ target_compile_definitions(StandupNSlap PUBLIC
     JUCE_VST3_CAN_REPLACE_VST2=0
     JUCE_DISPLAY_SPLASH_SCREEN=0)
 
+# Embedded typefaces (SIL Open Font License, see resources/fonts/OFL-*.txt).
+juce_add_binary_data(StandupNSlapFonts
+    HEADER_NAME SSNFonts.h
+    NAMESPACE SSNFonts
+    SOURCES
+        ../../resources/fonts/Oswald-Regular.ttf
+        ../../resources/fonts/Oswald-SemiBold.ttf
+        ../../resources/fonts/PlayfairDisplay-Black.ttf)
+
 target_link_libraries(StandupNSlap
     PRIVATE
         ssn_dsp
+        StandupNSlapFonts
         juce::juce_audio_utils
         juce::juce_dsp
     PUBLIC

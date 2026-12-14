@@ -91,4 +91,4 @@ cmake -S . -B build-dsp -DSSN_BUILD_PLUGIN=OFF && cmake --build build-dsp
 
 ## Licence
 
-AGPL-3.0-only, see [LICENSE](LICENSE). Uses JUCE (AGPLv3), the VST3 SDK (MIT) and clap-juce-extensions (MIT).
+AGPL-3.0-only, see [LICENSE](LICENSE). Uses JUCE (AGPLv3), the VST3 SDK (MIT) and clap-juce-extensions (MIT). The editor embeds the Oswald and Playfair Display fonts under the SIL Open Font License ([resources/fonts](resources/fonts)).

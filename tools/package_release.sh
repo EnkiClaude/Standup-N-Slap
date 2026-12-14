@@ -57,6 +57,8 @@ done
 "$PY" tools/md_to_html.py CHANGELOG.md "$STAGE/Docs/CHANGELOG.html"
 cp docs/articulation-map.pdf "$STAGE/Docs/"
 cp LICENSE "$STAGE/Docs/LICENSE.txt"
+# The embedded fonts are under the SIL Open Font License, which asks for its text to travel with them.
+cp resources/fonts/OFL-Oswald.txt resources/fonts/OFL-PlayfairDisplay.txt "$STAGE/Docs/"
 cp resources/midi/demo/*.mid "$STAGE/Demo MIDI/"
 if [ -e "$STAGE/AU/$PRODUCT.component" ]; then # macOS: one-step installer at the top of the zip
     cp tools/macos/Install.command "$STAGE/Install.command"
@@ -70,7 +72,7 @@ A physically modelled upright bass: VST3, CLAP, AU (macOS) and a stand-alone app
 Start with Docs/INSTALL.html (on a Mac: run Install.command), then Docs/MANUAL.html and Docs/articulation-map.pdf.
 Testers: Docs/BETA_TESTING.html says what to try and how to send feedback.
 
-Free software under the GNU AGPL v3 (Docs/LICENSE.txt).
+Free software under the GNU AGPL v3 (Docs/LICENSE.txt). Fonts: Oswald and Playfair Display, SIL Open Font License (Docs/OFL-*.txt).
 Source code: https://github.com/enkiclaude/standup-n-slap
 TXT
 

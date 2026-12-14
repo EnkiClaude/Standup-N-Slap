@@ -27,7 +27,7 @@ The first build for testers. Everything below is new.
 - VST3, AU, CLAP and a Standalone app, for Windows, macOS (universal) and Linux.
 - A macOS installer package (.pkg) with a choice of formats, plus `Install.command` in the macOS zip.
 - Eight level-matched factory presets.
-- A resizable vector editor with Play, Instrument and Mix pages, a live picture of the strings and hands, and a CPU meter.
+- A resizable editor styled like studio hardware (walnut header, brushed-metal panels, knurled knobs, backlit readouts) with Play, Instrument and Mix pages, a live drawing of the bass that shows its body variant, strings, hands and microphone, and a CPU meter.
 - A user manual and a one-page articulation map.
 
 ### Known limitations

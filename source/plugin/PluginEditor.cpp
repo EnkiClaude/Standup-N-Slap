@@ -31,9 +31,9 @@ StandupNSlapEditor::StandupNSlapEditor (StandupNSlapProcessor& p)
     }
     engineSwitch = std::make_unique<ParamControl> (st, "engine");
     content.addAndMakeVisible (*engineSwitch);
-    cpuLabel.setJustificationType (juce::Justification::centredRight);
-    cpuLabel.setFont (juce::FontOptions (12.0f));
-    cpuLabel.setColour (juce::Label::textColourId, colours::textDim);
+    cpuLabel.setJustificationType (juce::Justification::centred);
+    cpuLabel.setFont (fonts::label (13.0f));
+    cpuLabel.setColour (juce::Label::textColourId, colours::lcdText);
     content.addAndMakeVisible (cpuLabel);
 
     // Pages
@@ -121,7 +121,7 @@ void StandupNSlapEditor::timerCallback()
 
 void StandupNSlapEditor::paint (juce::Graphics& g)
 {
-    g.fillAll (colours::background);
+    g.fillAll (juce::Colours::black);
 }
 
 void StandupNSlapEditor::resized()
@@ -134,37 +134,60 @@ void StandupNSlapEditor::resized()
 void StandupNSlapEditor::Content::paint (juce::Graphics& g)
 {
     using namespace juce;
-    g.fillAll (colours::background);
-    auto header = getLocalBounds().removeFromTop (kHeaderHeight).toFloat();
-    g.setGradientFill (ColourGradient (colours::panel.brighter (0.06f), 0.0f, 0.0f, colours::panel, 0.0f, header.getBottom(), false));
+    const auto all = getLocalBounds().toFloat();
+    // Leather case, darker towards the corners.
+    draw::textureRegion (g, editor.textures->background, all);
+    ColourGradient vignette (Colours::transparentBlack, all.getCentreX(), all.getCentreY(), Colours::black.withAlpha (0.55f), 0.0f, 0.0f, true);
+    vignette.addColour (0.6, Colours::transparentBlack);
+    g.setGradientFill (vignette);
+    g.fillRect (all);
+
+    // Walnut header with a brass trim.
+    const auto header = all.withHeight ((float) kHeaderHeight);
+    draw::textureRegion (g, editor.textures->header, header);
+    g.setGradientFill (ColourGradient (Colours::white.withAlpha (0.10f), 0.0f, 0.0f, Colours::black.withAlpha (0.35f), 0.0f, header.getBottom(), false));
     g.fillRect (header);
-    g.setColour (colours::panelEdge);
-    g.drawHorizontalLine ((int) header.getBottom() - 1, 0.0f, header.getRight());
-    g.setColour (colours::text);
-    g.setFont (FontOptions (22.0f, Font::bold));
-    g.drawText ("STANDUP-N-SLAP", header.withTrimmedLeft (18.0f).withWidth (240.0f), Justification::centredLeft);
-    g.setColour (colours::textDim);
-    g.setFont (FontOptions (11.0f));
-    g.drawText ("physical double bass", header.withTrimmedLeft (20.0f).withWidth (240.0f).withTrimmedTop (34.0f),
-                Justification::topLeft);
+    const auto trim = header.withTop (header.getBottom() - 3.0f);
+    g.setGradientFill (ColourGradient (colours::brass.brighter (0.5f), 0.0f, trim.getY(), colours::brass.darker (0.6f), 0.0f, trim.getBottom(), false));
+    g.fillRect (trim);
+    g.setColour (Colours::black.withAlpha (0.6f));
+    g.fillRect (all.withTop (trim.getBottom()).withHeight (2.0f));
+
+    // Name plate: gold leaf on the walnut.
+    const auto nameArea = header.withX (20.0f).withWidth (240.0f).withTrimmedBottom (14.0f);
+    const auto logo = fonts::logo (30.0f);
+    g.setFont (logo);
+    g.setColour (Colours::black.withAlpha (0.75f));
+    g.drawText ("Standup-N-Slap", nameArea.translated (0.0f, 1.5f), Justification::bottomLeft, false);
+    g.setGradientFill (ColourGradient (Colour (0xfffff0c0), 0.0f, nameArea.getY() + 8.0f, Colour (0xffb8862f), 0.0f, nameArea.getBottom(), false));
+    g.drawText ("Standup-N-Slap", nameArea, Justification::bottomLeft, false);
+    draw::engravedText (g, "PHYSICALLY MODELLED DOUBLE BASS", header.withX (22.0f).withWidth (260.0f).withTop (header.getBottom() - 17.0f).withHeight (12.0f),
+                        Justification::centredLeft, colours::brass.withAlpha (0.9f), fonts::label (9.5f).withExtraKerningFactor (0.22f));
+
+    // Screws in the header's corners and the CPU display.
+    draw::screw (g, { 8.0f, 10.0f }, 3.0f, 0.6f);
+    draw::screw (g, { 8.0f, header.getBottom() - 11.0f }, 3.0f, 1.9f);
+    draw::screw (g, { all.getRight() - 8.0f, 10.0f }, 3.0f, 1.2f);
+    draw::screw (g, { all.getRight() - 8.0f, header.getBottom() - 11.0f }, 3.0f, 0.3f);
+    draw::readout (g, editor.cpuLabel.getBounds().toFloat().reduced (0.0f, 10.0f), 3.0f);
 }
 
 void StandupNSlapEditor::Content::resized()
 {
     auto& e = editor;
     auto r = getLocalBounds();
-    auto header = r.removeFromTop (kHeaderHeight).reduced (12, 0);
-    header.removeFromLeft (230);
-    auto presets = header.removeFromLeft (260).withSizeKeepingCentre (260, 28);
+    auto header = r.removeFromTop (kHeaderHeight).withTrimmedBottom (3).reduced (18, 0);
+    header.removeFromLeft (236);
+    auto presets = header.removeFromLeft (250).withSizeKeepingCentre (250, 30);
     e.prevPreset.setBounds (presets.removeFromLeft (28));
     e.nextPreset.setBounds (presets.removeFromRight (28));
     e.presetBox.setBounds (presets.reduced (4, 0));
-    header.removeFromLeft (16);
+    header.removeFromLeft (12);
     for (auto& t : e.tabs)
-        t.setBounds (header.removeFromLeft (94).withSizeKeepingCentre (90, 28));
-    e.cpuLabel.setBounds (header.removeFromRight (80));
-    header.removeFromRight (6);
-    e.engineSwitch->setBounds (header.removeFromRight (124).withSizeKeepingCentre (124, 50));
+        t.setBounds (header.removeFromLeft (88).withSizeKeepingCentre (84, 30));
+    e.cpuLabel.setBounds (header.removeFromRight (70));
+    header.removeFromRight (8);
+    e.engineSwitch->setBounds (header.removeFromRight (116).withSizeKeepingCentre (116, 54));
 
     for (auto& pg : e.pages)
         pg.setBounds (r);
@@ -173,7 +196,7 @@ void StandupNSlapEditor::Content::resized()
 
 void StandupNSlapEditor::layoutPages()
 {
-    const auto area = pages[0].getLocalBounds().reduced (10);
+    const auto area = pages[0].getLocalBounds().reduced (12, 10);
     auto stack = [] (std::vector<std::unique_ptr<Section>>& list, juce::Rectangle<int> column) {
         for (auto& s : list)
         {

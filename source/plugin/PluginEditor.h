@@ -4,6 +4,7 @@
 #include "PluginProcessor.h"
 #include "ui/BassView.h"
 #include "ui/Controls.h"
+#include "ui/Textures.h"
 #include "ui/Theme.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -42,6 +43,7 @@ private:
 
     StandupNSlapProcessor& processor;
     ssnui::LookAndFeel lookAndFeel;
+    juce::SharedResourcePointer<ssnui::textures::Shared> textures;
     Content content { *this };
 
     juce::ComboBox presetBox;

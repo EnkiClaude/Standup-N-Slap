@@ -44,18 +44,9 @@ ParamControl::ParamControl (juce::AudioProcessorValueTreeState& state, const juc
     jassert (index >= 0);
     const auto& info = ssn::params::table()[(size_t) index];
 
-    name.setText (shortName (paramId, param->getName (40)), dontSendNotification);
-    name.setJustificationType (Justification::centred);
-    name.setFont (FontOptions (12.0f, Font::bold));
-    name.setColour (Label::textColourId, colours::text);
-    name.setMinimumHorizontalScale (0.9f);
+    nameText = shortName (paramId, param->getName (40));
     setTooltip (param->getName (80));
-    addAndMakeVisible (name);
-
-    value.setJustificationType (Justification::centred);
-    value.setFont (FontOptions (11.5f));
-    value.setColour (Label::textColourId, colours::textDim);
-    value.setMinimumHorizontalScale (0.7f);
+    hasValue = info.kind != ssn::params::Kind::choice;
 
     switch (info.kind)
     {
@@ -67,7 +58,6 @@ ParamControl::ParamControl (juce::AudioProcessorValueTreeState& state, const juc
             knob->setPopupDisplayEnabled (false, false, nullptr);
             addAndMakeVisible (*knob);
             knobAttachment = std::make_unique<AudioProcessorValueTreeState::SliderAttachment> (state, paramId, *knob);
-            addAndMakeVisible (value);
             break;
         }
         case ssn::params::Kind::choice:
@@ -87,7 +77,6 @@ ParamControl::ParamControl (juce::AudioProcessorValueTreeState& state, const juc
             toggle = std::make_unique<ToggleButton>();
             addAndMakeVisible (*toggle);
             toggleAttachment = std::make_unique<AudioProcessorValueTreeState::ButtonAttachment> (state, paramId, *toggle);
-            addAndMakeVisible (value);
             break;
         }
     }
@@ -103,30 +92,44 @@ ParamControl::~ParamControl()
 
 void ParamControl::handleAsyncUpdate()
 {
-    value.setText (param->getCurrentValueAsText(), juce::dontSendNotification);
+    valueText = param->getCurrentValueAsText();
+    repaint (valueArea);
 }
 
-void ParamControl::paint (juce::Graphics&) {}
+void ParamControl::paint (juce::Graphics& g)
+{
+    using namespace juce;
+    draw::engravedText (g, nameText.toUpperCase(), getLocalBounds().removeFromTop (16).toFloat(), Justification::centred,
+                        colours::engraving, fonts::label (12.0f, true).withExtraKerningFactor (0.05f));
+    if (hasValue && ! valueArea.isEmpty())
+    {
+        const auto r = valueArea.toFloat();
+        draw::readout (g, r, 2.5f);
+        g.setColour (colours::lcdText.withAlpha (0.9f));
+        g.setFont (fonts::label (12.0f));
+        g.drawFittedText (valueText, valueArea.reduced (3, 0), Justification::centred, 1, 0.75f);
+    }
+}
 
 void ParamControl::resized()
 {
     auto r = getLocalBounds();
-    name.setBounds (r.removeFromTop (16));
+    r.removeFromTop (16);
+    valueArea = {};
     if (knob != nullptr)
     {
-        value.setBounds (r.removeFromBottom (15));
-        knob->setBounds (r.reduced (4, 1));
+        valueArea = r.removeFromBottom (17).withSizeKeepingCentre (juce::jmin (62, r.getWidth() - 6), 15);
+        knob->setBounds (r.reduced (2, 0));
     }
     else if (menu != nullptr)
     {
-        r.removeFromTop (8);
-        menu->setBounds (r.removeFromTop (24).reduced (3, 0));
+        r.removeFromTop (9);
+        menu->setBounds (r.removeFromTop (26).reduced (4, 0));
     }
     else if (toggle != nullptr)
     {
-        value.setBounds (r.removeFromBottom (15));
-        r.removeFromTop (8);
-        toggle->setBounds (r.removeFromTop (26));
+        valueArea = r.removeFromBottom (17).withSizeKeepingCentre (juce::jmin (50, r.getWidth() - 6), 15);
+        toggle->setBounds (r.withSizeKeepingCentre (r.getWidth(), 34));
     }
 }
 
@@ -171,14 +174,11 @@ void Section::resized()
 
 void Section::paint (juce::Graphics& g)
 {
-    using namespace juce;
-    const auto r = getLocalBounds().toFloat().reduced (1.0f);
-    g.setColour (colours::panel);
-    g.fillRoundedRectangle (r, 6.0f);
-    g.setColour (colours::panelEdge);
-    g.drawRoundedRectangle (r, 6.0f, 1.0f);
-    g.setColour (colours::accent);
-    g.setFont (FontOptions (12.5f, Font::bold));
-    g.drawText (title.toUpperCase(), getLocalBounds().removeFromTop (kTitle).reduced (kPad + 2, 0), Justification::centredLeft);
+    // The texture is sampled where this plate sits on the page, so neighbouring plates differ.
+    const auto offset = getPosition() + (getParentComponent() != nullptr ? getParentComponent()->getPosition() : juce::Point<int>());
+    juce::Graphics::ScopedSaveState s (g);
+    g.setOrigin (-offset);
+    draw::panel (g, getLocalBounds().toFloat().reduced (2.0f).translated ((float) offset.x, (float) offset.y), title,
+                 textures->panel, (float) kTitle);
 }
 } // namespace ssnui
