@@ -78,7 +78,8 @@ TEST_CASE ("Audio-thread performer calls never allocate", "[performer][realtime]
     using ssn::PerformanceEvent;
     auto perf = std::make_unique<ssn::Performer>();
     perf->prepare (48000.0);
-    std::vector<float> buf (512), fb (512);
+    std::vector<float> buf (512), micStem (512), piezoStem (512), magStem (512), fbStem (512);
+    const ssn::StemOutputs stems { micStem.data(), piezoStem.data(), magStem.data(), fbStem.data() };
     std::vector<PerformanceEvent> ev;
     ev.reserve (64);
 
@@ -122,7 +123,7 @@ TEST_CASE ("Audio-thread performer calls never allocate", "[performer][realtime]
         ev.push_back (PerformanceEvent::midi (400, 0x91, 18, 100));        // fall key
         ev.push_back (PerformanceEvent::midi (410, 0x92, 40, 0));
         ev.push_back (PerformanceEvent::midi (420, 0x80, 35, 0));
-        perf->render (buf.data(), (int) buf.size(), ev.data(), (int) ev.size(), fb.data());
+        perf->render (buf.data(), (int) buf.size(), ev.data(), (int) ev.size(), stems);
         for (int i = 0; i < 60; ++i)
             perf->render (buf.data(), (int) buf.size(), nullptr, 0);
     }

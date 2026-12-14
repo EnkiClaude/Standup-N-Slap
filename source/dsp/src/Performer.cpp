@@ -95,7 +95,7 @@ void Performer::schedule (const Scheduled& s) noexcept
 }
 
 void Performer::render (float* out, int numSamples, const PerformanceEvent* events, int numEvents,
-                        float* fingerboardPickup) noexcept
+                        const BassEngine::StemOutputs& stems) noexcept
 {
     blockStart = engine.sampleTime();
     int pos = 0, ei = 0;
@@ -131,7 +131,7 @@ void Performer::render (float* out, int numSamples, const PerformanceEvent* even
                 next = std::min<int64_t> (next, std::max<int64_t> (q.time - blockStart, pos + 1));
         if (next > pos)
         {
-            engine.render (out + pos, next - pos, fingerboardPickup != nullptr ? fingerboardPickup + pos : nullptr);
+            engine.render (out + pos, next - pos, stems.advanced (pos));
             pos = next;
         }
     }

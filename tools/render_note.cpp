@@ -50,14 +50,15 @@ std::vector<float> renderOne (const ssn::EngineParams& p, int fs, int midi, floa
     engine.setParams (q);
     const int pre = fs / 20;
     std::vector<float> out ((size_t) (2.5 * fs), 0.0f), stem (out.size(), 0.0f);
-    engine.render (out.data(), pre, stem.data());
+    engine.render (out.data(), pre, ssn::StemOutputs { nullptr, nullptr, nullptr, stem.data() });
     if (handPart >= 0)
         engine.handSlap ((ssn::HandPart) handPart, vel);
     else
         engine.noteOn (midi, vel);
-    engine.render (out.data() + pre, fs * 2, stem.data() + pre);
+    engine.render (out.data() + pre, fs * 2, ssn::StemOutputs { nullptr, nullptr, nullptr, stem.data() + pre });
     engine.noteOff (midi);
-    engine.render (out.data() + pre + fs * 2, (int) out.size() - pre - fs * 2, stem.data() + pre + fs * 2);
+    engine.render (out.data() + pre + fs * 2, (int) out.size() - pre - fs * 2,
+                   ssn::StemOutputs { nullptr, nullptr, nullptr, stem.data() + pre + fs * 2 });
     if (fb != nullptr)
         *fb = stem;
     return out;

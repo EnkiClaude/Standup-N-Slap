@@ -95,7 +95,7 @@ public:
 
     /** Renders numSamples, applying events (sorted by time) at their sample positions. */
     void render (float* out, int numSamples, const PerformanceEvent* events, int numEvents,
-                 float* fingerboardPickup = nullptr) noexcept;
+                 const BassEngine::StemOutputs& stems = {}) noexcept;
 
     BassEngine& getEngine() noexcept { return engine; }
     const PerformerParams& getParams() const noexcept { return params; }

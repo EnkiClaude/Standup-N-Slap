@@ -12,6 +12,7 @@ The first build for testers. Everything below is new.
 - **Hand slaps** with palm, fingers or heel (C6–E6), which also mute the strings.
 - **Body:** a modal body fitted to recorded pizz notes (within ±3 dB, 40 Hz – 5 kHz), in Carved, Hybrid and Plywood variants. Sympathetic resonance of the open strings and a floor-coupling shelf.
 - **Recording chain:** a movable, distance-aware microphone, a bridge piezo (three positions), a magnetic pickup, a fingerboard (clack) pickup, a three-band preamp EQ, a compressor and a soft output ceiling.
+- **Separate outputs:** each pickup (Mic, Piezo, Magnetic, Fingerboard) on its own optional stereo output, beside the main blend, for mixing on separate tracks.
 - **Eco engine:** a light waveguide model for big sessions.
 
 ### Performance
@@ -31,4 +32,4 @@ The first build for testers. Everything below is new.
 
 ### Known limitations
 - The macOS and Windows builds are not signed yet; see INSTALL for how to allow them.
-- No arco (bowing) or natural harmonics yet; scoops use a held key rather than the mod wheel; the pickups share one stereo output.
+- No arco (bowing) or natural harmonics yet; scoops use a held key rather than the mod wheel.

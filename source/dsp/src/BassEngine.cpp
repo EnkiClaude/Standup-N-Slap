@@ -477,7 +477,7 @@ void BassEngine::allNotesOff() noexcept
     }
 }
 
-void BassEngine::render (float* out, int numSamples, float* fingerboardPickup) noexcept
+void BassEngine::render (float* out, int numSamples, const StemOutputs& stemOut) noexcept
 {
     ScopedFlushDenormals ftz;
     const float g = params.outputGain;
@@ -489,14 +489,19 @@ void BassEngine::render (float* out, int numSamples, float* fingerboardPickup) n
             for (auto& s : eco)
                 sum += s.processSample();
             out[i] = Preamp::ceiling (preamp.process (sum * 0.5f) * g);
-            if (fingerboardPickup != nullptr)
-                fingerboardPickup[i] = 0.0f;
+            if (stemOut.mic != nullptr)
+                stemOut.mic[i] = Preamp::ceiling (sum * 0.5f * g);
+            for (float* p : { stemOut.piezo, stemOut.magnetic, stemOut.fingerboard })
+                if (p != nullptr)
+                    p[i] = 0.0f;
         }
         now += numSamples;
         return;
     }
 
-    pickups.setAlwaysFingerboard (fingerboardPickup != nullptr);
+    pickups.setStemsWanted ({ stemOut.piezo != nullptr, stemOut.magnetic != nullptr, stemOut.fingerboard != nullptr });
+    // The coil hears steel far better than gut: that sensitivity is part of the stem too.
+    const float gMag = g * kMagneticSensitivity[(size_t) params.material];
     const float gc = kClackGain * params.handSlapLevel;
     constexpr float pi = 3.14159265358979f;
     const auto mat = (size_t) params.material;
@@ -573,8 +578,17 @@ void BassEngine::render (float* out, int numSamples, float* fingerboardPickup) n
         const float mix = lv.mic * stems.mic + lv.piezo * stems.piezo + lv.magnetic * stems.magnetic
                           + lv.fingerboard * stems.fingerboard;
         out[i] = Preamp::ceiling (preamp.process (mix) * g);
-        if (fingerboardPickup != nullptr)
-            fingerboardPickup[i] = stems.fingerboard;
+        if (stemOut.any())
+        {
+            if (stemOut.mic != nullptr)
+                stemOut.mic[i] = Preamp::ceiling (stems.mic * g);
+            if (stemOut.piezo != nullptr)
+                stemOut.piezo[i] = Preamp::ceiling (stems.piezo * g);
+            if (stemOut.magnetic != nullptr)
+                stemOut.magnetic[i] = Preamp::ceiling (stems.magnetic * gMag);
+            if (stemOut.fingerboard != nullptr)
+                stemOut.fingerboard[i] = Preamp::ceiling (stems.fingerboard * g);
+        }
     }
 }
 } // namespace ssn

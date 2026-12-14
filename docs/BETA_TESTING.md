@@ -34,6 +34,7 @@ Rate each item from 1 (unconvincing) to 5 (could fool a bassist), and say *what*
 
 **Recording chain** — Mix page
 - [ ] Moving the mic (Position, Distance), and blending in the Piezo and Fingerboard pickups. Do they sound like the real setups?
+- [ ] If your DAW supports multi-output instruments: put the Mic and Piezo outputs on their own tracks (manual §3.4) and mix them as you would a real recording.
 
 ## 3. Playability (10 minutes)
 
@@ -53,4 +54,4 @@ Rate each item from 1 (unconvincing) to 5 (could fool a bassist), and say *what*
 
 ## What we know already
 
-These are planned, so you don't need to report them: no bowing (arco), no natural harmonics, scoops on a held key only, one stereo output for all pickups, and unsigned builds on macOS and Windows.
+These are planned, so you don't need to report them: no bowing (arco), no natural harmonics, scoops on a held key only, and unsigned builds on macOS and Windows.

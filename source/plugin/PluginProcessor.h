@@ -78,6 +78,9 @@ private:
     std::array<ssn::PerformanceEvent, 256> expressions {}; ///< CLAP note expressions of this block
     int numExpressions = 0;
     juce::HeapBlock<float> mono;
+    /** Separate pickup outputs (buses 1–4): Mic, Piezo, Magnetic, Fingerboard. */
+    static constexpr int kNumStemBuses = 4;
+    std::array<juce::HeapBlock<float>, kNumStemBuses> stems;
     int monoCapacity = 0;
 
     /** Raw parameter values, indexed by ssn::params::Index. */

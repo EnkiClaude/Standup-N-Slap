@@ -90,7 +90,13 @@ juce::AudioParameterFloatAttributes attributesFor (const ssn::params::Info& info
 } // namespace
 
 StandupNSlapProcessor::StandupNSlapProcessor()
-    : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+    : AudioProcessor (BusesProperties()
+                          .withOutput ("Output", juce::AudioChannelSet::stereo(), true)
+                          // Separate pickup outputs: off until the host enables them.
+                          .withOutput ("Mic", juce::AudioChannelSet::stereo(), false)
+                          .withOutput ("Piezo", juce::AudioChannelSet::stereo(), false)
+                          .withOutput ("Magnetic", juce::AudioChannelSet::stereo(), false)
+                          .withOutput ("Fingerboard", juce::AudioChannelSet::stereo(), false)),
       state (*this, nullptr, "StandupNSlap", createLayout())
 {
     const auto& table = ssn::params::table();
@@ -176,8 +182,18 @@ void StandupNSlapProcessor::loadValues (const ssn::params::Values& v)
 
 bool StandupNSlapProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
+    if (! layouts.inputBuses.isEmpty() && ! layouts.getMainInputChannelSet().isDisabled())
+        return false;
     const auto out = layouts.getMainOutputChannelSet();
-    return out == juce::AudioChannelSet::mono() || out == juce::AudioChannelSet::stereo();
+    if (out != juce::AudioChannelSet::mono() && out != juce::AudioChannelSet::stereo())
+        return false;
+    for (int b = 1; b < layouts.outputBuses.size(); ++b)
+    {
+        const auto& set = layouts.outputBuses.getReference (b);
+        if (! set.isDisabled() && set != juce::AudioChannelSet::mono() && set != juce::AudioChannelSet::stereo())
+            return false;
+    }
+    return true;
 }
 
 int StandupNSlapProcessor::getLastEditorPage() const
@@ -199,6 +215,8 @@ void StandupNSlapProcessor::prepareToPlay (double sampleRate, int samplesPerBloc
     numExpressions = 0;
     monoCapacity = juce::jmax (samplesPerBlock, 32);
     mono.allocate ((size_t) monoCapacity, true);
+    for (auto& s : stems)
+        s.allocate ((size_t) monoCapacity, true);
     outputGain.reset (sampleRate, 0.02);
     outputGain.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (raw[ssn::params::outputGain]->load()));
     updateEngineParams();
@@ -291,6 +309,19 @@ void StandupNSlapProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     }
 
     juce::AudioProcessLoadMeasurer::ScopedTimer loadTimer (loadMeasurer, numSamples);
+
+    // Separate outputs: render only the stems of the buses the host has enabled.
+    std::array<bool, kNumStemBuses> stemOn {};
+    ssn::BassEngine::StemOutputs stemOut;
+    for (int b = 0; b < kNumStemBuses; ++b)
+    {
+        const auto* bus = getBus (false, b + 1);
+        stemOn[(size_t) b] = bus != nullptr && bus->isEnabled() && bus->getNumberOfChannels() > 0;
+    }
+    if (stemOn[0]) stemOut.mic = stems[0].get();
+    if (stemOn[1]) stemOut.piezo = stems[1].get();
+    if (stemOn[2]) stemOut.magnetic = stems[2].get();
+    if (stemOn[3]) stemOut.fingerboard = stems[3].get();
     updateEngineParams();
     updateTransport();
     outputGain.setTargetValue (juce::Decibels::decibelsToGain (raw[ssn::params::outputGain]->load()));
@@ -333,16 +364,31 @@ void StandupNSlapProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
                 events.push_back (e);
             }
         }
-        performer.render (mono.get() + pos, end - pos, events.data(), (int) events.size());
+        performer.render (mono.get() + pos, end - pos, events.data(), (int) events.size(), stemOut.advanced (pos));
         pos = end;
     }
     numExpressions = 0;
 
+    // Output applies to the main mix and to every separate output alike.
     for (int i = 0; i < numSamples; ++i)
-        mono[i] *= outputGain.getNextValue();
+    {
+        const float g = outputGain.getNextValue();
+        mono[i] *= g;
+        for (int b = 0; b < kNumStemBuses; ++b)
+            if (stemOn[(size_t) b])
+                stems[(size_t) b][i] *= g;
+    }
 
-    for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
-        buffer.copyFrom (ch, 0, mono.get(), numSamples);
+    auto main = getBusBuffer (buffer, false, 0);
+    for (int ch = 0; ch < main.getNumChannels(); ++ch)
+        main.copyFrom (ch, 0, mono.get(), numSamples);
+    for (int b = 0; b < kNumStemBuses; ++b)
+        if (stemOn[(size_t) b])
+        {
+            auto out = getBusBuffer (buffer, false, b + 1);
+            for (int ch = 0; ch < out.getNumChannels(); ++ch)
+                out.copyFrom (ch, 0, stems[(size_t) b].get(), numSamples);
+        }
 
     auto& engine = performer.getEngine();
     for (int s = 0; s < ssn::kNumStrings; ++s)

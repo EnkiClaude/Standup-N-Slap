@@ -2,7 +2,7 @@
 
 Standup-N-Slap is a physically modelled upright (double) bass. It does not use samples. Each of the four strings is a simulated string that vibrates, hits the fingerboard, and drives a modelled body, microphone and pickups. That is where the slap click, the buzz, the ghost-note thud and the "growl" of a hard pizz come from: they are not layered noises.
 
-It runs as **VST3, AU, CLAP** and a **Standalone** app. It is mono: the same signal goes to both outputs.
+It runs as **VST3, AU, CLAP** and a **Standalone** app. The sound is mono: the same signal goes to both channels of each output. Besides the main output, each pickup can have its own output (§3.4).
 
 The printable one-page key map is [`articulation-map.pdf`](articulation-map.pdf).
 
@@ -179,7 +179,27 @@ The bass picture shows where the microphone is. Its dot moves between the bridge
 | Mid Freq | 100 Hz – 3 kHz (700 Hz) | Mid frequency. |
 | High | ±12 dB (0) | High shelf. |
 | Compression | 0–100 % (0) | Evens out the level of plucks and slaps. |
-| Output | −48 to +12 dB (0) | Final level, after a soft ceiling that catches the hottest slaps. |
+| Output | −48 to +12 dB (0) | Final level, after a soft ceiling that catches the hottest slaps. It also sets the level of the separate outputs. |
+
+### 3.4 Separate pickup outputs
+
+Engineers usually record upright bass on two or more tracks, for example a mic and a DI, and balance them in the mix. Standup-N-Slap can do the same. Besides its main output (the blend from the Mix page), it has four extra stereo outputs, one per pickup:
+
+| Output | Carries |
+|---|---|
+| **Main** (outputs 1–2) | The blend of the four pickups through the preamp, as on the Mix page. |
+| **Mic** (3–4) | The microphone, at its Position and Distance. |
+| **Piezo** (5–6) | The piezo, of the chosen Piezo Type. |
+| **Magnetic** (7–8) | The magnetic pickup. It is nearly silent with gut strings, as on a real bass. |
+| **Fingerboard** (9–10) | The fingerboard pickup (the slap clack). |
+
+- The extra outputs are **off** until you enable them in your DAW, and they cost no CPU while off.
+- Each carries its pickup at full level **whatever its level knob says**, so a pickup can be on its own track while it is Off in the main blend. They skip the Preamp EQ and Compression, for you to process in the DAW, but follow **Output** and have the same soft ceiling.
+- How to enable them depends on the DAW:
+  - **Logic Pro:** choose the *Multi-Output* version of Standup-N-Slap when you insert it, then click **+** on the instrument's channel strip in the Mixer to add the extra channels.
+  - **Ableton Live:** on a new audio track, set **Audio From** to the Standup-N-Slap track, then choose the output (Mic, Piezo, …) underneath.
+  - **Reaper:** open the plugin's routing (the **I/O** button) and send the extra output pins to the track's channels 3–10, or to new tracks.
+  - **Other DAWs:** look up "multi-output instruments" in your DAW's manual.
 
 ---
 

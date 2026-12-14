@@ -208,6 +208,23 @@ Slaps are still 15–20 dB above pizz. Some of that is real: the slap pulls the 
 against about 6 mm for a pizz, and pulls it towards the board, which couples more strongly into
 the bridge. Compression narrows the gap.
 
+**Separate outputs (stems).** `BassEngine::render` can also write each pickup to its own buffer
+(`StemOutputs`; the plugin exposes them as four optional stereo buses):
+
+```
+stem = softCeiling (pickup × outputGain)          main = softCeiling (preamp (Σ level × pickup) × outputGain)
+```
+
+- **Pre-fader:** a stem ignores its blend level, so a pickup can sit on its own track while it
+  is off in the main blend. Each pickup is already calibrated to the mic level at unity (§4),
+  so the stems arrive balanced.
+- **Pre-preamp:** no EQ or compression; that is for the DAW. Output gain and the soft ceiling
+  still apply.
+- **Magnetic:** the string-material sensitivity (steel 1, synthetic 0.12, gut 0.03) is applied
+  to the stem as well, since it belongs to the coil, not to the fader.
+- **Cost:** a pickup is computed only if its level is above 0 or its stem was requested.
+  Requesting stems leaves the main output bit-identical.
+
 ## 6. Effects on the slap (Phase 3 numbers that moved)
 
 The fitted high-frequency body passes part of each fingerboard impact through the bridge. That

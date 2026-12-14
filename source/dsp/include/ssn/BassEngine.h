@@ -111,6 +111,26 @@ struct EngineParams
     float outputGain = 1.0f; ///< linear
 };
 
+/** Optional per-pickup outputs (separate outputs). Each non-null buffer receives that
+    pickup on its own: at unity level whatever its blend level, before the preamp, through
+    the soft ceiling. Pickups whose buffer is null and whose level is 0 are not computed.
+    With the Eco engine the mic stem is the Eco output and the others are silent. */
+struct StemOutputs
+{
+    float* mic = nullptr;
+    float* piezo = nullptr;
+    float* magnetic = nullptr;
+    float* fingerboard = nullptr;
+
+    bool any() const noexcept { return mic != nullptr || piezo != nullptr || magnetic != nullptr || fingerboard != nullptr; }
+    StemOutputs advanced (int n) const noexcept
+    {
+        auto at = [n] (float* p) { return p != nullptr ? p + n : nullptr; };
+        return { at (mic), at (piezo), at (magnetic), at (fingerboard) };
+    }
+};
+
+
 /** The instrument: four physical strings, each monophonic, with note→string allocation,
     right-hand techniques and hand slaps, then the body. Framework-agnostic so it can be
     unit-tested and used by offline tools. */
@@ -143,10 +163,11 @@ public:
     /** Plays a hand slap on all strings (Standard engine). */
     void handSlap (HandPart part, float velocity) noexcept;
 
-    /** Renders numSamples of mono output, overwriting out. If fingerboardPickup is not
-        null it receives the fingerboard-pickup stem at unity level, before the preamp
-        (Standard engine). */
-    void render (float* out, int numSamples, float* fingerboardPickup = nullptr) noexcept;
+    using StemOutputs = ssn::StemOutputs;
+
+    /** Renders numSamples of mono output (the blend through the preamp), overwriting out,
+        and the requested stems. */
+    void render (float* out, int numSamples, const StemOutputs& stems = {}) noexcept;
 
     Articulation currentArticulation() const noexcept { return articulation; }
     int heldNoteOnString (int stringIndex) const noexcept { return heldNote[(size_t) stringIndex]; }

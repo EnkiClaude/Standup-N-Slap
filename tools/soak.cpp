@@ -17,7 +17,7 @@ int main (int argc, char** argv)
     std::mt19937 rng (seed);
     std::uniform_real_distribution<float> u (0.0f, 1.0f);
     const double rates[] = { 44100.0, 48000.0, 88200.0, 96000.0 };
-    std::vector<float> buf (512), fb (512);
+    std::vector<float> buf (512), mic (512), piezo (512), mag (512), fb (512);
     double worstPeak = 0.0;
     float limit = 0.2f;
     long long samples = 0;
@@ -119,12 +119,13 @@ int main (int argc, char** argv)
                 for (int b = 0; b < blocks; ++b)
                 {
                     const int n = 1 + (int) (rng() % 512);
-                    e.render (buf.data(), n, fb.data());
+                    e.render (buf.data(), n, ssn::StemOutputs { mic.data(), piezo.data(), mag.data(), fb.data() });
                     samples += n;
                     for (int i = 0; i < n; ++i)
                     {
                         if (! std::isfinite (buf[(size_t) i]) || std::abs (buf[(size_t) i]) > limit
-                            || ! std::isfinite (fb[(size_t) i]))
+                            || ! std::isfinite (fb[(size_t) i]) || ! std::isfinite (mic[(size_t) i])
+                            || ! std::isfinite (piezo[(size_t) i]) || ! std::isfinite (mag[(size_t) i]))
                         {
                             ++failures;
                             std::printf ("FAIL set %d fs %.0f: sample %g\n", set, fs, (double) buf[(size_t) i]);

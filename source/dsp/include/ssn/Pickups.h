@@ -107,15 +107,16 @@ public:
 
     struct Stems { float mic, piezo, magnetic, fingerboard; };
 
-    /** All four pickups (only those with a level > 0 are computed; others are 0). */
+    /** All four pickups. A pickup is computed when its level is above 0 or its stem is
+        wanted (setStemsWanted); otherwise it is 0 and costs nothing. */
     Stems processStems (const PickupInputs& in) noexcept
     {
         Stems s { in.mic, 0.0f, 0.0f, 0.0f };
-        if (lv.piezo > 0.0f)
+        if (lv.piezo > 0.0f || want.piezo)
             s.piezo = piezo (in);
-        if (lv.magnetic > 0.0f)
+        if (lv.magnetic > 0.0f || want.magnetic)
             s.magnetic = kMagneticGain * magRes.process (magHp.process (in.stringVelocity));
-        if (lv.fingerboard > 0.0f || alwaysFingerboard)
+        if (lv.fingerboard > 0.0f || want.fingerboard)
             s.fingerboard = fingerboard (in);
         return s;
     }
@@ -127,8 +128,9 @@ public:
                + lv.fingerboard * s.fingerboard;
     }
 
-    /** Computes the fingerboard stem even at level 0 (for the separate stem output). */
-    void setAlwaysFingerboard (bool on) noexcept { alwaysFingerboard = on; }
+    /** Which stems are needed whatever their level (for separate outputs). */
+    struct Wanted { bool piezo = false, magnetic = false, fingerboard = false; };
+    void setStemsWanted (Wanted w) noexcept { want = w; }
 
     // Calibration (tests/test_Body.cpp, "Pickups are calibrated to the microphone level"): the mean
     // level over pizz and slap notes on all strings matches the microphone.
@@ -175,6 +177,6 @@ private:
     Voice foot, wing, adj;
     Biquad magHp, magRes, fbContactHp, fbVoice, fbNeckHp, fbNeckPeak, fbNeckLp;
     PickupLevels lv;
-    bool alwaysFingerboard = false;
+    Wanted want;
 };
 } // namespace ssn

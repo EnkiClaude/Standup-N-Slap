@@ -27,6 +27,7 @@ Body and recording chain (Phase 4, [design notes](docs/design/body-pickups.md)):
 - **sympathetic strings**: the open strings that are not being played ring along;
 - pickups you can blend: **Mic**, **Piezo** (Bridge Foot, Bridge Wing or Adjuster), **Magnetic** (steel strings only) and **Fingerboard** (the slap clack);
 - a preamp with a three-band EQ (sweepable mid), **Compression** and a soft output ceiling.
+- **separate outputs**: each pickup can also go to its own stereo output, so mic and DI can be mixed on separate tracks.
 
 The **Eco** engine is the Phase 0 waveguide.
 
