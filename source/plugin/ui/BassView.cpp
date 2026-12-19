@@ -56,6 +56,8 @@ BassView::BassView (StandupNSlapProcessor& p, Mode m) : processor (p), mode (m)
     body = s.getRawParameterValue ("body");
     micPosition = s.getRawParameterValue ("micPosition");
     micDistance = s.getRawParameterValue ("micDistance");
+    bowPosition = s.getRawParameterValue ("bowPositionM");
+    technique = s.getRawParameterValue ("technique");
     setInterceptsMouseClicks (false, false);
     startTimerHz (mode == Mode::play ? 30 : 10);
 }
@@ -71,7 +73,22 @@ void BassView::timerCallback()
         {
             level[s] = v.level[s].load (std::memory_order_relaxed);
             semis[s] = v.semitones[s].load (std::memory_order_relaxed);
+            bowSpeed[s] = v.bowSpeed[s].load (std::memory_order_relaxed);
         }
+        // The bow follows the fastest bowed string: it travels along its length (a stroke of
+        // up to ±0.3 m) and fades in and out as it touches and leaves the strings.
+        int fastest = -1;
+        for (int s = 0; s < 4; ++s)
+            if (std::abs (bowSpeed[(size_t) s]) > 1.0e-6f && (fastest < 0 || std::abs (bowSpeed[(size_t) s]) > std::abs (bowSpeed[(size_t) fastest])))
+                fastest = s;
+        if (fastest >= 0)
+        {
+            bowString = fastest;
+            bowTravel = juce::jlimit (-0.3f, 0.3f, bowTravel + bowSpeed[(size_t) fastest] / 30.0f);
+            bowShown = std::min (1.0f, bowShown + 0.34f);
+        }
+        else
+            bowShown = std::max (0.0f, bowShown - 0.2f);
         const auto slaps = v.handSlaps.load (std::memory_order_relaxed);
         if (slaps != lastSlaps)
         {
@@ -470,8 +487,11 @@ void BassView::drawHands (juce::Graphics& g, const Geometry& geo)
             g.fillEllipse (tip.reduced (tip.getWidth() * 0.28f, tip.getHeight() * 0.22f).translated (0.0f, -tip.getHeight() * 0.18f));
         }
 
+    drawBow (g, geo);
+
     // Right hand: where the strings are plucked, and the palm on hand slaps.
-    if (pluckPosition != nullptr)
+    const bool arco = technique != nullptr && juce::roundToInt (technique->load()) == 5;
+    if (pluckPosition != nullptr && ! arco)
     {
         const float yy = geo.bridge - pluckPosition->load() * u;
         const float x0 = geo.stringX (0, yy) - 0.03f * u, x1 = geo.stringX (3, yy) + 0.03f * u;
@@ -489,6 +509,66 @@ void BassView::drawHands (juce::Graphics& g, const Geometry& geo)
             g.fillRoundedRectangle (palm, 0.04f * u);
         }
     }
+}
+
+void BassView::drawBow (juce::Graphics& g, const Geometry& geo)
+{
+    using namespace juce;
+    const float u = geo.unit;
+    const bool arco = technique != nullptr && roundToInt (technique->load()) == 5;
+    if (bowPosition == nullptr || (bowShown <= 0.0f && ! arco))
+        return;
+    // Contact point as the engine places it (BassEngine::kBowFollow: nearer the bridge in
+    // high positions).
+    const float semitones = bowString >= 0 ? semis[(size_t) bowString] : 0.0f;
+    const float contact = std::max (0.015f, bowPosition->load() * std::pow (std::exp2 (-semitones / 12.0f), 0.75f));
+    const float yy = geo.bridge - contact * u;
+    const float x0 = geo.stringX (0, yy) - 0.03f * u, x1 = geo.stringX (3, yy) + 0.03f * u;
+    if (bowShown <= 0.0f)
+    {
+        // Arco selected, nothing bowed: mark where the bow will play.
+        const float dashes[] = { 3.0f, 3.0f };
+        g.setColour (colours::accent.withAlpha (0.55f));
+        g.drawDashedLine ({ x0, yy, x1, yy }, dashes, 2, 1.2f);
+        g.setFont (fonts::label (11.0f));
+        g.drawText ("BOW", Rectangle<float> (x1 + 4.0f, yy - 7.0f, 80.0f, 14.0f), Justification::centredLeft);
+        return;
+    }
+
+    // The bow seen from the front: a stick over a pale hair ribbon, slightly tilted towards
+    // the string it plays, with the frog (ebony, mother-of-pearl eye) at the right.
+    const float length = 0.72f * u, hair = std::max (2.0f, 0.009f * u);
+    const float tilt = bowString >= 0 ? -0.05f * ((float) bowString - 1.5f) : 0.0f;
+    const float cx = geo.stringX (std::max (bowString, 0), yy) + bowTravel * u;
+    Graphics::ScopedSaveState state (g);
+    g.addTransform (AffineTransform::rotation (tilt, geo.stringX (std::max (bowString, 0), yy), yy));
+    const float a = bowShown;
+    const auto ribbon = Rectangle<float> (cx - 0.5f * length, yy - 0.5f * hair, length, hair);
+    g.setColour (Colours::black.withAlpha (0.35f * a));
+    g.fillRoundedRectangle (ribbon.translated (2.0f, 5.0f).expanded (0.0f, 1.5f), hair);
+    g.setGradientFill (ColourGradient (Colour (0xfff4eee0).withAlpha (a), 0.0f, ribbon.getY(), Colour (0xffcfc6b2).withAlpha (a), 0.0f,
+                                       ribbon.getBottom(), false));
+    g.fillRect (ribbon);
+    // Stick: pernambuco brown, a little above the hair and thinner towards the tip (left).
+    Path stick;
+    const float sy = ribbon.getY() - 0.006f * u;
+    stick.startNewSubPath (ribbon.getX() - 0.012f * u, ribbon.getCentreY());
+    stick.quadraticTo (cx - 0.1f * length, sy - 0.006f * u, ribbon.getRight() - 0.04f * u, sy);
+    g.setColour (Colour (0xff5a2a12).withAlpha (a));
+    g.strokePath (stick, PathStrokeType (std::max (1.6f, 0.007f * u), PathStrokeType::curved, PathStrokeType::rounded));
+    g.setColour (Colour (0xffb06a3a).withAlpha (0.6f * a));
+    g.strokePath (stick, PathStrokeType (0.8f), AffineTransform::translation (0.0f, -0.6f));
+    // Frog
+    const auto frog = Rectangle<float> (0.07f * u, 0.028f * u).withPosition (ribbon.getRight() - 0.065f * u, ribbon.getY() - 0.012f * u);
+    g.setColour (colours::ebony.withAlpha (a));
+    g.fillRoundedRectangle (frog, 0.006f * u);
+    g.setColour (colours::brass.withAlpha (a));
+    g.fillRect (frog.withWidth (0.008f * u).withX (frog.getRight() - 0.008f * u));
+    g.setColour (Colour (0xffe8f0f0).withAlpha (0.9f * a));
+    g.fillEllipse (Rectangle<float> (0.008f * u, 0.008f * u).withCentre (frog.getCentre()));
+    // Tip
+    g.setColour (Colour (0xfff0ead8).withAlpha (a));
+    g.fillRoundedRectangle (Rectangle<float> (0.018f * u, 0.016f * u).withCentre ({ ribbon.getX(), ribbon.getCentreY() - 0.004f * u }), 2.0f);
 }
 
 void BassView::drawMic (juce::Graphics& g, const Geometry& geo) const

@@ -14,6 +14,7 @@
 #include "ssn/Tuning.h"
 #include "ssn/WaveguideString.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 
@@ -25,7 +26,21 @@ enum class EngineMode { eco = 0, standard = 1 };
 namespace midimap
 {
     inline constexpr int kKeyswitchFirst = 12; ///< C0 = Pizz, C#0 Thumb, D0 Slap, D#0 Snap, E0 Ghost
-    inline constexpr int kKeyswitchLast  = kKeyswitchFirst + (int) Articulation::count - 1;
+    inline constexpr int kKeyswitchLast  = 16;
+    inline constexpr int kArcoKey        = 19; ///< G0 = Arco (F0 / F#0 are the scoop and fall-off keys)
+
+    /** The technique a keyswitch selects, or -1 if the note is not a keyswitch. */
+    inline int keyswitchArticulation (int note) noexcept
+    {
+        if (note >= kKeyswitchFirst && note <= kKeyswitchLast)
+            return note - kKeyswitchFirst;
+        return note == kArcoKey ? (int) Articulation::arco : -1;
+    }
+    /** The keyswitch note of a technique. */
+    inline int keyswitchFor (Articulation a) noexcept
+    {
+        return a == Articulation::arco ? kArcoKey : kKeyswitchFirst + (int) a;
+    }
     inline constexpr int kHandSlapFirst  = 84; ///< C6/C#6 palm, D6/D#6 fingers, E6 heel
     inline constexpr int kHandSlapLast   = 88;
 
@@ -96,6 +111,12 @@ struct EngineParams
     float releaseNoise    = 1.0f;    ///< finger-lift noise level, linear
     float followThrough   = 0.5f;    ///< 0..1, rest stroke: the plucking finger lands on the next lower string
 
+    // Arco (Phase 7, docs/design/arco.md)
+    float bowPosition     = 0.12f;   ///< m from the bridge (contact point)
+    float bowPressure     = 0.7f;    ///< bow force as a fraction of Schelleng's maximum for the stroke
+    float bowAttack       = 0.15f;   ///< s, time for the bow to reach its speed at mezzo velocity
+    float rosinNoise      = 0.075f;   ///< relative fluctuation of the friction while sliding
+
     // Body, pickups and preamp (Phase 4)
     float floorDb         = 0.0f;   ///< end-pin / floor coupling, low shelf at 120 Hz
     float sympathetic     = 1.0f;   ///< sympathetic resonance of silent strings, linear (1 = calibrated)
@@ -157,6 +178,14 @@ public:
     void setVibrato (float amount) noexcept { globalVibratoTarget = amount; }
     void setStringVibrato (int stringIndex, float amount) noexcept;
     void setNoteVibrato (int midiNote, float amount) noexcept;
+    /** Bow dynamics 0..1 (CC11 expression / CC2 breath): scales the bow speed of every
+        bowed string, smoothed. 1 (the default) leaves the note velocity in charge. */
+    void setBowExpression (float amount) noexcept { bowExprTarget = std::clamp (amount, 0.0f, 1.0f); }
+    /** Whether the bow is on the string (bowing or lifting). */
+    bool isStringBowed (int stringIndex) const noexcept { return bows[(size_t) stringIndex].force > 0.0f; }
+    /** Signed bow speed on the string (m/s; > 0 down bow) and its normal force (N). */
+    float bowSpeed (int stringIndex) const noexcept { return bows[(size_t) stringIndex].speed; }
+    float bowForce (int stringIndex) const noexcept { return bows[(size_t) stringIndex].force; }
     /** String holding midiNote, or -1. */
     int stringOfNote (int midiNote) const noexcept;
 
@@ -204,12 +233,22 @@ public:
     /** Left-hand noise scales at level 1 [est; set by ear against the note, docs/design/performance.md]. */
     static constexpr float kSqueakGain = 0.005f;
     static constexpr float kBurstGain = 0.02f;
+    /** Bow speed at full velocity and expression, and the slowest stroke (m/s) [est: players
+        bow at about 0.05–0.5 m/s; Schoonderwaldt 2009 for violin and viola]. */
+    static constexpr float kMaxBowSpeed = 0.4f;
+    static constexpr float kMinBowSpeed = 0.04f;
+    /** Bow hair ribbon in contact (m) [est: the hair is ~12 mm wide and tilted]. */
+    static constexpr float kBowWidth = 0.004f;
+    /** The contact point follows the stopped length as (L / L_open)^kBowFollow [est]. */
+    static constexpr float kBowFollow = 0.75f;
 
 private:
     StringSetup makeSetup (int stringIndex, int midiNote) const noexcept;
     void raiseMute (size_t s, float sigma) noexcept;
     void legatoMove (size_t s, int fromNote, int toNote, float velocity, const StringSetup& setup) noexcept;
     void updateExpression (size_t s) noexcept;
+    void startBow (size_t s, float velocity) noexcept;
+    void updateBow (size_t s) noexcept;
 
     /** Per-string expression state. */
     struct Expression
@@ -227,6 +266,18 @@ private:
         float restLevel = 0.0f;
     };
 
+    /** Per-string bow state (arco). */
+    struct Bow
+    {
+        bool held = false;           ///< a bowed note is held
+        float dir = 1.0f;            ///< +1 down bow, −1 up bow
+        float dyn = 0.0f;            ///< 0..1 from the note velocity
+        float speed = 0.0f, force = 0.0f;
+        float accel = 0.0f;          ///< per-sample speed step, as a share of the target speed
+        float impedance = 3.0f;      ///< string Z = T / c (kg/s)
+        float beta = 0.1f;           ///< bow position / sounding length
+    };
+
     struct Pulse
     {
         int pos = 0, length = 0, muteAt = -1;
@@ -237,6 +288,8 @@ private:
     std::array<WaveguideString, kNumStrings> eco;
     std::array<HybridString, kNumStrings> hybrid;
     std::array<Pulse, kNumStrings> pulses;
+    std::array<Bow, kNumStrings> bows;
+    float bowDir = -1.0f, bowExprTarget = 1.0f, bowExpr = 1.0f, bowForceCoef = 0.0f, bowLiftCoef = 0.0f;
     std::array<float, kNumStrings> muteSigma {};
     /** A hand rests on the string (hand slap, all notes off): no sympathetic ringing until the next pluck. */
     std::array<bool, kNumStrings> handMuted {};

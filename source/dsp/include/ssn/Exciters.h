@@ -8,8 +8,9 @@
 
 namespace ssn
 {
-/** Right-hand techniques that start a note (docs/PLAN.md §3.2). */
-enum class Articulation { pizz = 0, thumb, slap, snap, ghost, count };
+/** Right-hand techniques that start a note (docs/PLAN.md §3.2). Arco is bowed (BowFriction;
+    the Standard engine only, the Eco engine plucks it). */
+enum class Articulation { pizz = 0, thumb, slap, snap, ghost, arco, count };
 
 inline const char* articulationName (Articulation a) noexcept
 {
@@ -20,6 +21,7 @@ inline const char* articulationName (Articulation a) noexcept
         case Articulation::slap:  return "Slap";
         case Articulation::snap:  return "Snap";
         case Articulation::ghost: return "Ghost";
+        case Articulation::arco:  return "Arco";
         case Articulation::count: break;
     }
     return "?";
@@ -86,6 +88,7 @@ inline Excitation makeExcitation (Articulation a, float v, const ExciterSettings
             break;
         case Articulation::pizz:
         case Articulation::ghost:
+        case Articulation::arco: // only reaches here as a fallback pluck
         case Articulation::count:
         {
             p.position = s.pluckPosition;

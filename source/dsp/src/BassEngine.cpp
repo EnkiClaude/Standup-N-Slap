@@ -36,6 +36,8 @@ void BassEngine::prepare (double fs)
     bendCoef = 1.0f - (float) std::exp (-1.0 / (0.005 * fs));
     vibCoef = 1.0f - (float) std::exp (-1.0 / (0.03 * fs));
     speedCoef = 1.0f - (float) std::exp (-1.0 / (0.004 * fs));
+    bowForceCoef = 1.0f - (float) std::exp (-1.0 / (0.008 * fs)); // the bow settles on the string
+    bowLiftCoef = 1.0f - (float) std::exp (-1.0 / (0.03 * fs));   // and lifts off it
     reset();
     setParams (params);
 }
@@ -52,6 +54,10 @@ void BassEngine::reset() noexcept
     }
     for (auto& p : pulses)
         p = {};
+    for (auto& b : bows)
+        b = {};
+    bowDir = -1.0f;
+    bowExpr = bowExprTarget;
     muteSigma.fill (0.0f);
     handMuted.fill (false);
     meter.fill (0.0f);
@@ -209,9 +215,9 @@ void BassEngine::setNoteVibrato (int midiNote, float amount) noexcept
 void BassEngine::noteOn (int midiNote, float velocity, const NoteOptions& options) noexcept
 {
     velocity = std::clamp (velocity, 0.0f, 1.0f);
-    if (midiNote >= midimap::kKeyswitchFirst && midiNote <= midimap::kKeyswitchLast)
+    if (const int ks = midimap::keyswitchArticulation (midiNote); ks >= 0)
     {
-        articulation = (Articulation) (midiNote - midimap::kKeyswitchFirst);
+        articulation = (Articulation) ks;
         return;
     }
     if (midiNote >= midimap::kHandSlapFirst && midiNote <= midimap::kHandSlapLast)
@@ -245,8 +251,25 @@ void BassEngine::noteOn (int midiNote, float velocity, const NoteOptions& option
     auto setup = makeSetup (s, midiNote);
     setup.contactStiffnessScale *= options.variation.stiffness;
 
+    Articulation art = options.articulation >= 0 && options.articulation < (int) Articulation::count
+                           ? (Articulation) options.articulation
+                           : articulation;
     const int from = heldNote[si];
     const bool held = from >= 0 && from != midiNote && str.isActive() && muteSigma[si] == 0.0f;
+    if (art == Articulation::arco && held && bows[si].held)
+    {
+        // Slur: the bow keeps going, only the left hand moves.
+        heldNote[si] = midiNote;
+        heldSince[si] = now;
+        e.scoop = e.scoopStep = 0.0f;
+        const bool slide = params.legatoStyle == LegatoStyle::slide
+                           || (params.legatoStyle == LegatoStyle::autoStyle
+                               && std::abs (midiNote - from) > (int) std::lround (params.hammerMaxInterval));
+        str.setStop (setup, slide ? params.glideTime : 0.0f);
+        if (! slide)
+            e.slidePos = stopFromNut (str.currentSemitones() + globalBend + e.bend + e.scoop - e.fall);
+        return;
+    }
     auto style = params.legatoStyle;
     if (style == LegatoStyle::autoStyle)
         style = std::abs (midiNote - from) <= (int) std::lround (params.hammerMaxInterval) ? LegatoStyle::hammer
@@ -282,9 +305,15 @@ void BassEngine::noteOn (int midiNote, float velocity, const NoteOptions& option
     e.slidePos = stopFromNut (str.soundingSemitones());
     e.slideSpeed = 0.0f;
 
-    Articulation art = options.articulation >= 0 && options.articulation < (int) Articulation::count
-                           ? (Articulation) options.articulation
-                           : articulation;
+    if (art == Articulation::arco)
+    {
+        muteSigma[si] = 0.0f;
+        handMuted[si] = false;
+        str.setMute (0.0f);
+        e.restIn = -1;
+        startBow (si, velocity);
+        return;
+    }
     if ((art == Articulation::pizz || art == Articulation::thumb) && velocity < params.ghostThreshold)
         art = Articulation::ghost;
     auto ex = params.exciter;
@@ -296,6 +325,12 @@ void BassEngine::noteOn (int midiNote, float velocity, const NoteOptions& option
     ex.pullHeight *= options.variation.pull;
     const auto exc = makeExcitation (art, std::max (velocity, 0.05f), ex);
 
+    // A pizz on a bowed string: the bow leaves it at once.
+    if (bows[si].held || bows[si].force > 0.0f)
+    {
+        bows[si] = {};
+        str.setBow (params.bowPosition, kBowWidth, 0.0f, 0.0f, 0.0f);
+    }
     muteSigma[si] = 0.0f;
     handMuted[si] = false;
     str.setMute (0.0f);
@@ -367,6 +402,57 @@ void BassEngine::legatoMove (size_t s, int fromNote, int toNote, float velocity,
     const float step = str.staticBridgeDrive() - before;
     body.primeDelta (step);
     pickups.primeDelta (step);
+}
+
+void BassEngine::startBow (size_t s, float velocity) noexcept
+{
+    // A new stroke: the bow changes direction (down, up, down …). If it is still moving the
+    // other way it slows through zero first, which is the audible bow change.
+    auto& b = bows[s];
+    bowDir = -bowDir;
+    b.held = true;
+    b.dir = bowDir;
+    b.dyn = 0.12f + 0.88f * velocity;
+    // The bow presses, then draws with constant acceleration (Guettler's attacks); harder
+    // accents accelerate faster. Speed reaches its target after `attack` seconds.
+    const float attack = std::max (0.005f, params.bowAttack * (1.6f - 1.2f * velocity));
+    b.accel = 1.0f / (attack * (float) sampleRate);
+    const auto& m = getMaterial (params.material);
+    const float c = 2.0f * kScaleLength * (float) midiToHz (kOpenStringMidi[s], params.a4Hz);
+    b.impedance = m.tension[s] / c;
+}
+
+void BassEngine::updateBow (size_t s) noexcept
+{
+    auto& b = bows[s];
+    auto& str = hybrid[s];
+    const float target = b.held ? b.dir * (kMinBowSpeed + (kMaxBowSpeed - kMinBowSpeed) * b.dyn * bowExpr) : 0.0f;
+    if (b.held)
+    {
+        const float step = std::max (std::abs (target), kMinBowSpeed) * b.accel;
+        b.speed += std::clamp (target - b.speed, -step, step);
+    }
+    else
+        b.speed += bowLiftCoef * (target - b.speed);
+    // In high positions the player moves the bow towards the bridge, keeping β (contact
+    // point / sounding length) from growing as fast as the string shortens [est].
+    const float lengthRatio = std::exp2 (-str.soundingSemitones() / 12.0f);
+    const float contact = std::max (0.015f, params.bowPosition * std::pow (lengthRatio, kBowFollow));
+    float forceTarget = 0.0f;
+    if (b.held)
+    {
+        // Schelleng's maximum bow force for Helmholtz motion, F = 2 Z v / (β (μs − μd)), at
+        // the speed the stroke is heading for: the bow presses before it moves. With the
+        // constant acceleration this settled fastest of the attacks tried (docs/design/arco.md).
+        b.beta = std::clamp (contact / (kScaleLength * lengthRatio), 0.02f, 0.5f);
+        const float fMax = 2.0f * b.impedance * std::abs (target)
+                           / (b.beta * (BowFriction::kMuStatic - BowFriction::kMuDynamic));
+        forceTarget = params.bowPressure * fMax;
+    }
+    b.force += (b.held ? bowForceCoef : bowLiftCoef) * (forceTarget - b.force);
+    if (! b.held && b.force < 0.01f)
+        b.force = b.speed = 0.0f;
+    str.setBow (contact, kBowWidth, b.force, b.speed, params.rosinNoise);
 }
 
 void BassEngine::updateExpression (size_t s) noexcept
@@ -443,6 +529,7 @@ void BassEngine::noteOff (int midiNote, bool fall) noexcept
         if (heldNote[s] != midiNote)
             continue;
         heldNote[s] = -1;
+        bows[s].held = false;
         if (params.mode == EngineMode::eco)
         {
             eco[s].release();
@@ -472,6 +559,7 @@ void BassEngine::allNotesOff() noexcept
         raiseMute (s, 6.9078f / 0.05f);
         handMuted[s] = true;
         heldNote[s] = -1;
+        bows[s].held = false;
         expr[s].falling = false;
         expr[s].restIn = -1;
     }
@@ -510,6 +598,7 @@ void BassEngine::render (float* out, int numSamples, const StemOutputs& stemOut)
     {
         globalBend += bendCoef * (globalBendTarget - globalBend);
         globalVibrato += vibCoef * (globalVibratoTarget - globalVibrato);
+        bowExpr += vibCoef * (bowExprTarget - bowExpr);
         float drive = 0.0f, contact = 0.0f, velocity = 0.0f, hands = 0.0f;
         for (size_t s = 0; s < hybrid.size(); ++s)
         {
@@ -541,6 +630,8 @@ void BassEngine::render (float* out, int numSamples, const StemOutputs& stemOut)
                 }
                 bursts.trigger (kRestThump, e.restLevel);
             }
+            if (bows[s].held || bows[s].force > 0.0f)
+                updateBow (s);
             // Silent strings resonate sympathetically; a sounding one is the physical model's job.
             const bool active = str.isActive();
             sympathetic.setEnabled ((int) s, ! active && ! handMuted[s]);

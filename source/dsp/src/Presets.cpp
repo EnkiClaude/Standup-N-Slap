@@ -8,7 +8,7 @@ namespace ssn::presets
 namespace
 {
     // Choice indices: strings 0 steel / 1 synthetic / 2 gut; body 0 carved / 1 hybrid / 2 plywood;
-    // technique 0 pizz / 1 thumb / 2 slap / 3 snap / 4 ghost; groove 0 off / 1 single / 2 double /
+    // technique 0 pizz / 1 thumb / 2 slap / 3 snap / 4 ghost / 5 arco; groove 0 off / 1 single / 2 double /
     // 3 triplet / 4 swing; groove rate 0 1/2 / 1 1/4 / 2 1/8; piezo 0 foot / 1 wing / 2 adjuster.
 
     constexpr Setting kRockabilly[] {
@@ -71,7 +71,16 @@ namespace
         { "eqHigh", -3.0f }, { "compression", 0.1f }, { "outputGain", 10.0f },
     };
 
-    constexpr std::array<Preset, 8> kFactory { {
+    constexpr Setting kArco[] {
+        { "strings", 0 }, { "body", 0 }, { "technique", 5 },
+        { "bowPositionM", 0.12f }, { "bowPressure", 0.7f }, { "bowAttack", 0.15f },
+        { "releaseDecay", 0.3f }, { "legatoStyle", 2 },
+        { "vibratoDepth", 15.0f }, { "vibratoDelay", 0.35f }, { "vibratoRate", 5.2f },
+        { "micPosition", 0.0f }, { "micDistance", 0.8f },
+        { "eqHigh", -3.0f }, { "compression", 0.1f }, { "outputGain", 8.0f },
+    };
+
+    constexpr std::array<Preset, 9> kFactory { {
         { "Memphis Slap '54", "Gut strings on a plywood bass, double slap groove: 1950s rockabilly.", Phrase::slap, kRockabilly },
         { "Psychobilly Steel", "Steel strings, high action, triplet slaps, slap pickup blended with a close mic.", Phrase::slap, kPsychobilly },
         { "Swing Slap Gut", "Carved bass with gut strings, swung grace slaps: 1930s swing.", Phrase::slap, kSwingSlap },
@@ -80,6 +89,7 @@ namespace
         { "Bluegrass Thump", "Synthetic strings, short notes, plucked over the fingerboard, mic toward the f-hole.", Phrase::walking, kBluegrass },
         { "Studio Piezo + Mic", "Neutral studio sound: mic in front of the bridge plus a bridge-foot piezo.", Phrase::walking, kStudio },
         { "Dark Ballad", "Gut strings, soft wide finger, slow vibrato, mic toward the f-hole.", Phrase::ballad, kBallad },
+        { "Arco Section", "Bowed: steel strings on a carved bass, mic at a distance. CC11 shapes the bow.", Phrase::arco, kArco },
     } };
 } // namespace
 

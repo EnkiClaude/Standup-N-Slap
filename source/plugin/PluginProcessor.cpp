@@ -395,6 +395,7 @@ void StandupNSlapProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     {
         visuals.level[(size_t) s].store (engine.stringLevel (s), std::memory_order_relaxed);
         visuals.semitones[(size_t) s].store (engine.stringSemitones (s), std::memory_order_relaxed);
+        visuals.bowSpeed[(size_t) s].store (engine.isStringBowed (s) ? engine.bowSpeed (s) : 0.0f, std::memory_order_relaxed);
     }
     visuals.handSlaps.store (engine.handSlapCount(), std::memory_order_relaxed);
     visuals.cpuLoad.store ((float) loadMeasurer.getLoadAsProportion(), std::memory_order_relaxed);

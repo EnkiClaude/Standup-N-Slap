@@ -2,6 +2,17 @@
 
 All notable changes are listed here. Versions follow [semantic versioning](https://semver.org/); until 1.0, presets and parameters may still change between betas.
 
+## [Unreleased]
+
+### Added
+- **Arco (bowing)**, Standard engine. A friction bow acts on the physical string: rosin friction, solved sample by sample, gives Helmholtz stick–slip motion. Bow force is set relative to Schelleng's limit, so every dynamic sounds clean by default; too little pressure whistles and too much crunches, as on a real bass. Strokes alternate down and up, overlapping notes slur under one bow, and the bow lifts at note-off.
+  - New controls in a **Bow** panel on the Play page: Bow Position, Bow Pressure, Bow Attack and Rosin Noise.
+  - Keyswitch **G0** (CC32 and program change 5 also select Arco). **CC11** (expression) and **CC2** (breath) set the bow speed while notes play.
+  - The bass picture shows the bow at its contact point, moving with each stroke.
+  - New preset: **Arco Section**.
+  - The Eco engine plucks arco notes.
+- The CC32 technique bins are now six (Pizz … Arco).
+
 ## [0.9.0-beta.1] — first public beta
 
 The first build for testers. Everything below is new.
@@ -32,4 +43,4 @@ The first build for testers. Everything below is new.
 
 ### Known limitations
 - The macOS and Windows builds are not signed yet; see INSTALL for how to allow them.
-- No arco (bowing) or natural harmonics yet; scoops use a held key rather than the mod wheel.
+- No natural harmonics yet; scoops use a held key rather than the mod wheel.

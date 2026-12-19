@@ -65,6 +65,27 @@ TEST_CASE ("Audio-thread engine calls never allocate", "[engine][realtime]")
             for (int note : { 28, 30, 31, 33, 40, 45, 52 })
                 engine->noteOff (note);
             engine->render (buf.data(), (int) buf.size());
+
+            // Arco: strokes, a slur, a bow change, expression and the bow lifting.
+            engine->noteOn (ssn::midimap::kArcoKey, 1.0f);
+            engine->setBowExpression (0.5f);
+            for (int note : { 28, 38, 45 })
+            {
+                engine->noteOn (note, 0.7f);
+                engine->render (buf.data(), (int) buf.size());
+            }
+            engine->noteOn (47, 0.7f); // slur on the G string
+            for (int i = 0; i < 20; ++i)
+                engine->render (buf.data(), (int) buf.size());
+            engine->noteOff (28);
+            engine->noteOn (28, 0.9f); // bow change
+            engine->setBowExpression (1.0f);
+            engine->render (buf.data(), (int) buf.size());
+            for (int note : { 28, 38, 45, 47 })
+                engine->noteOff (note);
+            for (int i = 0; i < 10; ++i)
+                engine->render (buf.data(), (int) buf.size());
+            engine->noteOn (ssn::midimap::kKeyswitchFirst, 1.0f); // back to pizz
         }
     }
     engine->allNotesOff();

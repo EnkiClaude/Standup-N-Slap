@@ -43,7 +43,7 @@ namespace
         real ("fingerWidthM", 2, "Finger Width", 0.005f, 0.12f, 0.04f, Unit::centimetres),
         real ("attackSoftness", 2, "Attack Softness", 0.0005f, 0.012f, 0.0012f, Unit::milliseconds, 0.5f),
         real ("pluckAngle", 2, "Pull Off Board", 0.0f, 1.0f, 0.15f, Unit::percent),
-        choice ("technique", 3, "Technique", 0, { "Pizz", "Thumb", "Slap", "Snap", "Ghost" }, 5),
+        choice ("technique", 3, "Technique", 0, { "Pizz", "Thumb", "Slap", "Snap", "Ghost", "Arco" }, 6),
         real ("action", 2, "Action", 0.0f, 1.5f, 0.8f, Unit::percent),
         real ("pullHeight", 3, "Slap Pull Height", 0.4f, 1.6f, 1.0f, Unit::percent),
         real ("clickBrightness", 3, "Click Brightness", 0.25f, 4.0f, 1.0f, Unit::percent, 0.5f),
@@ -84,6 +84,10 @@ namespace
         real ("hammerNoise", 5, "Hammer Noise", -40.0f, 12.0f, 0.0f, Unit::noiseDb, 1.0f, 0.1f),
         real ("releaseNoise", 5, "Release Noise", -40.0f, 12.0f, 0.0f, Unit::noiseDb, 1.0f, 0.1f),
         real ("followThrough", 5, "Follow-Through", 0.0f, 1.0f, 0.5f, Unit::percent),
+        real ("bowPositionM", 7, "Bow Position", 0.03f, 0.30f, 0.12f, Unit::centimetres),
+        real ("bowPressure", 7, "Bow Pressure", 0.1f, 1.5f, 0.7f, Unit::percent, 0.6f),
+        real ("bowAttack", 7, "Bow Attack", 0.02f, 0.5f, 0.15f, Unit::milliseconds, 0.5f),
+        real ("rosinNoise", 7, "Rosin Noise", 0.0f, 1.0f, 0.25f, Unit::percent),
         choice ("slapGroove", 5, "Slap Groove", 0, { "Off", "Single", "Double", "Triplet", "Swing" }, 5),
         choice ("grooveRate", 5, "Groove Rate", 1, { "1/2", "1/4", "1/8" }, 3),
         real ("grooveSwing", 5, "Groove Swing", 0.5f, 0.75f, 0.5f, Unit::percent),
@@ -216,6 +220,10 @@ void apply (const Values& v, EngineParams& p, PerformerParams& pp) noexcept
     p.hammerNoise    = level (at (hammerNoise), kNoiseOffDb);
     p.releaseNoise   = level (at (releaseNoise), kNoiseOffDb);
     p.followThrough  = at (followThrough);
+    p.bowPosition    = at (bowPosition);
+    p.bowPressure    = at (bowPressure);
+    p.bowAttack      = at (bowAttack);
+    p.rosinNoise     = 0.3f * at (rosinNoise);
 
     pp.groove        = (GrooveMode) index (at (slapGroove), (int) GrooveMode::count);
     static constexpr float kRates[] = { 2.0f, 1.0f, 0.5f };

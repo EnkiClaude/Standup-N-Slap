@@ -99,6 +99,19 @@ std::vector<PerformanceEvent> phraseEvents (presets::Phrase phrase, double& seco
             seconds = 6.0;
             break;
         }
+        case presets::Phrase::arco:
+        {
+            // Detached strokes, a slur, and a swell with expression and vibrato.
+            note (0.0, 1.2, 33, 80);
+            note (1.3, 0.8, 38, 80);
+            note (2.0, 0.9, 40, 80); // slurred from D2 (overlaps on the D string)
+            note (3.1, 2.4, 43, 70);
+            for (int i = 0; i <= 10; ++i)
+                ev.push_back (PerformanceEvent::midi (at (3.1 + 0.2 * i), 0xB0, 11, (uint8_t) (60 + 6 * std::min (i, 10 - i) + 30)));
+            ev.push_back (PerformanceEvent::midi (at (3.6), 0xB0, 1, 80));
+            seconds = 6.0;
+            break;
+        }
     }
     std::stable_sort (ev.begin(), ev.end(), [] (const auto& a, const auto& b) { return a.time < b.time; });
     return ev;
@@ -181,7 +194,7 @@ TEST_CASE ("Parameter table: IDs, order, ranges", "[params]")
         CHECK (p.def <= p.max);
         CHECK (params::sanitise (i, p.def) == p.def);
         CHECK (p.version >= 1);
-        CHECK (p.version <= 6);
+        CHECK (p.version <= 7);
         if (p.kind == params::Kind::choice)
             CHECK (p.numChoices == (int) p.max + 1);
         // Normalised round trip
@@ -198,7 +211,7 @@ TEST_CASE ("Parameter table: IDs, order, ranges", "[params]")
 TEST_CASE ("Factory presets: valid settings, distinct sounds, golden renders", "[presets][golden]")
 {
     const auto bank = presets::factory();
-    REQUIRE (bank.size() == 8);
+    REQUIRE (bank.size() == 9);
     std::set<std::string_view> names;
     for (const auto& p : bank)
     {

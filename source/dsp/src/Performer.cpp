@@ -234,12 +234,12 @@ void Performer::applyVibrato() noexcept
 
 void Performer::setArticulation (int index) noexcept
 {
-    engine.noteOn (midimap::kKeyswitchFirst + std::clamp (index, 0, (int) Articulation::count - 1), 1.0f);
+    engine.noteOn (midimap::keyswitchFor ((Articulation) std::clamp (index, 0, (int) Articulation::count - 1)), 1.0f);
 }
 
 void Performer::noteOn (int channel, int note, float velocity, int64_t time) noexcept
 {
-    if (note >= midimap::kKeyswitchFirst && note <= midimap::kKeyswitchLast)
+    if (midimap::keyswitchArticulation (note) >= 0)
     {
         engine.noteOn (note, velocity);
         return;
@@ -339,7 +339,7 @@ void Performer::noteOff (int note, int64_t time) noexcept
         fallHeld = false;
         return;
     }
-    if ((note >= midimap::kKeyswitchFirst && note <= midimap::kKeyswitchLast)
+    if (midimap::keyswitchArticulation (note) >= 0
         || (note >= midimap::kHandSlapFirst && note <= midimap::kHandSlapLast))
         return;
     if (! noteDown[(size_t) note])
@@ -369,6 +369,10 @@ void Performer::controller (int channel, int cc, int value, int64_t time) noexce
         case 1:
             modWheel = v;
             applyVibrato();
+            break;
+        case 2:  // breath
+        case 11: // expression
+            engine.setBowExpression (v);
             break;
         case kCcStringSelect:
             forcedString = value >= 1 && value <= kNumStrings ? value - 1 : -1;
@@ -402,6 +406,7 @@ void Performer::controller (int channel, int cc, int value, int64_t time) noexce
         case 121: // reset all controllers
             modWheel = channelPressure = 0.0f;
             applyVibrato();
+            engine.setBowExpression (1.0f);
             engine.setPitchBend (0.0f);
             channelBend.fill (0.0f);
             forcedString = -1;

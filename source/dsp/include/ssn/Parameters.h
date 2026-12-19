@@ -43,7 +43,8 @@ enum Index : int
     clickLevel, floorCoupling, body, sympathetic, micLevel, micPosition, micDistance, piezoLevel, piezoType,
     magneticLevel, fingerboardLevel, eqLow, eqMid, eqMidFreq, eqHigh, compression, stringAllocation,
     stringByChannel, legatoStyle, vibratoRate, vibratoDepth, vibratoDelay, scoopAmount, scoopTime, fallAmount,
-    fallTime, slideNoise, hammerNoise, releaseNoise, followThrough, slapGroove, grooveRate, grooveSwing,
+    fallTime, slideNoise, hammerNoise, releaseNoise, followThrough, bowPosition, bowPressure, bowAttack,
+    rosinNoise, slapGroove, grooveRate, grooveSwing,
     grooveVelocity, grooveTiming, grooveAccent, grooveAlternate, humanise, bendRange, mpe, mpeBendRange,
     ecoSustain, ecoBrightness, tuningA4, outputGain,
     count

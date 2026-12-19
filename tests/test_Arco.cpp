@@ -1,0 +1,306 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Arco (docs/design/arco.md): the friction solver, Helmholtz motion of the bowed string, the
+// Schelleng window, strokes, slurs, bow changes, expression and the bow lifting.
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_test_macros.hpp>
+
+#include "TestUtils.h"
+#include "ssn/BassEngine.h"
+#include "ssn/BowFriction.h"
+#include "ssn/Performer.h"
+
+#include <cmath>
+#include <memory>
+#include <vector>
+
+using namespace ssn;
+
+namespace
+{
+constexpr double kFs = 48000.0;
+
+struct Stroke
+{
+    double slipsPerPeriod = 0.0, stuckFraction = 0.0;
+    std::vector<float> out;
+};
+
+/** Bows one note for `seconds` and measures stick–slip over the second half. */
+Stroke bowNote (int note, float velocity, EngineParams p, double seconds = 1.6)
+{
+    p.articulation = Articulation::arco;
+    auto e = std::make_unique<BassEngine>();
+    e->prepare (kFs);
+    e->setParams (p);
+    e->noteOn (note, velocity);
+    const int s = e->stringOfNote (note);
+    Stroke r;
+    r.out.resize ((size_t) (seconds * kFs));
+    int slips = 0, stuck = 0, n = 0;
+    bool prev = true;
+    for (size_t i = 0; i < r.out.size(); ++i)
+    {
+        e->render (&r.out[i], 1);
+        const bool st = e->hybridString (s).horizontal().bowStuck();
+        if (i > r.out.size() / 2)
+        {
+            slips += prev && ! st ? 1 : 0;
+            stuck += st ? 1 : 0;
+            ++n;
+        }
+        prev = st;
+    }
+    const double f0 = midiToHz (note, p.a4Hz);
+    r.slipsPerPeriod = slips / (n * f0 / kFs);
+    r.stuckFraction = (double) stuck / n;
+    return r;
+}
+
+double rmsDb (const std::vector<float>& x, size_t a, size_t b)
+{
+    double s = 0.0;
+    for (size_t i = a; i < b; ++i)
+        s += (double) x[i] * x[i];
+    return 10.0 * std::log10 (s / (double) (b - a) + 1e-30);
+}
+} // namespace
+
+TEST_CASE ("Bow friction: sticking, sliding on the curve, hysteresis", "[arco]")
+{
+    BowFriction f;
+    const float Y = 0.1f, Fn = 2.0f;
+    // A small pull: the hair holds the string; the force cancels the free slip exactly.
+    auto r = f.solve (0.05f, Y, Fn);
+    CHECK (r.stuck);
+    CHECK (r.slip == 0.0f);
+    CHECK (r.force == Catch::Approx (-0.05f / Y));
+
+    // Beyond μs·Fn it slides, and the result lies on the friction curve: slip = free + Y F.
+    r = f.solve (0.5f, Y, Fn);
+    REQUIRE_FALSE (r.stuck);
+    CHECK (r.slip > 0.0f);
+    CHECK (r.force == Catch::Approx (-Fn * BowFriction::mu (r.slip)).margin (1e-5));
+    CHECK (r.slip == Catch::Approx (0.5f + Y * r.force).margin (1e-5));
+
+    // Inside the overlap (sticking possible, and a sliding solution exists, which needs
+    // Y·Fn·(μs − μd) > v0): a string already sliding keeps sliding (Friedlander's
+    // hysteresis), a fresh contact sticks.
+    const float Yh = 0.5f, between = 0.7f; // stick force 1.4 N < μs·Fn = 1.6 N
+    BowFriction sliding;
+    REQUIRE_FALSE (sliding.solve (3.0f, Yh, Fn).stuck);
+    const auto keep = sliding.solve (between, Yh, Fn);
+    BowFriction fresh;
+    const auto start = fresh.solve (between, Yh, Fn);
+    CHECK_FALSE (keep.stuck);
+    CHECK (start.stuck);
+
+    // No bow, no force.
+    BowFriction off;
+    r = off.solve (0.3f, Y, 0.0f);
+    CHECK (r.force == 0.0f);
+    CHECK (r.slip == Catch::Approx (0.3f));
+}
+
+TEST_CASE ("A bowed string settles into Helmholtz motion on every string", "[arco]")
+{
+    // One slip per period, sticking for about 1 − β of it (β = contact point / length).
+    EngineParams p;
+    for (int mat = 0; mat < 3; ++mat)
+    {
+        p.material = (MaterialId) mat;
+        for (int note : { 28, 36, 38, 43, 50, 55 })
+        {
+            for (float vel : { 0.3f, 0.8f })
+            {
+                INFO ("material " << mat << " note " << note << " velocity " << vel);
+                const auto r = bowNote (note, vel, p);
+                CHECK (r.slipsPerPeriod == Catch::Approx (1.0).margin (0.12));
+                CHECK (r.stuckFraction > 0.78);
+                CHECK (r.stuckFraction < 0.92);
+            }
+        }
+    }
+}
+
+TEST_CASE ("Bow force outside the Schelleng window leaves Helmholtz motion", "[arco]")
+{
+    EngineParams p;
+    // Too light on the E string: the bow slips twice per period (the "surface" sound).
+    p.bowPressure = 0.25f;
+    const auto light = bowNote (28, 0.8f, p);
+    CHECK (light.slipsPerPeriod > 1.6);
+    // Too heavy on the G string: the period doubles or worse (raucous), so fewer than one
+    // slip per nominal period.
+    p.bowPressure = 1.5f;
+    const auto heavy = bowNote (55, 0.8f, p);
+    CHECK (heavy.slipsPerPeriod < 0.8);
+}
+
+TEST_CASE ("Arco notes are in tune, sustain and stop when the bow lifts", "[arco]")
+{
+    EngineParams p;
+    p.articulation = Articulation::arco;
+    for (int note : { 33, 43, 50 })
+    {
+        INFO ("note " << note);
+        auto e = std::make_unique<BassEngine>();
+        e->prepare (kFs);
+        e->setParams (p);
+        e->noteOn (note, 0.7f);
+        std::vector<float> out ((size_t) (3.0 * kFs));
+        e->render (out.data(), (int) (2.0 * kFs));
+        const int s = e->stringOfNote (note);
+        CHECK (e->isStringBowed (s));
+        const float held = std::abs (e->hybridString (s).bridgeDrive()) + e->stringLevel (s);
+        e->noteOff (note);
+        e->render (out.data() + (size_t) (2.0 * kFs), (int) (1.0 * kFs));
+        CHECK_FALSE (e->isStringBowed (s));
+
+        // Pitch within 20 cents. Pressure flattens a bowed string a little; the amplitude of
+        // the Helmholtz motion stretches it and raises the pitch (tension modulation, as
+        // in the pizz glide on the E string), most on the open low strings.
+        const double f0 = midiToHz (note, 440.0);
+        const double period = test::estimatePeriod (out, (size_t) (1.2 * kFs), (size_t) (0.4 * kFs), kFs / f0);
+        const double cents = 1200.0 * std::log2 ((kFs / period) / f0);
+        CHECK (std::abs (cents) < 20.0);
+
+        // The bowed tone sustains: the last half second before the release within 2 dB of
+        // the one before it. After the release the string itself dies away (the open
+        // strings it set ringing sympathetically may go on longer).
+        const double a = rmsDb (out, (size_t) (1.0 * kFs), (size_t) (1.5 * kFs));
+        const double b = rmsDb (out, (size_t) (1.5 * kFs), (size_t) (2.0 * kFs));
+        const double tail = rmsDb (out, (size_t) (2.6 * kFs), (size_t) (3.0 * kFs));
+        CHECK (std::abs (a - b) < 2.0);
+        CHECK (tail < b - 12.0);
+        CHECK (e->stringLevel (s) < 0.01f * held);
+    }
+}
+
+TEST_CASE ("Strokes alternate, slurs keep the bow, expression shapes the level", "[arco]")
+{
+    EngineParams p;
+    p.articulation = Articulation::arco;
+    auto e = std::make_unique<BassEngine>();
+    e->prepare (kFs);
+    e->setParams (p);
+    std::vector<float> buf (4800);
+
+    e->noteOn (43, 0.7f); // G string open
+    e->render (buf.data(), (int) buf.size());
+    const float first = e->bowSpeed (3);
+    REQUIRE (std::abs (first) > 0.05f);
+
+    // A slur onto A2 on the same string: same bow, same direction, no new stroke.
+    e->noteOn (45, 0.7f);
+    e->noteOff (43);
+    e->render (buf.data(), (int) buf.size());
+    REQUIRE (e->stringOfNote (45) == 3);
+    CHECK (e->bowSpeed (3) * first > 0.0f);
+    CHECK (std::abs (e->bowSpeed (3)) > 0.8f * std::abs (first));
+
+    // A detached note: the bow changes direction.
+    e->noteOff (45);
+    e->noteOn (45, 0.7f);
+    e->render (buf.data(), (int) buf.size());
+    e->render (buf.data(), (int) buf.size());
+    CHECK (e->bowSpeed (3) * first < 0.0f);
+
+    // Expression (CC11) slows the bow and the note gets quieter.
+    std::vector<float> loud ((size_t) kFs), soft ((size_t) kFs);
+    e->render (loud.data(), (int) loud.size());
+    e->setBowExpression (0.2f);
+    e->render (soft.data(), (int) soft.size());
+    const double dbLoud = rmsDb (loud, loud.size() / 2, loud.size());
+    const double dbSoft = rmsDb (soft, soft.size() / 2, soft.size());
+    CHECK (dbSoft < dbLoud - 6.0);
+}
+
+TEST_CASE ("Arco keyswitch, a pizz on a bowed string, Eco fallback, block-size invariance", "[arco]")
+{
+    EngineParams p;
+    auto e = std::make_unique<BassEngine>();
+    e->prepare (kFs);
+    e->setParams (p);
+    e->noteOn (midimap::kArcoKey, 1.0f);
+    CHECK (e->currentArticulation() == Articulation::arco);
+    std::vector<float> buf (4800);
+    e->noteOn (40, 0.7f);
+    e->render (buf.data(), (int) buf.size());
+    const int s = e->stringOfNote (40);
+    CHECK (e->isStringBowed (s));
+    // A pizz note on the same string takes the bow off.
+    NoteOptions pizz;
+    pizz.articulation = (int) Articulation::pizz;
+    e->noteOn (40, 0.7f, pizz);
+    e->render (buf.data(), (int) buf.size());
+    CHECK_FALSE (e->isStringBowed (s));
+
+    // The Eco engine plucks arco notes instead.
+    p.mode = EngineMode::eco;
+    p.articulation = Articulation::arco;
+    e->setParams (p);
+    e->noteOn (45, 0.7f);
+    e->render (buf.data(), (int) buf.size());
+    double peak = 0.0;
+    for (float v : buf)
+        peak = std::max (peak, (double) std::abs (v));
+    CHECK (peak > 1.0e-3);
+
+    // Sample-accurate: the same arco phrase in blocks of 1 and 512 samples is identical.
+    auto render = [] (int block) {
+        EngineParams q;
+        q.articulation = Articulation::arco;
+        auto en = std::make_unique<BassEngine>();
+        en->prepare (kFs);
+        en->setParams (q);
+        std::vector<float> out (24000);
+        en->noteOn (36, 0.8f);
+        for (size_t i = 0; i < out.size(); i += (size_t) block)
+        {
+            if (i == 12288)
+                en->noteOn (38, 0.6f);
+            en->render (out.data() + i, (int) std::min ((size_t) block, out.size() - i));
+        }
+        return out;
+    };
+    CHECK (render (1) == render (512));
+}
+
+TEST_CASE ("Bowed attacks speak promptly", "[arco]")
+{
+    // Helmholtz motion within 0.5 s, and within 0.9 s on the open E and A strings (the
+    // slowest to speak, most at loud dynamics), with the default constant-acceleration
+    // stroke. Most notes settle within 0.25 s (docs/design/arco.md).
+    EngineParams p;
+    p.articulation = Articulation::arco;
+    for (int mat = 0; mat < 3; ++mat)
+    {
+        p.material = (MaterialId) mat;
+        for (int note : { 28, 33, 38, 43, 50 })
+        {
+            for (float vel : { 0.3f, 0.6f, 0.9f })
+            {
+                INFO ("material " << mat << " note " << note << " velocity " << vel);
+                auto e = std::make_unique<BassEngine>();
+                e->prepare (kFs);
+                e->setParams (p);
+                e->noteOn (note, vel);
+                const int s = e->stringOfNote (note);
+                const double start = note <= 33 ? 0.9 : 0.5, length = 0.25;
+                int slips = 0;
+                bool prev = true;
+                float y;
+                for (int i = 0; i < (int) ((start + length) * kFs); ++i)
+                {
+                    e->render (&y, 1);
+                    const bool st = e->hybridString (s).horizontal().bowStuck();
+                    if (i >= (int) (start * kFs))
+                        slips += prev && ! st ? 1 : 0;
+                    prev = st;
+                }
+                const double perPeriod = slips / (length * midiToHz (note, 440.0));
+                CHECK (perPeriod == Catch::Approx (1.0).margin (0.15));
+            }
+        }
+    }
+}

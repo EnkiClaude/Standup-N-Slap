@@ -33,8 +33,9 @@ Notes in this manual use scientific pitch, where middle C = C4 = MIDI 60. Some D
 | 6 | Bluegrass Thump | Synthetic strings, hybrid body, short and punchy. |
 | 7 | Studio Piezo + Mic | A clean blend of piezo and mic, for recording. |
 | 8 | Dark Ballad | Gut strings, soft attack, long sustain and slow vibrato. |
+| 9 | Arco Section | Bowed: steel strings on a carved body, mic at a distance, light vibrato. Shape the notes with CC11 (expression). |
 
-The presets are level-matched, so switching between them does not jump in volume. Presets are host programs: program change messages are *not* used for preset selection, because program change 0–4 selects the technique (see §4). Pick presets from the editor or from your host's program list.
+The presets are level-matched, so switching between them does not jump in volume. Presets are host programs: program change messages are *not* used for preset selection, because program change 0–5 selects the technique (see §4). Pick presets from the editor or from your host's program list.
 
 None of the presets is meant to copy a particular player or recording.
 
@@ -54,13 +55,13 @@ The knobs have short labels; the tables below give the full parameter names your
 
 ### 3.1 Play page
 
-On the left, a picture of the bass shows the four strings vibrating as you play. A dot marks where the left hand stops each string, a dashed line shows where the right hand plucks (**Pluck Position**), and the palm flashes on hand slaps.
+On the left, a picture of the bass shows the four strings vibrating as you play. A dot marks where the left hand stops each string, a dashed line shows where the right hand plucks (**Pluck Position**), and the palm flashes on hand slaps. With Arco, the line marks the bow's contact point, and while you bow the bow appears, moving along its length with each stroke.
 
 **Right hand**
 
 | Control | Range (default) | What it does |
 |---|---|---|
-| Technique | Pizz / Thumb / Slap / Snap / Ghost (Pizz) | How the strings are plucked. Also set by keyswitches C0–E0, CC32 and program change 0–4. See §5. |
+| Technique | Pizz / Thumb / Slap / Snap / Ghost / Arco (Pizz) | How the strings are played. Also set by keyswitches C0–E0 and G0 (Arco), CC32 and program change 0–5. See §5. |
 | Pluck Pos. | 15–60 cm from the bridge (40 cm) | Near the bridge is tight and bright; near the end of the fingerboard is round and fat. |
 | Off Board | 0–100 % (15 %) | How much of the pull goes away from the fingerboard rather than across it. More gives more fingerboard contact and buzz. |
 | Softness | 0.5–12 ms (1.2 ms) | How long the finger takes to release the string. Short is bright and hard; long is soft and dark. |
@@ -104,6 +105,17 @@ A generated slap is cancelled when the next note starts, or when you play a hand
 | Delay | 0–1 s (250 ms) | Time before the vibrato fades in after each note starts. |
 
 Vibrato is driven by the mod wheel, channel aftertouch, polyphonic aftertouch or MPE pressure.
+
+**Bow** (Arco; Standard engine)
+
+| Control | Range (default) | What it does |
+|---|---|---|
+| Bow Position | 3–30 cm from the bridge (12 cm) | Where the bow touches the open string. Near the bridge (sul ponticello) is bright, glassy and needs more pressure. Further away (sul tasto, past 17 cm over the fingerboard) is soft and flute-like. In high positions the bow moves closer to the bridge, as a player's does. |
+| Bow Pressure | 10–150 % (70 %) | Bow force, relative to the most a string can take and still sound cleanly at that speed and position (Schelleng's limit). About 50–100 % gives a clean tone at every dynamic. Lower gives a breathy, whistling "surface" sound; higher crunches and growls. |
+| Bow Attack | 20–500 ms (150 ms) | How long the bow takes to reach its speed at a medium velocity. Harder notes accelerate faster. Short attacks bite; long ones swell in. |
+| Rosin Noise | 0–100 % (25 %) | Grit and hiss from the rosin while the hair slides. |
+
+Velocity sets the bow speed (louder and faster), and **CC11 (expression)** or **CC2 (breath)** changes it while the note plays: use it for crescendos, swells and fades. Overlapping notes on the same string are slurred under one bow. Separate notes change bow direction, down then up.
 
 ### 3.2 Instrument page
 
@@ -208,13 +220,14 @@ Engineers usually record upright bass on two or more tracks, for example a mic a
 | Input | What it does |
 |---|---|
 | **E1 (28) … G4 (67)** | Notes. Notes started together become double stops on separate strings. |
-| **Overlapping notes** | Legato on one string: slide, hammer-on or pull-off (**Legato Style**). |
-| **C0 (12)** Pizz · **C#0 (13)** Thumb · **D0 (14)** Slap · **D#0 (15)** Snap · **E0 (16)** Ghost | Keyswitches for the technique of the following notes. CC32 (five equal bins) and program change 0–4 do the same. |
+| **Overlapping notes** | Legato on one string: slide, hammer-on or pull-off (**Legato Style**). With Arco, a slur under one bow. |
+| **C0 (12)** Pizz · **C#0 (13)** Thumb · **D0 (14)** Slap · **D#0 (15)** Snap · **E0 (16)** Ghost · **G0 (19)** Arco | Keyswitches for the technique of the following notes. CC32 (six equal bins: Pizz, Thumb, Slap, Snap, Ghost, Arco) and program change 0–5 do the same. |
 | **F0 (17)** held | Scoop: notes started while it is held slide up into pitch. |
 | **F#0 (18)** held | Fall-off: notes released while it is held slide down as they stop. |
 | **C6 / C#6 (84 / 85)** palm · **D6 / D#6 (86 / 87)** fingers · **E6 (88)** heel | Hand slaps on the strings (velocity = force). |
 | **Velocity below Ghost Below** | Pizz and thumb notes become ghost notes. |
 | **Mod wheel (CC1), aftertouch** | Vibrato amount. |
+| **CC11 (expression), CC2 (breath)** | Arco: bow speed (dynamics) while notes play. 127 = as the velocity says. |
 | **Pitch bend** | ± Pitch-Bend Range. |
 | **CC20** | Force the string: 0 = automatic, 1 = E, 2 = A, 3 = D, 4 = G. |
 | **CC64** | Sustain: note releases wait for the pedal. |
@@ -235,10 +248,17 @@ Engineers usually record upright bass on two or more tracks, for example a mic a
 | **Snap** | Pulled further and released harder (a Bartók pizzicato). | Louder and harder than slap, with a longer buzz. |
 | **Ghost** | Left hand lightly touching the string. | A pitch-less, percussive thud. |
 | **Hand slap** (C6–E6 or Slap Groove) | The palm or fingers hit the strings against the fingerboard. | The "chuck" between notes. It mutes the strings (Slap Mute). |
+| **Arco** | Bowed. The bow grips and releases the string once per cycle (Helmholtz motion), simulated from the rosin friction. | A sustained, singing tone that lasts as long as the note is held. Its colour follows Bow Position and Bow Pressure. Standard engine only: Eco plucks these notes. |
 
 **Rockabilly slap in two ways:**
 1. *Groove:* choose Slap and a Slap Groove (Double for the classic sound), then play only the notes. The groove follows the host tempo, even when transport is stopped.
 2. *By hand:* choose Slap, leave Slap Groove off, and play the slaps on C6–E6 between the notes. Alternate palm (C6) and fingers (D6) for the most natural result.
+
+**Arco:** load *Arco Section*, or choose Arco and play long notes.
+- Overlap notes on the same string to slur them; separate notes change bow direction.
+- Ride CC11 for dynamics, and add a little mod wheel for vibrato (it starts after Vibrato Delay).
+- For a harder attack, play with higher velocity or shorten Bow Attack. For a breathy pianissimo, lower Bow Pressure.
+- The open E speaks a little slower than the other strings, as on a real bass.
 
 **Walking jazz:** Pizz on steel strings with String Allocation set to *Stay in Position*, Legato Style *Auto*, and a little piezo under the mic. Use velocity: soft notes become ghost notes.
 
@@ -255,7 +275,7 @@ Engineers usually record upright bass on two or more tracks, for example a mic a
 
 ## 7. Known limitations
 
-- No bowing (arco) yet.
+- Arco is new. Low-string attacks at loud dynamics take up to about 0.7 s to settle into a clean tone (a real bass takes 0.05–0.2 s). There is no col legno, spiccato, tremolo or bowing in the Eco engine yet.
 - No natural harmonics, and no dedicated "hand slap only" articulation (use the C6–E6 keys).
 - Scoops are triggered by a held key (F0), not by the mod wheel.
 - The Slap Groove follows tempo changes at each note, not inside a beat.

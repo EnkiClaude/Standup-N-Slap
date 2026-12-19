@@ -22,6 +22,7 @@ INK = "#2b211b"
 ZONES = [  # (first, last, colour, label)
     (12, 16, "#e2a93b", "Technique keyswitches"),
     (17, 18, "#c4733a", "Scoop / Fall"),
+    (19, 19, "#e2a93b", "Arco keyswitch"),
     (28, 67, "#7fa36b", "Playing range E1 – G4"),
     (84, 88, "#b4524a", "Hand slaps"),
 ]
@@ -30,8 +31,9 @@ KEY_LABELS = {  # single keys, labelled with a callout
     67: "G4 (67)\ntop note",
 }
 GROUPS = [  # dense clusters, labelled with a bracket and an aligned list
-    (12, 18, "left", [("C0  (12)", "Pizz"), ("C#0 (13)", "Thumb"), ("D0  (14)", "Slap"), ("D#0 (15)", "Snap"),
-                      ("E0  (16)", "Ghost"), ("F0  (17)", "Scoop, hold"), ("F#0 (18)", "Fall, hold")]),
+    (12, 19, "left", [("C0  (12)", "Pizz"), ("C#0 (13)", "Thumb"), ("D0  (14)", "Slap"), ("D#0 (15)", "Snap"),
+                      ("E0  (16)", "Ghost"), ("F0  (17)", "Scoop, hold"), ("F#0 (18)", "Fall, hold"),
+                      ("G0  (19)", "Arco")]),
     (84, 88, "right", [("C6, C#6 (84, 85)", "Palm"), ("D6, D#6 (86, 87)", "Fingers"), ("E6      (88)", "Heel")]),
 ]
 
@@ -115,6 +117,7 @@ def main(out):
         ("Slap", "string snaps back onto the board: pitched click"),
         ("Snap", "pulled further, harder release, longer buzz"),
         ("Ghost", "muted, pitch-less thud"),
+        ("Arco", "bowed; overlap = slur, else bow change"),
         ("Low velocity", "pizz / thumb below Ghost Below become ghosts"),
         ("Overlap", "legato: slide, hammer-on or pull-off"),
         ("Together", "double stop on separate strings"),
@@ -124,10 +127,11 @@ def main(out):
 
     table(fig.add_axes([0.36, 0.05, 0.29, 0.46]), "Controllers", [
         ("CC1 / AT", "vibrato amount (mod wheel, aftertouch)"),
+        ("CC11 / CC2", "arco: bow speed (dynamics, swells)"),
         ("Pitch bend", "± Pitch-Bend Range (default 2 st)"),
         ("CC20", "force string: 0 auto, 1 E, 2 A, 3 D, 4 G"),
-        ("CC32", "technique: 5 equal bins, Pizz → Ghost"),
-        ("Prog. change", "0 Pizz, 1 Thumb, 2 Slap, 3 Snap, 4 Ghost"),
+        ("CC32", "technique: 6 equal bins, Pizz → Arco"),
+        ("Prog. change", "0 Pizz, 1 Thumb, 2 Slap, 3 Snap, 4 Ghost, 5 Arco"),
         ("CC64", "sustain: releases wait for the pedal"),
         ("CC74", "pluck position of next notes (up = bridge)"),
         ("CC120 / 123", "all sound off / all notes off"),

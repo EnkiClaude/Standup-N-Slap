@@ -58,6 +58,7 @@ public:
     {
         std::array<std::atomic<float>, ssn::kNumStrings> level {};     ///< bridge-drive peak hold, N
         std::array<std::atomic<float>, ssn::kNumStrings> semitones {}; ///< sounding position above the open string
+        std::array<std::atomic<float>, ssn::kNumStrings> bowSpeed {};  ///< signed bow speed (m/s), 0 = no bow
         std::atomic<uint32_t> handSlaps { 0 };
         std::atomic<float> cpuLoad { 0.0f };                           ///< processBlock time / block duration
     };

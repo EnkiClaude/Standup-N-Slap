@@ -34,7 +34,7 @@ The evidence and sources behind every number in this plan are in [`RESEARCH.md`]
 
 ### Non-goals (v1)
 
-- Orchestral arco realism. Arco is planned as phase 7, a stretch goal.
+- Orchestral arco realism. Arco was planned as phase 7, a stretch goal; a first version is in (below).
 - Electric bass.
 - A full sample library. Samples are used only as optional residual transients.
 - A Standalone application. The formats are VST3, AU and CLAP only.
@@ -538,7 +538,13 @@ Implementation notes: [`docs/design/body-pickups.md`](design/body-pickups.md).
 - [ ] **Acceptance, for the user:** beta testers (jazz and rockabilly bassists), DAW checks of VST3 / AU / CLAP. pluginval passes on Linux, and CI runs auval on macOS.
 
 ### Phase 7 — Stretch goals (post-v1)
-- Arco (Desvages-style friction bow), col legno, sul ponticello.
+- [x] **Arco** (`docs/design/arco.md`): a rosin-friction bow (hyperbolic curve, implicit stick–slip solution with Friedlander hysteresis) on the modal horizontal polarisation.
+  - Bow force is a fraction of Schelleng's limit, from the string's impedance, the bow speed and β. The contact point follows the stop towards the bridge.
+  - Constant-acceleration attacks. While the bow touches the string, a contact loss stands in for the hair's compliance and for torsion [est].
+  - Down/up strokes, slurs under one bow, bow changes, CC11/CC2 bow speed, keyswitch G0, a Bow panel and the bow drawn on the bass, and the *Arco Section* preset.
+  - Measured: Helmholtz motion for Bow Pressure 0.5–1.0 on every string and material; attacks settle in 0.25 s typically and 0.75 s at worst (the open E and A at ff). Four bowed strings take 2.3 % of one core.
+  - Not done: Eco-engine bowing, torsional modes and a thermal friction model, col legno, sul ponticello / sul tasto presets, spiccato, tremolo.
+- Col legno, sul ponticello, natural harmonics.
 - Neural residual generator (RTNeural) for skin and wood noises.
 - Parameter fitting from recordings ("make it sound like this bass"), using differentiable versions of the model.
 - AAX build. A 5-string with a low-C extension machine (mechanical "clack" of the extension gate).

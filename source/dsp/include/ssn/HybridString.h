@@ -36,6 +36,16 @@ public:
     /** Palm / external force on the vertical polarisation (see FdtdString). */
     void setExternalForce (float position, float width, float newtons) noexcept;
 
+    /** The bow on the horizontal polarisation (ModalString::setBowContact / setBow): contact
+        point (m from the bridge) and hair width (m), normal force (N, 0 = off the string),
+        signed bow velocity (m/s) and rosin noise. */
+    void setBow (float position, float width, float force, float velocity, float noise) noexcept
+    {
+        horiz.setBowContact (position, width);
+        horiz.setBow (force, velocity, noise);
+    }
+    bool isBowed() const noexcept { return horiz.isBowed(); }
+
     /** Left hand lifts / damps: adds decay of rate sigma (1/s); 0 removes it. */
     void setMute (float sigma) noexcept;
 

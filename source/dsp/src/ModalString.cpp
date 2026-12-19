@@ -83,6 +83,63 @@ void ModalString::configure (const StringSetup& s, bool isVertical) noexcept
         baseSin[(size_t) i] = std::sin (th);
     }
     updateCoefficients();
+    updateBowWeights();
+}
+
+void ModalString::setBowContact (float position, float width) noexcept
+{
+    const bool widthChanged = std::abs (width - bowWidth) > 1.0e-4f;
+    bowWidth = width;
+    bowPos = position;
+    if (widthChanged || std::abs (position - weightsPos) > 5.0e-4f)
+        updateBowWeights();
+}
+
+void ModalString::setBow (float normalForce, float velocity, float noise) noexcept
+{
+    if (normalForce > 0.0f && bowForce <= 0.0f)
+        friction.reset();
+    bowForce = std::max (normalForce, 0.0f);
+    if ((bowForce > 0.0f) != bowContact)
+    {
+        bowContact = bowForce > 0.0f;
+        updateCoefficients();
+    }
+    bowVel = velocity;
+    bowNoise = noise;
+    if (bowForce > 0.0f)
+    {
+        active = true;
+        quietSamples = 0;
+    }
+}
+
+void ModalString::updateBowWeights() noexcept
+{
+    // A force F at the bow moves mode m by Δ(q[n+1] − q[n]) = k² (2 / (ρ L)) φ_m F.
+    const float x = std::clamp (bowPos, 0.01f, 0.95f * length);
+    weightsPos = bowPos;
+    const float k = 1.0f / (float) sampleRate;
+    const float g = k * k * 2.0f / (setup.linearDensity() * length);
+    float sum = 0.0f;
+    for (int i = 0; i < numModes; ++i)
+    {
+        const float m = (float) (i + 1);
+        float w = std::sin (m * (float) kPi * x / length);
+        // Hann-shaped contact of the hair ribbon (as the finger in pluckModeCoefficient).
+        const float z = m * (float) kPi * bowWidth / (2.0f * length);
+        if (z > 1.0e-6f)
+        {
+            const float d = 1.0f - (z / (float) kPi) * (z / (float) kPi);
+            w *= std::abs (d) < 1.0e-4f ? 0.5f : std::sin (z) / (z * d);
+        }
+        bowW[(size_t) i] = w;
+        bowG[(size_t) i] = g * w;
+        sum += w * w;
+    }
+    for (int i = numModes; i < kMaxModes; ++i)
+        bowW[(size_t) i] = bowG[(size_t) i] = 0.0f;
+    admittance = invK * g * sum;
 }
 
 void ModalString::retune (float ratio) noexcept
@@ -128,7 +185,9 @@ void ModalString::updateCoefficients() noexcept
     const double k = 1.0 / sampleRate;
     for (int i = 0; i < numModes; ++i)
     {
-        const double sig = (double) sigma[(size_t) i] + muteSigma;
+        double sig = (double) sigma[(size_t) i] + muteSigma;
+        if (bowContact)
+            sig += kBowLoss * std::pow (modeFreq[(size_t) i] / 1000.0, (double) kBowLossExponent);
         const double w = 2.0 * kPi * modeFreq[(size_t) i];
         const double e = std::exp (-sig * k);
         decay[(size_t) i] = e;
@@ -140,7 +199,8 @@ void ModalString::updateCoefficients() noexcept
 
 float ModalString::getModeT60 (int m) const noexcept
 {
-    return 6.9078f / (sigma[(size_t) m] + muteSigma);
+    const float bow = bowContact ? kBowLoss * std::pow (modeFreq[(size_t) m] / 1000.0f, kBowLossExponent) : 0.0f;
+    return 6.9078f / (sigma[(size_t) m] + muteSigma + bow);
 }
 
 void ModalString::pluck (const PluckParams& p, float gainScale) noexcept
@@ -184,6 +244,11 @@ void ModalString::tick (float tensionFactor) noexcept
         out = {};
         return;
     }
+    if (bowForce > 0.0f)
+    {
+        tickBowed (tensionFactor);
+        return;
+    }
 
     float* __restrict qp = q.data();
     float* __restrict vp = v.data();
@@ -211,6 +276,7 @@ void ModalString::tick (float tensionFactor) noexcept
     out.bridge = bridge;
     out.pickup = pickup * invK;
     out.tension = tens;
+    out.bowVelocity = 0.0f;
 
     // Go idle once the string is ~120 dB below a 1 N bridge force for 50 ms.
     if (std::abs (bridge) < 1.0e-6f)
@@ -220,5 +286,62 @@ void ModalString::tick (float tensionFactor) noexcept
     }
     else
         quietSamples = 0;
+}
+SSN_HOT_CLONES
+void ModalString::tickBowed (float tensionFactor) noexcept
+{
+    float* __restrict qp = q.data();
+    float* __restrict vp = v.data();
+    const float* __restrict cap = ca.data();
+    const float* __restrict cbp = cb.data();
+    const float* __restrict tlp = tmLin.data();
+    const float* __restrict twp = tmW.data();
+    const float* __restrict bwp = bridgeW.data();
+    const float* __restrict pwp = pickW.data();
+    const float* __restrict wp = bowW.data();
+    const float* __restrict gp = bowG.data();
+    const int M = numModes;
+    tensionFactor = std::clamp (tensionFactor, 0.0f, kMaxTensionFactor);
+
+    // 1. Free step: where the string would go without the bow, and its velocity at the bow.
+    float vFree = 0.0f;
+    SSN_SIMD_REDUCE (vFree)
+    for (int i = 0; i < M; ++i)
+    {
+        const float vn = cap[i] * vp[i] + (cbp[i] - tlp[i] * tensionFactor) * qp[i];
+        vp[i] = vn;
+        vFree += wp[i] * vn;
+    }
+    vFree *= invK;
+
+    // 2. Friction, solved with the string's own response over this step.
+    float fn = bowForce;
+    if (bowNoise > 0.0f && ! friction.stuck)
+    {
+        noiseState = noiseState * 1664525u + 1013904223u;
+        const float white = (float) (noiseState >> 8) * (1.0f / 8388608.0f) - 1.0f;
+        fn *= 1.0f + bowNoise * white;
+    }
+    const auto r = friction.solve (vFree - bowVel, admittance, fn);
+    const float force = r.force;
+    out.bowVelocity = bowVel + r.slip;
+
+    // 3. Apply the force and finish the step.
+    float bridge = 0.0f, pickup = 0.0f, tens = 0.0f;
+    SSN_SIMD_REDUCE (bridge, pickup, tens)
+    for (int i = 0; i < M; ++i)
+    {
+        const float vn = vp[i] + gp[i] * force;
+        const float qn = qp[i] + vn;
+        pickup += pwp[i] * vn;
+        vp[i] = vn;
+        qp[i] = qn;
+        bridge += bwp[i] * qn;
+        tens += twp[i] * qn * qn;
+    }
+    out.bridge = bridge;
+    out.pickup = pickup * invK;
+    out.tension = tens;
+    quietSamples = 0;
 }
 } // namespace ssn

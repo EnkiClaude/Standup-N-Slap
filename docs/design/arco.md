@@ -1,0 +1,105 @@
+# Arco: the bowed string
+
+Status: Phase 7. Standard engine only. The Eco engine plucks arco notes.
+
+Code:
+- `ssn/BowFriction.h`: the friction law and its implicit solution.
+- `ModalString::setBow` / `tickBowed`: the bow on the string.
+- `BassEngine::startBow` / `updateBow`: strokes, slurs, bow changes and the bow lifting.
+
+Tests: `tests/test_Arco.cpp`.
+
+---
+
+## 1. What makes a bowed bass sound bowed
+
+- **Helmholtz motion.** A steadily bowed string settles into stick–slip with one slip per period. A single corner circulates on the string. The hair grips the string for about 1 − β of each period and slips for β of it, where β is the bow–bridge distance divided by the sounding length. The bridge force is a sawtooth, and its harmonic amplitudes fall as 1/n, with notches near multiples of 1/β (Helmholtz; Cremer, *The Physics of the Violin*).
+- **The Schelleng window.** At a given bow speed v and position β, Helmholtz motion exists only between a minimum and a maximum bow force (Schelleng 1973):
+  - F_max = 2 Z v / (β (μs − μd)), where Z = √(T μ) is the string's wave impedance.
+  - F_min ∝ Z² v / (β² R).
+  - Below the window the bow slips more than once per period (the "surface" or whistling sound). Above it the period stretches and the tone becomes raucous (crunch).
+- **Attacks (Guettler 2002).** Whether a stroke speaks promptly depends on the bow's acceleration against its force. Too little force for the acceleration gives multiple slipping; too much gives prolonged, creaky periods. Bass attacks take roughly 50–200 ms to settle (docs/RESEARCH.md §2.5).
+- **Rosin.** Friction depends on how fast the hair slides over the string. It falls from static μs ≈ 0.8 to dynamic μd ≈ 0.3 (Smith & Woodhouse 2000, fitted to rosin). Variations in the rosin layer give the hiss and grit of a real bow.
+- **Flattening.** At high bow force a bowed string sounds slightly flat (McIntyre & Woodhouse). A large Helmholtz amplitude also stretches the string and raises its pitch: the same tension modulation that makes a hard pizz on E glide down by 10–28 cents.
+
+## 2. Model
+
+### 2.1 Friction (BowFriction)
+
+μ(Δv) = μd + (μs − μd) · v0 / (v0 + |Δv|), with μs = 0.8, μd = 0.3 and v0 = 0.1 m/s (hyperbolic fit, Smith & Woodhouse 2000).
+
+The force is solved implicitly with the string. Over one sample, the string's velocity at the bow is v = v_free + Y·F:
+- v_free is the velocity it would have with no bow.
+- Y = k · 2/(ρL) · Σ φ_m² is its one-step admittance at the bow point (k = 1/fs, φ_m the mode shapes there).
+
+Sticking holds while the force it needs, −Δv_free / Y, stays within μs·Fn. Sliding is an exact quadratic in the slip speed. Where both solutions exist (the falling part of the curve), the previous state is kept (Friedlander's construction), which gives stick–slip its hysteresis. The solver costs a handful of flops and holds no state beyond the stick flag and the last slip direction.
+
+### 2.2 The bow on the string (ModalString)
+
+The bow drives the horizontal polarisation: it moves the string parallel to the top. That polarisation reaches the bridge through the existing coupling (HybridString::kHorizontalCoupling).
+
+Each sample runs two passes over the modes:
+1. Advance every mode without the bow, and collect the free velocity at the bow point, Σ φ_m Δq_m / k.
+2. Solve the friction, then add g_m·F to each mode, with g_m = k² · 2/(ρL) · φ_m.
+
+The mode weights φ_m are sin(mπx/L), multiplied by the same Hann-window factor the pluck uses for a finger. Here it represents the hair ribbon in contact (4 mm). They are recomputed when the contact point moves by more than 0.5 mm and at every configure, so slides and slurs keep them right.
+
+**Bow-contact loss.** While the hair touches the string, σ = 35 · (f / 1 kHz)^1.8 s⁻¹ is added to every mode. The hair's compliance and the torsional motion the bow excites take energy from the string's high modes; neither is modelled explicitly. [est]
+- Without this loss, steel strings (whose own high-frequency losses are low, fitted to pizz decays) stayed in multiple-slip regimes at every bow force tried. Gut and synthetic strings already have this much loss of their own.
+- 35 s⁻¹ at 1 kHz is about the least that lets steel settle into Helmholtz motion across the window. It changes the fundamental's decay by less than 1 %.
+- It switches off when the bow lifts, so a released note rings on with the string's own decay.
+
+**Rosin noise.** While sliding, the normal force is varied by ±(noise) with white noise (0.075 by default, i.e. ±7.5 %).
+
+### 2.3 Strokes (BassEngine)
+
+- **Bow speed.** kMinBowSpeed + (kMaxBowSpeed − kMinBowSpeed) · dyn · expression, from 0.04 to 0.4 m/s. dyn = 0.12 + 0.88 · velocity. Expression is CC11 or CC2, smoothed, default 1. [est: Schoonderwaldt measured 0.05–0.5 m/s for violin and viola; no bass data was found.]
+- **Bow force.** Bow Pressure × F_max (Schelleng), using the string's Z and β and the speed the stroke is heading for, so the bow presses before it moves. Because both window edges scale with v, a fixed fraction keeps every dynamic in the window. The force settles within 8 ms.
+- **Contact point.** Bow Position, moved towards the bridge in high positions: x = x0 · (L / L_open)^0.75. Players do this. Without it, β on high notes grew to 0.3, those notes went quiet and some went unstable. [est]
+- **Attack.** The bow presses, then accelerates at a constant rate. It reaches its target speed after Bow Attack × (1.6 − 1.2 · velocity) seconds (0.15 s at mezzo by default). Constant acceleration was chosen by measuring how long 84 notes (3 materials × 7 notes × 4 velocities) took to settle into Helmholtz motion:
+
+| Attack | Mean settle | Worst | Never settled |
+|---|---|---|---|
+| exponential approach (τ = 0.1 s), force for the instantaneous speed | 0.38 s | 1.5 s | 2 / 84 |
+| exponential approach, force for the target speed | 0.48 s | 2.9 s | ≥ 2 / 84 |
+| constant acceleration (0.15 s), force for the target speed | **0.22 s** | 0.75 s | 1 / 84 (synthetic G3 at ff: raucous) |
+
+  An exponential approach has its highest acceleration at the very start, while the force is still building. That is the condition Guettler found produces multiple slipping. Most notes now settle within 0.25 s. The open E and A at loud dynamics take 0.5–0.75 s, longer than the 50–200 ms of the literature. This is the main known shortfall.
+
+- **Strokes alternate** down and up. A new stroke on a string whose bow is still moving slows through zero and reverses: the audible bow change.
+- **Slurs.** A new note on a string whose bowed note is still held is a slur: the bow keeps going and only the stop moves. It is a slide or a jump, following Legato Style (Auto: a jump up to two semitones, a slide beyond).
+- **Release.** The bow lifts over about 30 ms (force and speed fall to zero), and the bow-contact loss goes. The stopping finger lifts as for any note (Release Decay). A pizz note on a bowed string takes the bow off at once.
+
+### 2.4 The playable window, measured
+
+Bow Pressure is a fraction of F_max. Helmholtz motion (one slip per period, stuck ≈ 1 − β) was measured over all four strings, three materials and two velocities:
+
+| Bow Pressure | Result |
+|---|---|
+| 0.25–0.45 | Double slips on the low strings (surface sound) |
+| 0.5–1.0 | Helmholtz motion everywhere |
+| 1.1–1.5 | Extra slips and period doubling (raucous), first on the high strings |
+
+The default is 0.7, near the geometric centre of the window. The measured upper edge, about 1.0–1.5 × F_max, agrees with Schelleng's estimate to within a factor of 1.5. That is a useful check of Z, μs − μd and β in the model.
+
+## 3. Checks (tests/test_Arco.cpp)
+
+- **Friction:** sticking cancels the free slip exactly; sliding lies on the curve; hysteresis in the overlap region; no force with the bow off.
+- **Helmholtz:** 1 ± 0.12 slips per period, stuck 0.78–0.92, for notes E1–G2 and D3/G3 on steel, synthetic and gut, at velocities 0.3 and 0.8.
+- **Schelleng:** at 0.25 the E string double-slips; at 1.5 the G string period-doubles.
+- **Pitch:** within 20 cents. Open A at mf is about +15 cents from tension modulation; stopped notes are within 1 cent.
+- **Sustain and release:** the level stays within 2 dB while bowed. After release the string itself falls by more than 40 dB; the open strings it set ringing may go on.
+- **Strokes:** directions alternate; slurs keep the bow and its direction; CC11 at 0.2 is more than 6 dB quieter.
+- **Attacks:** Helmholtz motion within 0.5 s, and within 0.9 s on the open E and A strings, for 45 cases.
+- **Other:** the G0 keyswitch; a pizz takes the bow off; Eco plucks arco notes; the result is identical in blocks of 1 and 512 samples.
+- Real-time safety (no allocation) and the soak test include arco.
+
+**CPU:** four strings bowed take 2.3 % of one core at 48 kHz, against 1.4 % for four plucked strings, on the CI-class machine.
+
+## 4. Not done yet
+
+- Bowing in the Eco engine (it needs the loop split at the bow point).
+- Explicit torsional modes and a thermal friction model (Woodhouse 2003). These would replace the bow-contact loss and might shorten the low-string attacks.
+- Col legno, sul ponticello / sul tasto presets, spiccato and ricochet (bounce), tremolo.
+- Bow position or pressure on MPE timbre (CC74 still sets the pluck position).
+- Steady arco notes sit on the body's resonances: C2 is about 15 dB louder than F2 because of the A0 air mode at 66 Hz. Real basses show this effect, but the body model was fitted to pizz averages, so its size is not checked.

@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 
+#include "ssn/BowFriction.h"
 #include "ssn/StringPhysics.h"
 
 #include <array>
+#include <cstdint>
 
 namespace ssn
 {
@@ -43,6 +45,27 @@ public:
     /** Scales existing vibration by p.retain and adds a pluck of p.amplitude × gainScale. */
     void pluck (const PluckParams& p, float gainScale) noexcept;
 
+    /** Where the bow touches: distance from the bridge (m) and hair-ribbon width (m). The
+        width smooths the contact like a finger does a pluck. Mode weights are recomputed
+        only when the contact moves by more than 0.5 mm (and at every configure). */
+    void setBowContact (float positionFromBridge, float width) noexcept;
+    /** Bow normal force (N; 0 = bow off the string), bow velocity (m/s, signed: down / up
+        bow) and rosin noise (relative fluctuation of the friction while sliding, 0..~0.3).
+        Can change every sample. */
+    void setBow (float normalForce, float velocity, float noise) noexcept;
+    bool isBowed() const noexcept { return bowForce > 0.0f; }
+    /** Loss added while the hair touches the string (its compliance and the torsional motion
+        it excites), σ = kBowLoss · (f / 1 kHz)^kBowLossExponent (1/s) [est: the least that
+        lets steel strings settle into clean Helmholtz motion; gut and synthetic strings
+        already have this much loss of their own]. Switched with the bow's contact. */
+    static constexpr float kBowLoss = 35.0f;
+    static constexpr float kBowLossExponent = 1.8f;
+    /** String velocity at the bow (m/s) and whether the hair held the string, last sample. */
+    float bowPointVelocity() const noexcept { return out.bowVelocity; }
+    bool bowStuck() const noexcept { return friction.stuck; }
+    /** One-step admittance of the string at the bow point (m/s per N). */
+    float bowAdmittance() const noexcept { return admittance; }
+
     /** Advances one sample. tensionFactor = ΔT/T (shared between polarisations). */
     void tick (float tensionFactor) noexcept;
 
@@ -66,6 +89,8 @@ public:
 
 private:
     void updateCoefficients() noexcept;
+    void updateBowWeights() noexcept;
+    void tickBowed (float tensionFactor) noexcept;
 
     alignas (32) std::array<float, kMaxModes> q {}, v {}, ca {}, cb {}, tmLin {}, tmW {},
                                                bridgeW {}, pickW {}, modeFreq {}, sigma {};
@@ -80,6 +105,14 @@ private:
     bool vertical = false, active = false;
     int quietSamples = 0;
 
-    struct Outputs { float bridge = 0.0f, pickup = 0.0f, tension = 0.0f; } out;
+    // Bow
+    alignas (32) std::array<float, kMaxModes> bowW {}, bowG {};
+    BowFriction friction;
+    float bowPos = 0.12f, bowWidth = 0.015f, bowForce = 0.0f, bowVel = 0.0f, bowNoise = 0.0f;
+    float admittance = 0.0f, weightsPos = -1.0f;
+    bool bowContact = false;
+    uint32_t noiseState = 0x1234567u;
+
+    struct Outputs { float bridge = 0.0f, pickup = 0.0f, tension = 0.0f, bowVelocity = 0.0f; } out;
 };
 } // namespace ssn

@@ -273,8 +273,16 @@ TEST_CASE ("MIDI mapping", "[performance][midi]")
         CHECK (f.p->getEngine().currentArticulation() == Articulation::snap);
         f.run ({ E::midi (0, 0xB0, 32, 10) }, 10);
         CHECK (f.p->getEngine().currentArticulation() == Articulation::pizz);
-        f.run ({ E::midi (0, 0xB0, 32, 127) }, 10);
+        f.run ({ E::midi (0, 0xB0, 32, 100) }, 10);
         CHECK (f.p->getEngine().currentArticulation() == Articulation::ghost);
+        f.run ({ E::midi (0, 0xB0, 32, 127) }, 10);
+        CHECK (f.p->getEngine().currentArticulation() == Articulation::arco);
+        f.run ({ E::midi (0, 0x90, 12, 100) }, 10);
+        CHECK (f.p->getEngine().currentArticulation() == Articulation::pizz);
+        f.run ({ E::midi (0, 0x90, 19, 100), E::midi (5, 0x80, 19, 0) }, 10); // G0: arco
+        CHECK (f.p->getEngine().currentArticulation() == Articulation::arco);
+        f.run ({ E::midi (0, 0x90, 17, 100), E::midi (5, 0x80, 17, 0) }, 10); // F0 stays the scoop key
+        CHECK (f.p->getEngine().currentArticulation() == Articulation::arco);
     }
     SECTION ("sustain pedal holds note-offs until it lifts")
     {

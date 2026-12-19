@@ -47,6 +47,7 @@ private:
     void drawBridgeAndTailpiece (juce::Graphics&, const Geometry&) const;
     void drawStrings (juce::Graphics&, const Geometry&);
     void drawHands (juce::Graphics&, const Geometry&);
+    void drawBow (juce::Graphics&, const Geometry&);
     void drawMic (juce::Graphics&, const Geometry&) const;
 
     StandupNSlapProcessor& processor;
@@ -56,7 +57,11 @@ private:
     std::atomic<float>* body = nullptr;
     std::atomic<float>* micPosition = nullptr;
     std::atomic<float>* micDistance = nullptr;
-    std::array<float, 4> level {}, semis {};
+    std::atomic<float>* bowPosition = nullptr;
+    std::atomic<float>* technique = nullptr;
+    std::array<float, 4> level {}, semis {}, bowSpeed {};
+    float bowTravel = 0.0f, bowShown = 0.0f; ///< bow position along its length (m), fade 0..1
+    int bowString = -1;
     float phase = 0.0f, slapFlash = 0.0f;
     uint32_t lastSlaps = 0;
 
