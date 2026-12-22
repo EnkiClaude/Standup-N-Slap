@@ -20,7 +20,7 @@ struct Setting
 };
 
 /** The test phrase that shows the preset off. */
-enum class Phrase { walking, slap, ballad, arco, lowArco };
+enum class Phrase { walking, slap, ballad, arco, lowArco, lowWalking };
 
 struct Preset
 {

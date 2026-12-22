@@ -112,6 +112,15 @@ std::vector<PerformanceEvent> phraseEvents (presets::Phrase phrase, double& seco
             seconds = 6.0;
             break;
         }
+        case presets::Phrase::lowWalking:
+        {
+            // A walking line in quarter notes at 120 BPM that dips to the low B and C#.
+            const int keys[] { 28, 26, 25, 23, 28, 31, 33, 35, 33, 26, 23, 24 };
+            for (int i = 0; i < 12; ++i)
+                note (0.5 * i, 0.45, keys[i], i % 4 == 0 ? 100 : 85);
+            seconds = 6.5;
+            break;
+        }
         case presets::Phrase::lowArco:
         {
             // Down to the extension's C1, a slur, a swell on the open A.
@@ -223,7 +232,7 @@ TEST_CASE ("Parameter table: IDs, order, ranges", "[params]")
 TEST_CASE ("Factory presets: valid settings, distinct sounds, golden renders", "[presets][golden]")
 {
     const auto bank = presets::factory();
-    REQUIRE (bank.size() == 10);
+    REQUIRE (bank.size() == 12);
     std::set<std::string_view> names;
     for (const auto& p : bank)
     {
