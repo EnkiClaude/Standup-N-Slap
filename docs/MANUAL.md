@@ -293,7 +293,7 @@ Engineers usually record upright bass on two or more tracks, for example a mic a
 
 - Bowed low strings go sharp at loud dynamics, as a real string does when it swings widely (the open E by up to about 60 cents at full velocity on steel strings). Lower velocity or CC11 keeps them closer to pitch.
 - Arco is new. Most notes settle into a clean tone within 0.25 s, but a few loud attacks on the open E and A take up to about 0.9 s (a real bass takes 0.05–0.2 s). Tremolo is rougher than sustained bowing, most on the E and A strings and above about 12 strokes per second.
-- The Eco engine bows with a simpler (waveguide) string. Sustained notes come close to the Standard engine, but attacks are less varied, and loud notes can sit a few cents off. Its col legno is a simpler strike, its harmonics are a soft, pure pluck at the harmonic's pitch (no touching finger), and it has no pitch expression.
+- The Eco engine bows with a simpler (waveguide) string. Sustained notes come close to the Standard engine, but attacks are less varied, and loud notes can sit a few cents off. Its col legno is a simpler strike, its harmonics are a soft, pure pluck at the harmonic's pitch (no touching finger), and it has no pitch expression. Changes to Bow Position and the Eco string settings reach a bowed note from the next note (moving the bow on a held Eco note would click).
 - Harmonics use the octave, 3rd, 4th, 5th, 6th and 8th partials (the 5th is 14 cents flat, as on a real string); the 7th is left out. A bowed 6th or 8th partial is quieter than the lower ones.
 - No dedicated "hand slap only" articulation (use the C6–E6 keys).
 - Scoops are triggered by a held key (F0), not by the mod wheel.

@@ -459,7 +459,13 @@ private:
     int gateStop = 0;
     /** Samples until the harmonic touch lifts (> 0), −1 while the note is held (bowed), 0 none. */
     std::array<float, kNumStrings> noteStiffness { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f }; ///< the note's contact-stiffness variation
+    /** Samples until a plucked harmonic's touch lifts; kTouchSustained while a bowed harmonic is
+        held, kTouchUntilBowLeaves after its note-off until the bow has left the string. */
     std::array<int, kNumStrings> touchHold {};
+    static constexpr int kTouchSustained = -1, kTouchUntilBowLeaves = -2;
+    std::array<bool, kNumStrings> harmonicHeld {}; ///< the held note is a harmonic (the string is open)
+    int64_t lastStrokeAt = -1;                      ///< when the last bow stroke started (samples)
+    int lastStrokeString = -1;
     /** A hand rests on the string (hand slap, all notes off): no sympathetic ringing until the next pluck. */
     std::array<bool, kNumStrings> handMuted {};
     BodyModel body;

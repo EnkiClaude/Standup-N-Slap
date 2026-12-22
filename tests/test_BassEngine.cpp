@@ -428,3 +428,86 @@ TEST_CASE ("Review fixes: re-prepare, slides, overlapping techniques, falls", "[
         CHECK (lowest > -0.5f);
     }
 }
+
+TEST_CASE ("Engine review fixes (2): double stops, slaps before plucks, harmonics", "[engine][review]")
+{
+    const double fs = 48000.0;
+    auto peakOf = [] (BassEngine& e, double seconds, double fsr) {
+        std::vector<float> out ((size_t) (seconds * fsr));
+        e.render (out.data(), (int) out.size());
+        float m = 0.0f;
+        for (float v : out)
+            m = std::max (m, std::abs (v));
+        return m;
+    };
+    SECTION ("a bowed double stop is one stroke: both strings move the same way")
+    {
+        auto e = std::make_unique<BassEngine>();
+        e->prepare (fs);
+        EngineParams p;
+        p.articulation = Articulation::arco;
+        e->setParams (p);
+        for (int stroke = 0; stroke < 3; ++stroke)
+        {
+            e->noteOn (28, 0.6f);
+            e->noteOn (33, 0.6f);
+            peakOf (*e, 0.3, fs);
+            const int a = e->stringOfNote (28), b = e->stringOfNote (33);
+            CAPTURE (stroke);
+            CHECK (e->bowSpeed (a) * e->bowSpeed (b) > 0.0f);
+            e->noteOff (28);
+            e->noteOff (33);
+            peakOf (*e, 0.2, fs);
+        }
+    }
+    SECTION ("a note plucked just after a hand slap is not muted by it")
+    {
+        auto pluck = [&] (bool slap) {
+            auto e = std::make_unique<BassEngine>();
+            e->prepare (fs);
+            e->setParams (EngineParams {});
+            if (slap)
+            {
+                e->handSlap (HandPart::palm, 0.8f);
+                peakOf (*e, 0.005, fs);
+            }
+            e->noteOn (45, 0.8f);
+            const int str = e->stringOfNote (45);
+            peakOf (*e, 0.3, fs);
+            // The plucked string's own drive 0.3–0.4 s after the pluck (the others are muted
+            // by the slap, so the mix would differ anyway).
+            float m = 0.0f, y;
+            for (int i = 0; i < (int) (0.1 * fs); ++i)
+            {
+                e->render (&y, 1);
+                m = std::max (m, std::abs (e->hybridString (str).bridgeDrive()));
+            }
+            return m;
+        };
+        CHECK (pluck (true) > 0.5f * pluck (false));
+    }
+    SECTION ("a note after a harmonic held past its touch is a fresh pluck, not a pull-off")
+    {
+        auto run = [&] (bool afterHarmonic) {
+            auto e = std::make_unique<BassEngine>();
+            e->prepare (fs);
+            EngineParams p;
+            p.legatoStyle = LegatoStyle::hammer;
+            e->setParams (p);
+            if (afterHarmonic)
+            {
+                NoteOptions h;
+                h.harmonic = true;
+                h.forcedString = 0;
+                e->noteOn (40, 0.8f, h);
+                peakOf (*e, 0.5, fs); // the touch lifts after 0.3 s
+                REQUIRE_FALSE (e->isStringTouched (0));
+            }
+            NoteOptions o;
+            o.forcedString = 0;
+            e->noteOn (38, 0.8f, o);
+            return peakOf (*e, 0.05, fs);
+        };
+        CHECK (run (true) > 0.7f * run (false));
+    }
+}

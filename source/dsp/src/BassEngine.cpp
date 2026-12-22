@@ -67,6 +67,9 @@ void BassEngine::reset() noexcept
     for (auto& b : bows)
         b = {};
     touchHold.fill (0);
+    harmonicHeld.fill (false);
+    lastStrokeAt = -1;
+    lastStrokeString = -1;
     gateStop = 0;
     for (auto& s : hybrid)
         s.setTouch (0.5f, kTouchWidth, 0.0f);
@@ -376,7 +379,8 @@ void BassEngine::noteOn (int midiNote, float velocity, const NoteOptions& option
     setup.contactStiffnessScale *= options.variation.stiffness;
     noteStiffness[si] = options.variation.stiffness;
     // A note after a harmonic is a fresh note: the finger only touched, it stopped nothing.
-    const bool afterHarmonic = touchHold[si] != 0;
+    const bool afterHarmonic = touchHold[si] != 0 || harmonicHeld[si];
+    harmonicHeld[si] = harmonic; // still a harmonic once its touch has lifted: the string is open
     if (! harmonic && touchHold[si] != 0)
     {
         touchHold[si] = 0;
@@ -392,7 +396,12 @@ void BassEngine::noteOn (int midiNote, float velocity, const NoteOptions& option
                       && muteSigma[si] == 0.0f;
     if ((art == Articulation::arco || art == Articulation::tremolo) && held && bows[si].held && slurFits (bows[si], art))
     {
-        // Slur: the bow keeps going, only the left hand moves.
+        // Slur: the bow keeps going, only the left hand moves. The new note has to catch
+        // again, so the bow's weight comes back until it does.
+        auto& b = bows[si];
+        b.ease = 1.0f;
+        b.wasStuck = true;
+        b.sinceSlip = b.steadySlips = 0;
         heldNote[si] = midiNote;
         heldSince[si] = now;
         e.scoop = e.scoopStep = 0.0f;
@@ -451,9 +460,15 @@ void BassEngine::noteOn (int midiNote, float velocity, const NoteOptions& option
         const float x = stopped * (1.0f - 1.0f / (float) hp.partial);
         const bool sustained = art == Articulation::arco || art == Articulation::tremolo;
         str.setTouch (x, kTouchWidth, (sustained ? kTouchResistanceBowed : kTouchResistance) * m.tension[si] / c);
-        touchHold[si] = sustained ? -1 : std::max (1, (int) (kTouchHold * sampleRate));
+        touchHold[si] = sustained ? kTouchSustained : std::max (1, (int) (kTouchHold * sampleRate));
     }
 
+    // A hand slap still under way on this string stops: its hand would mute the new note.
+    if (pulses[si].active)
+    {
+        pulses[si] = {};
+        str.setExternalForce (0.3f, 0.08f, 0.0f);
+    }
     if (isBowed (art))
     {
         muteSigma[si] = 0.0f;
@@ -626,7 +641,14 @@ void BassEngine::startBow (size_t s, float velocity, Articulation art) noexcept
     // A new stroke: the bow changes direction (down, up, down …). If it is still moving the
     // other way it slows through zero first, which is the audible bow change.
     auto& b = bows[s];
-    bowDir = -bowDir;
+    // One bow draws a double stop: strings that start within the chord window share the
+    // stroke's direction.
+    const bool chord = lastStrokeAt >= 0 && now - lastStrokeAt <= (int64_t) (params.chordWindow * sampleRate)
+                       && lastStrokeString != (int) s;
+    if (! chord)
+        bowDir = -bowDir;
+    lastStrokeAt = now;
+    lastStrokeString = (int) s;
     b.held = true;
     b.dir = bowDir;
     b.dyn = 0.12f + 0.88f * velocity;
@@ -712,7 +734,8 @@ void BassEngine::updateBow (size_t s) noexcept
         float step = std::max (std::abs (target), kMinBowSpeed) * b.accel;
         if (! ecoMode && b.flipPeriod == 0) // not for tremolo: its strokes are too short
         {
-            const float f = (float) midiToHz (kOpenStringMidi[s], params.a4Hz) * std::exp2 (str.soundingSemitones() / 12.0f);
+            const float f = (float) midiToHz (kOpenStringMidi[s], params.a4Hz) * std::exp2 (str.soundingSemitones() / 12.0f)
+                            * (float) b.partial; // a harmonic speaks at its own pitch
             step *= std::clamp (f / kAttackRefHz, 0.25f, 1.0f);
         }
         b.speed += std::clamp (target - b.speed, -step, step);
@@ -759,6 +782,11 @@ void BassEngine::updateBow (size_t s) noexcept
     if (! b.held && b.force < 0.01f)
     {
         b.force = 0.0f;
+        if (touchHold[s] == kTouchUntilBowLeaves)
+        {
+            touchHold[s] = 0;
+            str.setTouch (0.5f, kTouchWidth, 0.0f);
+        }
         if (! b.airborne())
             b.speed = 0.0f;
     }
@@ -825,6 +853,9 @@ void BassEngine::handSlap (HandPart part, float velocity) noexcept
     {
         if ((int) si == kLowBString && ! params.fiveString)
             continue; // no low B fitted: nothing there to slap
+        // A free, quiet string is open (the finger left it), whatever note it last played.
+        if (heldNote[si] < 0 && ! hybrid[si].isActive())
+            hybrid[si].setStop (makeSetup ((int) si, kOpenStringMidi[si]), 0.0f);
         auto& p = pulses[si];
         p.active = true;
         p.pos = 0;
@@ -876,7 +907,10 @@ void BassEngine::noteOff (int midiNote, bool fall) noexcept
         heldNote[s] = -1;
         bows[s].held = false;
         cancelBounces (bows[s]);
-        if (touchHold[s] != 0)
+        harmonicHeld[s] = false;
+        if (touchHold[s] == kTouchSustained && bows[s].force > 0.0f && params.mode == EngineMode::standard)
+            touchHold[s] = kTouchUntilBowLeaves; // a bowed harmonic: the finger stays while the bow lifts
+        else if (touchHold[s] != 0)
         {
             touchHold[s] = 0;
             hybrid[s].setTouch (0.5f, kTouchWidth, 0.0f);
@@ -916,6 +950,7 @@ void BassEngine::allNotesOff() noexcept
         bows[s].held = false;
         cancelBounces (bows[s]);
         touchHold[s] = 0;
+        harmonicHeld[s] = false;
         hybrid[s].setTouch (0.5f, kTouchWidth, 0.0f);
         expr[s].falling = false;
         expr[s].restIn = -1;

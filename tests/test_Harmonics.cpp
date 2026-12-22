@@ -183,6 +183,10 @@ TEST_CASE ("Harmonics: G#0 held, the parameter, and the touch lifting", "[harmon
     eng.render (out.data(), (int) out.size());
     CHECK (eng.isStringTouched (0));
     eng.noteOff (40);
+    // The finger stays while the bow lifts (without it the bow would sound the fundamental),
+    // then leaves.
+    CHECK (eng.isStringTouched (0));
+    eng.render (out.data(), (int) out.size());
     CHECK_FALSE (eng.isStringTouched (0));
     // An ordinary note on a touched string lifts the touch.
     p.harmonics = false;
