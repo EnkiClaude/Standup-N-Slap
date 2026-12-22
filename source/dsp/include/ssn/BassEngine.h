@@ -424,6 +424,7 @@ private:
         bool wasStuck = true;        ///< the bow stuck to the string on the last sample
         int sinceSlip = 0;           ///< samples since the last slip
         int steadySlips = 0;         ///< consecutive slips one period apart (Helmholtz motion)
+        float period = 0.0f;         ///< of the note at the last slip (samples)
         int bouncesLeft = 0;         ///< ricochet: bounces still to come
         int bounceIn = 0;            ///< ricochet: samples in the air until the next bounce
         float bounceGap = 0.0f;      ///< ricochet: the current time in the air (s)
@@ -464,8 +465,8 @@ private:
     std::array<int, kNumStrings> touchHold {};
     static constexpr int kTouchSustained = -1, kTouchUntilBowLeaves = -2;
     std::array<bool, kNumStrings> harmonicHeld {}; ///< the held note is a harmonic (the string is open)
-    int64_t lastStrokeAt = -1;                      ///< when the last bow stroke started (samples)
-    int lastStrokeString = -1;
+    int64_t strokeStartedAt = -1;                   ///< when the current bow stroke started (samples)
+    unsigned strokeStrings = 0;                     ///< strings bowed in it (bit per string)
     /** A hand rests on the string (hand slap, all notes off): no sympathetic ringing until the next pluck. */
     std::array<bool, kNumStrings> handMuted {};
     BodyModel body;

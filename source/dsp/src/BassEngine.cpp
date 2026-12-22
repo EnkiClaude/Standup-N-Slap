@@ -68,8 +68,8 @@ void BassEngine::reset() noexcept
         b = {};
     touchHold.fill (0);
     harmonicHeld.fill (false);
-    lastStrokeAt = -1;
-    lastStrokeString = -1;
+    strokeStartedAt = -1;
+    strokeStrings = 0;
     gateStop = 0;
     for (auto& s : hybrid)
         s.setTouch (0.5f, kTouchWidth, 0.0f);
@@ -402,6 +402,7 @@ void BassEngine::noteOn (int midiNote, float velocity, const NoteOptions& option
         b.ease = 1.0f;
         b.wasStuck = true;
         b.sinceSlip = b.steadySlips = 0;
+        b.period = 0.0f;
         heldNote[si] = midiNote;
         heldSince[si] = now;
         e.scoop = e.scoopStep = 0.0f;
@@ -642,13 +643,19 @@ void BassEngine::startBow (size_t s, float velocity, Articulation art) noexcept
     // other way it slows through zero first, which is the audible bow change.
     auto& b = bows[s];
     // One bow draws a double stop: strings that start within the chord window share the
-    // stroke's direction.
-    const bool chord = lastStrokeAt >= 0 && now - lastStrokeAt <= (int64_t) (params.chordWindow * sampleRate)
-                       && lastStrokeString != (int) s;
-    if (! chord)
+    // stroke's direction; a string already in this stroke, or a note after the window, is a
+    // new stroke.
+    const unsigned bit = 1u << s;
+    const bool chord = strokeStartedAt >= 0 && now - strokeStartedAt <= (int64_t) (params.chordWindow * sampleRate)
+                       && (strokeStrings & bit) == 0;
+    if (chord)
+        strokeStrings |= bit;
+    else
+    {
         bowDir = -bowDir;
-    lastStrokeAt = now;
-    lastStrokeString = (int) s;
+        strokeStartedAt = now;
+        strokeStrings = bit;
+    }
     b.held = true;
     b.dir = bowDir;
     b.dyn = 0.12f + 0.88f * velocity;
@@ -659,6 +666,7 @@ void BassEngine::startBow (size_t s, float velocity, Articulation art) noexcept
     b.ease = 1.0f;
     b.wasStuck = true;
     b.sinceSlip = b.steadySlips = 0;
+    b.period = 0.0f;
     b.speedScale = 1.0f;
     b.quickLift = false;
     // The bow presses, then draws with constant acceleration (Guettler's attacks); harder
@@ -767,13 +775,16 @@ void BassEngine::updateBow (size_t s) noexcept
             if (b.wasStuck && ! stuck)
             {
                 const float f = (float) midiToHz (kOpenStringMidi[s] + str.soundingSemitones(), params.a4Hz) * (float) b.partial;
-                const float period = (float) sampleRate / f;
-                b.steadySlips = std::abs ((float) b.sinceSlip - period) < kSteadySlipTolerance * period ? b.steadySlips + 1 : 0;
+                b.period = (float) sampleRate / f;
+                b.steadySlips = std::abs ((float) b.sinceSlip - b.period) < kSteadySlipTolerance * b.period ? b.steadySlips + 1 : 0;
                 b.sinceSlip = 0;
             }
+            else if (b.period > 0.0f && (float) b.sinceSlip > (1.0f + kSteadySlipTolerance) * b.period)
+                b.steadySlips = 0; // no slip when one was due: the motion has broken down
             b.wasStuck = stuck;
-            if (b.steadySlips >= kSteadySlips && std::abs (b.speed - target) < 0.05f * std::abs (target))
-                b.ease += easeCoef * (kSustainEase - b.ease);
+            // Lighter once Helmholtz motion holds; full weight again if it breaks down.
+            const bool steady = b.steadySlips >= kSteadySlips && std::abs (b.speed - target) < 0.05f * std::abs (target);
+            b.ease += easeCoef * ((steady ? kSustainEase : 1.0f) - b.ease);
         }
         forceTarget = pressure * b.ease * fMax;
     }
@@ -853,9 +864,16 @@ void BassEngine::handSlap (HandPart part, float velocity) noexcept
     {
         if ((int) si == kLowBString && ! params.fiveString)
             continue; // no low B fitted: nothing there to slap
-        // A free, quiet string is open (the finger left it), whatever note it last played.
+        // A free, quiet string is open (the finger left it), whatever note it last played; on
+        // the E string, at the extension's stop if its machine still holds one.
         if (heldNote[si] < 0 && ! hybrid[si].isActive())
-            hybrid[si].setStop (makeSetup ((int) si, kOpenStringMidi[si]), 0.0f);
+        {
+            const bool gate = si == 0 && params.lowExtension && ! params.fiveString;
+            hybrid[si].setStop (makeSetup ((int) si, kOpenStringMidi[si] + (gate ? gateStop : 0)), 0.0f);
+            auto& e = expr[si];
+            e.slidePos = stopFromNut (hybrid[si].soundingSemitones()); // not a slide: no squeak
+            e.slideSpeed = 0.0f;
+        }
         auto& p = pulses[si];
         p.active = true;
         p.pos = 0;

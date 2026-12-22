@@ -460,6 +460,25 @@ TEST_CASE ("Engine review fixes (2): double stops, slaps before plucks, harmonic
             peakOf (*e, 0.2, fs);
         }
     }
+    SECTION ("a string bowed again within the chord window is a new stroke")
+    {
+        auto e = std::make_unique<BassEngine>();
+        e->prepare (fs);
+        EngineParams p;
+        p.articulation = Articulation::arco;
+        e->setParams (p);
+        NoteOptions a, b;
+        a.forcedString = 1;
+        b.forcedString = 2;
+        e->noteOn (33, 0.6f, a);
+        peakOf (*e, 0.010, fs);
+        e->noteOn (38, 0.6f, b); // a double stop with the first
+        peakOf (*e, 0.010, fs);
+        e->noteOff (33);
+        e->noteOn (35, 0.6f, a); // string 1 again: the bow changes direction
+        peakOf (*e, 0.3, fs);
+        CHECK (e->bowSpeed (1) * e->bowSpeed (2) < 0.0f);
+    }
     SECTION ("a note plucked just after a hand slap is not muted by it")
     {
         auto pluck = [&] (bool slap) {
