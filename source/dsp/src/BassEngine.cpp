@@ -334,8 +334,15 @@ void BassEngine::noteOn (int midiNote, float velocity, const NoteOptions& option
             ecoBowed[si].release (0.03f);
         }
         // Harder plucks: louder, and a narrower effective contact (brighter attack).
-        const float amplitude = 0.1f + 0.9f * std::pow (velocity, 1.5f);
-        const float widthScale = 1.4f - 0.8f * velocity;
+        float amplitude = 0.1f + 0.9f * std::pow (velocity, 1.5f);
+        float widthScale = 1.4f - 0.8f * velocity;
+        if (ecoArt == Articulation::colLegno)
+        {
+            // Col legno: the stick strikes the string, a small, narrow kick, and its click.
+            amplitude *= kEcoStickAmplitude;
+            widthScale = kEcoStickWidth;
+            bursts.trigger (kStickClick, kStickLevel * (0.3f + 0.7f * velocity));
+        }
         eco[si].pluck ((float) midiToHz (midiNote, params.a4Hz), amplitude, widthScale);
         heldNote[si] = midiNote;
         heldSince[si] = now;
@@ -868,7 +875,7 @@ void BassEngine::render (float* out, int numSamples, const StemOutputs& stemOut)
                     updateBow (s);
                 bowed += ecoBowed[s].processSample();
             }
-            sum = sum * 0.5f + bowed * kEcoBowGain;
+            sum = sum * 0.5f + bowed * kEcoBowGain + kEcoBurstGain * bursts.process();
             out[i] = Preamp::ceiling (preamp.process (sum) * g);
             if (stemOut.mic != nullptr)
                 stemOut.mic[i] = Preamp::ceiling (sum * g);

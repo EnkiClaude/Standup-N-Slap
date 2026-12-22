@@ -489,3 +489,27 @@ TEST_CASE ("Eco engine: the waveguide bowed string", "[arco][eco]")
         CHECK (rmsDb (bowed, 60000, 72000) < held - 30.0);             // stops after release
     }
 }
+
+TEST_CASE ("Eco engine: col legno is a quiet strike, not a pluck", "[arco][eco]")
+{
+    for (int note : { 33, 50 })
+    {
+        CAPTURE (note);
+        double level[2];
+        for (int k = 0; k < 2; ++k)
+        {
+            auto e = std::make_unique<BassEngine>();
+            e->prepare (kFs);
+            EngineParams p;
+            p.mode = EngineMode::eco;
+            p.articulation = k == 0 ? Articulation::pizz : Articulation::colLegno;
+            e->setParams (p);
+            e->noteOn (note, 0.8f);
+            std::vector<float> out (4800);
+            e->render (out.data(), (int) out.size());
+            level[k] = rmsDb (out, 0, out.size());
+        }
+        CHECK (level[1] < level[0] - 6.0);
+        CHECK (level[1] > level[0] - 25.0);
+    }
+}
