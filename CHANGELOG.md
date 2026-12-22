@@ -15,6 +15,7 @@ All notable changes are listed here. Versions follow [semantic versioning](https
 - **Spiccato, Tremolo and Col legno** techniques (keyswitches A0, A#0, B0; program change 6–8). Spiccato is a short bounced stroke after which the string rings on; Tremolo changes bow direction at **Tremolo Rate**; Col legno strikes the string with the stick at the bow's contact point.
 - **String Age:** from a played-in set (0 %) to old, dead strings (100 %): the highs fade first, the sustain is shorter and the polarisations beat a little. Both engines.
 - Arco: low notes start the bow more slowly (below 60 Hz) and the bow-contact loss is a little higher, so the open E and A settle into a clean tone sooner (mean 0.21 s instead of 0.32 s) and the steel E no longer gets stuck in a rough regime at some velocities.
+- Arco tremolo: faster reversals, full stroke speed and a little more pressure; about twice as much clean tone as before (42 % of the time instead of 24 %).
 - Fixed: hand slaps struck the low B string even when it was not fitted.
 - **Five Strings:** an optional fifth string tuned to B0, below the E. The usual strings keep their notes, MIDI channels and CC20 values; the B is string 5 (channel 5, CC20 = 5). Col legno is also on B-1 (11), the only col legno key with five strings, since B0 is then a note.
 - New presets: **Orchestral Low C** (bowed, with the extension), **Dead Gut Slap** (old gut strings) and **Five-String Walking**.

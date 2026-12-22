@@ -636,7 +636,7 @@ void BassEngine::updateBow (size_t s) noexcept
         // Low notes (Standard engine): a slower start, in proportion to the pitch below
         // kAttackRefHz. The Eco waveguide settled worse with it.
         float step = std::max (std::abs (target), kMinBowSpeed) * b.accel;
-        if (! ecoMode)
+        if (! ecoMode && b.flipPeriod == 0) // not for tremolo: its strokes are too short
         {
             const float f = (float) midiToHz (kOpenStringMidi[s], params.a4Hz) * std::exp2 (str.soundingSemitones() / 12.0f);
             step *= std::clamp (f / kAttackRefHz, 0.25f, 1.0f);
@@ -658,7 +658,8 @@ void BassEngine::updateBow (size_t s) noexcept
         b.beta = std::clamp (contact * (float) b.partial / (kScaleLength * lengthRatio), 0.02f, 0.5f);
         const float fMax = 2.0f * b.impedance * std::abs (target)
                            / (b.beta * (BowFriction::kMuStatic - BowFriction::kMuDynamic));
-        forceTarget = params.bowPressure * fMax;
+        const float pressure = b.flipPeriod > 0 ? std::min (1.0f, params.bowPressure * kTremoloPressure) : params.bowPressure;
+        forceTarget = pressure * fMax;
     }
     b.force += (b.held || b.quickLift ? bowForceCoef : bowLiftCoef) * (forceTarget - b.force);
     if (! b.held && b.force < 0.01f)

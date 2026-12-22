@@ -314,8 +314,13 @@ public:
     static constexpr float kSpiccatoAttack = 0.012f;
     static constexpr float kSpiccatoLongest = 0.14f, kSpiccatoShortest = 0.06f;
     /** Tremolo: attack of each stroke (s) and its speed relative to a sustained stroke. */
-    static constexpr float kTremoloAttack = 0.01f;
-    static constexpr float kTremoloSpeed = 0.6f;
+    /** Tremolo strokes: a quick reversal, the full stroke speed and 1.2 × the bow pressure
+        (at most Schelleng's maximum), and no slow start on low notes. Over 5 notes × 3
+        materials × 2 velocities × 4 rates the time in clean Helmholtz motion went from 24 %
+        to 42 % against 0.01 s, 0.6 × and 1 × (docs/design/arco.md §3a). */
+    static constexpr float kTremoloAttack = 0.005f;
+    static constexpr float kTremoloSpeed = 1.0f;
+    static constexpr float kTremoloPressure = 1.2f;
     /** Col legno battuto: the stick (m wide) hits the string with a half-sine force
         (s; N at velocity 0 … 1) at the bow's contact point [est]. */
     static constexpr float kStickWidth = 0.008f;
