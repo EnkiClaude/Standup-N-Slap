@@ -7,6 +7,7 @@
 #include "TestUtils.h"
 #include "ssn/BassEngine.h"
 #include "ssn/BowFriction.h"
+#include "ssn/BowedWaveguide.h"
 #include "ssn/Performer.h"
 
 #include <cmath>
@@ -215,7 +216,7 @@ TEST_CASE ("Strokes alternate, slurs keep the bow, expression shapes the level",
     CHECK (dbSoft < dbLoud - 6.0);
 }
 
-TEST_CASE ("Arco keyswitch, a pizz on a bowed string, Eco fallback, block-size invariance", "[arco]")
+TEST_CASE ("Arco keyswitch, a pizz on a bowed string, Eco bowing, block-size invariance", "[arco]")
 {
     EngineParams p;
     auto e = std::make_unique<BassEngine>();
@@ -235,16 +236,21 @@ TEST_CASE ("Arco keyswitch, a pizz on a bowed string, Eco fallback, block-size i
     e->render (buf.data(), (int) buf.size());
     CHECK_FALSE (e->isStringBowed (s));
 
-    // The Eco engine plucks arco notes instead.
+    // The Eco engine bows too (the waveguide bowed string), and a pizz takes the bow off.
     p.mode = EngineMode::eco;
     p.articulation = Articulation::arco;
     e->setParams (p);
     e->noteOn (45, 0.7f);
     e->render (buf.data(), (int) buf.size());
+    const int se = e->stringOfNote (45);
+    CHECK (e->isStringBowed (se));
     double peak = 0.0;
     for (float v : buf)
         peak = std::max (peak, (double) std::abs (v));
     CHECK (peak > 1.0e-3);
+    e->noteOn (45, 0.7f, pizz);
+    e->render (buf.data(), (int) buf.size());
+    CHECK_FALSE (e->isStringBowed (se));
 
     // Sample-accurate: the same arco phrase in blocks of 1 and 512 samples is identical.
     auto render = [] (int block) {
@@ -385,5 +391,76 @@ TEST_CASE ("Spiccato, tremolo and col legno", "[arco]")
             CHECK (rmsDb (r.out, 0, 4800) < rmsDb (pizz.out, 0, 4800) - 6.0);
             CHECK (rmsDb (r.out, 0, 4800) > rmsDb (pizz.out, 0, 4800) - 25.0);
         }
+    }
+}
+
+TEST_CASE ("Eco engine: the waveguide bowed string", "[arco][eco]")
+{
+    // Helmholtz motion where it settles (the open A, and A2 / D3 at mf: regression guards;
+    // about half of all notes do, the rest settle into two or three slips per period,
+    // docs/design/arco.md §5). Every note sticks for most of the period.
+    for (int note : { 28, 33, 40, 45, 50, 62 })
+    {
+        CAPTURE (note);
+        auto e = std::make_unique<BassEngine>();
+        e->prepare (kFs);
+        EngineParams p;
+        p.mode = EngineMode::eco;
+        p.articulation = Articulation::arco;
+        e->setParams (p);
+        e->noteOn (note, 0.6f);
+        const int s = e->stringOfNote (note);
+        int slips = 0, stuck = 0, n = 0;
+        bool prev = true;
+        float out = 0.0f;
+        for (int i = 0; i < (int) (1.5 * kFs); ++i)
+        {
+            e->render (&out, 1);
+            const bool st = e->ecoBowedString (s).isStuck();
+            if (i > (int) (0.75 * kFs))
+            {
+                slips += prev && ! st ? 1 : 0;
+                stuck += st ? 1 : 0;
+                ++n;
+            }
+            prev = st;
+        }
+        const double perPeriod = slips / (n * midiToHz (note, 440.0) / kFs);
+        if (note == 33 || note == 40 || note == 50)
+        {
+            CHECK (perPeriod > 0.9);
+            CHECK (perPeriod < 1.15);
+        }
+        CHECK (perPeriod < 4.0);
+        CHECK ((double) stuck / n > 0.6);
+    }
+
+    // In the engine: in tune, sustained, about as loud as the Eco pluck, released at note-off.
+    for (int note : { 28, 40, 50, 62 })
+    {
+        CAPTURE (note);
+        auto level = [note] (Articulation art, std::vector<float>& out) {
+            auto e = std::make_unique<BassEngine>();
+            e->prepare (kFs);
+            EngineParams p;
+            p.mode = EngineMode::eco;
+            p.articulation = art;
+            e->setParams (p);
+            e->noteOn (note, 0.8f);
+            out.assign ((size_t) (1.5 * kFs), 0.0f);
+            e->render (out.data(), (int) kFs);
+            e->noteOff (note);
+            e->render (out.data() + (size_t) kFs, (int) (out.size() - (size_t) kFs));
+        };
+        std::vector<float> bowed, plucked;
+        level (Articulation::arco, bowed);
+        level (Articulation::pizz, plucked);
+        const double f = midiToHz (note, 440.0);
+        const double cents = 1200.0 * std::log2 ((kFs / test::estimatePeriod (bowed, 30000, 9600, kFs / f)) / f);
+        CHECK (std::abs (cents) < 5.0);
+        const double held = rmsDb (bowed, 36000, 48000);
+        CHECK (held > rmsDb (bowed, 12000, 24000) - 3.0);              // sustains
+        CHECK (std::abs (held - rmsDb (plucked, 0, 4800)) < 8.0);      // pluck-like level
+        CHECK (rmsDb (bowed, 60000, 72000) < held - 30.0);             // stops after release
     }
 }

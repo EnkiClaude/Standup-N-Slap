@@ -2,6 +2,7 @@
 #pragma once
 
 #include "ssn/BodyModel.h"
+#include "ssn/BowedWaveguide.h"
 #include "ssn/Mic.h"
 #include "ssn/Exciters.h"
 #include "ssn/HandNoise.h"
@@ -229,6 +230,7 @@ public:
     uint32_t handSlapCount() const noexcept { return handSlaps; }
     bool isStringActive (int stringIndex) const noexcept;
     HybridString& hybridString (int i) noexcept { return hybrid[(size_t) i]; }
+    BowedWaveguide& ecoBowedString (int i) noexcept { return ecoBowed[(size_t) i]; }
     /** Current expressive pitch offset of a string (bend + vibrato + scoop/fall), semitones. */
     float pitchOffset (int stringIndex) const noexcept { return hybrid[(size_t) stringIndex].getPitchOffset(); }
     int handPosition() const noexcept { return allocator.getHandPosition(); }
@@ -275,6 +277,9 @@ public:
     static constexpr float kStickWidth = 0.008f;
     static constexpr float kStickContact = 0.0015f;
     static constexpr float kStickForceMin = 0.6f, kStickForceMax = 3.0f;
+    /** Eco engine: bowed bridge force (N) → output, set so a bowed note sits as loud as the
+        Eco pluck of the same velocity, as arco and pizz do in the Standard engine. */
+    static constexpr float kEcoBowGain = 0.045f;
     static constexpr float kTouchResistance = 1.5f;
     static constexpr float kTouchResistanceBowed = 6.0f; ///< a bowed harmonic needs a firmer touch [est]
     static constexpr float kTouchWidth = 0.008f;
@@ -344,6 +349,8 @@ private:
     };
 
     std::array<WaveguideString, kNumStrings> eco;
+    std::array<BowedWaveguide, kNumStrings> ecoBowed; ///< bowed notes in the Eco engine
+    std::array<float, kNumStrings> ecoSemis {};       ///< Eco: stopped semitones of the last note
     std::array<HybridString, kNumStrings> hybrid;
     std::array<Pulse, kNumStrings> pulses;
     std::array<Bow, kNumStrings> bows;

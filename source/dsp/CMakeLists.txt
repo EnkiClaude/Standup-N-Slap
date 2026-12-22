@@ -1,5 +1,6 @@
 add_library(ssn_dsp STATIC
     src/WaveguideString.cpp
+    src/BowedWaveguide.cpp
     src/StringAllocator.cpp
     src/Performer.cpp
     src/BassEngine.cpp

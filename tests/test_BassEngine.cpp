@@ -64,7 +64,7 @@ TEST_CASE ("All-notes-off silences the instrument", "[engine]")
         CHECK_FALSE (e.isStringActive (s));
 }
 
-TEST_CASE ("Low-C extension: C1–D#1 on the E string, only when switched on", "[engine][extension]")
+TEST_CASE ("Low-C extension: C1 to D#1 on the E string, only when switched on", "[engine][extension]")
 {
     constexpr double fs = 48000.0;
     for (int mode = 0; mode < 2; ++mode)

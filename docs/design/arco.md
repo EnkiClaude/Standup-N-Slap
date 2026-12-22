@@ -1,6 +1,6 @@
 # Arco: the bowed string
 
-Status: Phase 7. Standard engine only. The Eco engine plucks arco notes.
+Status: Phase 7. Both engines: the Standard engine's modal string (below) and, since the second round, a waveguide bowed string in the Eco engine (§5).
 
 Code:
 - `ssn/BowFriction.h`: the friction law and its implicit solution.
@@ -91,7 +91,7 @@ The default is 0.7, near the geometric centre of the window. The measured upper 
 - **Sustain and release:** the level stays within 2 dB while bowed. After release the string itself falls by more than 40 dB; the open strings it set ringing may go on.
 - **Strokes:** directions alternate; slurs keep the bow and its direction; CC11 at 0.2 is more than 6 dB quieter.
 - **Attacks:** Helmholtz motion within 0.5 s, and within 0.9 s on the open E and A strings, for 45 cases.
-- **Other:** the G0 keyswitch; a pizz takes the bow off; Eco plucks arco notes; the result is identical in blocks of 1 and 512 samples.
+- **Other:** the G0 keyswitch; a pizz takes the bow off; Eco bows arco notes (§5); the result is identical in blocks of 1 and 512 samples.
 - Real-time safety (no allocation) and the soak test include arco.
 
 **CPU:** four strings bowed take 2.3 % of one core at 48 kHz, against 1.4 % for four plucked strings, on the CI-class machine.
@@ -104,8 +104,16 @@ The default is 0.7, near the geometric centre of the window. The measured upper 
 
 ## 4. Not done yet
 
-- Bowing in the Eco engine (it needs the loop split at the bow point).
 - Explicit torsional modes and a thermal friction model (Woodhouse 2003). These would replace the bow-contact loss and might shorten the low-string attacks.
 - Sul ponticello / sul tasto presets, ricochet (several bounces per stroke), col legno tratto (drawing with the stick).
 - Bow position or pressure on MPE timbre (CC74 still sets the pluck position).
 - Steady arco notes sit on the body's resonances: C2 is about 15 dB louder than F2 because of the A0 air mode at 66 Hz. Real basses show this effect, but the body model was fitted to pizz averages, so its size is not checked.
+
+## 5. The Eco engine's bowed string
+
+`BowedWaveguide` is the classic digital-waveguide bowed string (McIntyre, Schumacher & Woodhouse 1983; Smith 1986), with the same `BowFriction` solver and the same bow driver (`BassEngine::updateBow`: speed, Schelleng force, strokes, spiccato and tremolo).
+
+- **Loops:** bow → bridge → bow (bridge loss filter, as the plucked Eco string's, plus a corner-rounding pole while the bow touches) and bow → nut → bow (first-order allpass for the fraction of a sample), both inverting. With no bow force the string's velocity at the bow is the sum of the two incoming waves; the friction force adds F/(2Z) to both outgoing waves (Y = 1/(2Z)). The output is the bridge force, 2Z × the wave at the bridge, scaled by `kEcoBowGain` to sit within ±6 dB of the Eco pluck.
+- **Corner rounding:** without it, one note in six settled into one slip per period (99 cases: 11 notes E1–D4, pressures 0.5/0.7/1.0, velocities 0.3/0.6/0.9). A one-pole at 35 harmonics of the note gives about half; 12–70 harmonics give 20–33 %, without a trend (the regime reached depends on the attack). The Standard engine's contact loss law (fitted at 10 harmonics) gave 10–15 %: it raises the minimum bow force. Higher pressures made things worse, lower (×0.6) slightly better (54 / 99).
+- **Result:** every note is in tune (within 1.5 cents); the others settle into two or three slips per period, which sounds rougher and more "surface"-like. Good enough for a low-CPU fallback, not for exposed bowed parts.
+- **Not in Eco:** harmonics, col legno (plucked), pitch bends and vibrato, the low-C extension's clack.

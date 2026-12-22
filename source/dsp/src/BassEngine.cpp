@@ -16,6 +16,7 @@ void BassEngine::prepare (double fs)
         // Allow a few semitones of headroom below the open string (scordatura / extension).
         const auto lowest = (float) midiToHz (kOpenStringMidi[s] - 5, 440.0);
         eco[s].prepare (fs, lowest * 0.95f);
+        ecoBowed[s].prepare (fs, lowest * 0.95f);
     }
     for (int s = 0; s < kNumStrings; ++s)
     {
@@ -47,6 +48,9 @@ void BassEngine::reset() noexcept
 {
     for (auto& s : eco)
         s.reset();
+    for (auto& s : ecoBowed)
+        s.reset();
+    ecoSemis.fill (0.0f);
     for (auto& s : hybrid)
     {
         s.reset();
@@ -150,7 +154,8 @@ float BassEngine::stringSemitones (int s) const noexcept
 
 bool BassEngine::isStringActive (int s) const noexcept
 {
-    return params.mode == EngineMode::eco ? eco[(size_t) s].isActive() : hybrid[(size_t) s].isActive();
+    return params.mode == EngineMode::eco ? eco[(size_t) s].isActive() || ecoBowed[(size_t) s].isActive()
+                                          : hybrid[(size_t) s].isActive();
 }
 
 void BassEngine::raiseMute (size_t s, float sigma) noexcept
@@ -273,6 +278,36 @@ void BassEngine::noteOn (int midiNote, float velocity, const NoteOptions& option
 
     if (params.mode == EngineMode::eco)
     {
+        const Articulation ecoArt = options.articulation >= 0 && options.articulation < (int) Articulation::count
+                                        ? (Articulation) options.articulation
+                                        : articulation;
+        const auto& m = getMaterial (params.material);
+        const float zString = m.tension[si] / (2.0f * kScaleLength * (float) midiToHz (kOpenStringMidi[si], params.a4Hz));
+        if (isBowed (ecoArt))
+        {
+            // Bowed (the waveguide bowed string): a slur keeps the bow, else a new stroke.
+            const int from = heldNote[si];
+            const bool slur = (ecoArt == Articulation::arco || ecoArt == Articulation::tremolo) && bows[si].held
+                              && from >= 0 && from != midiNote;
+            ecoSemis[si] = (float) (midiNote - kOpenStringMidi[si]);
+            const float lengthRatio = std::exp2 (-ecoSemis[si] / 12.0f);
+            const float contact = std::max (0.015f, params.bowPosition * std::pow (lengthRatio, kBowFollow));
+            eco[si].release();
+            ecoBowed[si].setNote ((float) midiToHz (midiNote, params.a4Hz), zString, params.string.t60Seconds,
+                                  params.string.brightness, contact / (kScaleLength * lengthRatio));
+            heldNote[si] = midiNote;
+            heldSince[si] = now;
+            if (! slur)
+                startBow (si, velocity, ecoArt);
+            return;
+        }
+        if (bows[si].held || bows[si].force > 0.0f)
+        {
+            // A pluck on a bowed string: the bow leaves it and the hand stops it.
+            bows[si] = {};
+            ecoBowed[si].setBow (0.0f, 0.0f, 0.0f);
+            ecoBowed[si].release (0.03f);
+        }
         // Harder plucks: louder, and a narrower effective contact (brighter attack).
         const float amplitude = 0.1f + 0.9f * std::pow (velocity, 1.5f);
         const float widthScale = 1.4f - 0.8f * velocity;
@@ -562,6 +597,7 @@ void BassEngine::updateBow (size_t s) noexcept
 {
     auto& b = bows[s];
     auto& str = hybrid[s];
+    const bool ecoMode = params.mode == EngineMode::eco;
     if (b.held && b.strokeLeft >= 0 && b.strokeLeft-- == 0)
         b.held = false; // spiccato: the bow bounces off
     if (b.held && b.flipPeriod > 0 && --b.flipIn <= 0)
@@ -580,7 +616,7 @@ void BassEngine::updateBow (size_t s) noexcept
         b.speed += (b.quickLift ? bowForceCoef : bowLiftCoef) * (target - b.speed);
     // In high positions the player moves the bow towards the bridge, keeping β (contact
     // point / sounding length) from growing as fast as the string shortens [est].
-    const float lengthRatio = std::exp2 (-str.soundingSemitones() / 12.0f);
+    const float lengthRatio = std::exp2 (-(ecoMode ? ecoSemis[s] : str.soundingSemitones()) / 12.0f);
     const float contact = std::max (0.015f, params.bowPosition * std::pow (lengthRatio, kBowFollow));
     float forceTarget = 0.0f;
     if (b.held)
@@ -596,7 +632,10 @@ void BassEngine::updateBow (size_t s) noexcept
     b.force += (b.held || b.quickLift ? bowForceCoef : bowLiftCoef) * (forceTarget - b.force);
     if (! b.held && b.force < 0.01f)
         b.force = b.speed = 0.0f;
-    str.setBow (contact, kBowWidth, b.force, b.speed, params.rosinNoise);
+    if (ecoMode)
+        ecoBowed[s].setBow (b.force, b.speed, params.rosinNoise);
+    else
+        str.setBow (contact, kBowWidth, b.force, b.speed, params.rosinNoise);
 }
 
 void BassEngine::updateExpression (size_t s) noexcept
@@ -682,6 +721,7 @@ void BassEngine::noteOff (int midiNote, bool fall) noexcept
         if (params.mode == EngineMode::eco)
         {
             eco[s].release();
+            ecoBowed[s].release (params.string.releaseT60);
             continue;
         }
         auto& e = expr[s];
@@ -705,6 +745,7 @@ void BassEngine::allNotesOff() noexcept
     for (size_t s = 0; s < heldNote.size(); ++s)
     {
         eco[s].release();
+        ecoBowed[s].release (0.05f);
         raiseMute (s, 6.9078f / 0.05f);
         handMuted[s] = true;
         heldNote[s] = -1;
@@ -724,12 +765,19 @@ void BassEngine::render (float* out, int numSamples, const StemOutputs& stemOut)
     {
         for (int i = 0; i < numSamples; ++i)
         {
-            float sum = 0.0f;
-            for (auto& s : eco)
-                sum += s.processSample();
-            out[i] = Preamp::ceiling (preamp.process (sum * 0.5f) * g);
+            float sum = 0.0f, bowed = 0.0f;
+            bowExpr += vibCoef * (bowExprTarget - bowExpr);
+            for (size_t s = 0; s < eco.size(); ++s)
+            {
+                sum += eco[s].processSample();
+                if (bows[s].held || bows[s].force > 0.0f)
+                    updateBow (s);
+                bowed += ecoBowed[s].processSample();
+            }
+            sum = sum * 0.5f + bowed * kEcoBowGain;
+            out[i] = Preamp::ceiling (preamp.process (sum) * g);
             if (stemOut.mic != nullptr)
-                stemOut.mic[i] = Preamp::ceiling (sum * 0.5f * g);
+                stemOut.mic[i] = Preamp::ceiling (sum * g);
             for (float* p : { stemOut.piezo, stemOut.magnetic, stemOut.fingerboard })
                 if (p != nullptr)
                     p[i] = 0.0f;
