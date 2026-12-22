@@ -408,6 +408,35 @@ TEST_CASE ("Spiccato, tremolo and col legno", "[arco]")
                 CHECK (landings[k] - landings[k - 1] < landings[k - 1] - landings[k - 2]);
             CHECK (e->isStringActive (s)); // the string rings on after the last bounce
         }
+
+        // A pizz between bounces stops the ricochet: the bow does not land again.
+        for (int engine : { 0, 1 })
+        {
+            CAPTURE (engine);
+            auto e = std::make_unique<BassEngine>();
+            e->prepare (kFs);
+            EngineParams p;
+            p.mode = (EngineMode) engine;
+            p.articulation = Articulation::spiccato;
+            p.ricochetBounces = 6;
+            e->setParams (p);
+            e->noteOn (45, 0.8f);
+            const int s = e->stringOfNote (45);
+            std::vector<float> out (2400); // 50 ms: the bow is in the air
+            e->render (out.data(), (int) out.size());
+            NoteOptions pizz;
+            pizz.articulation = (int) Articulation::pizz;
+            e->noteOn (45, 0.8f, pizz); // retriggered without a note-off
+            REQUIRE (e->stringOfNote (45) == s);
+            bool bowed = false;
+            float y = 0.0f;
+            for (int i = 0; i < (int) kFs / 2; ++i)
+            {
+                e->render (&y, 1);
+                bowed = bowed || e->isStringBowed (s);
+            }
+            CHECK_FALSE (bowed);
+        }
     }
     SECTION ("col legno: a quiet, pitched knock with no bow on the string")
     {

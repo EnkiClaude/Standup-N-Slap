@@ -326,7 +326,7 @@ void BassEngine::noteOn (int midiNote, float velocity, const NoteOptions& option
                 startBow (si, velocity, ecoArt);
             return;
         }
-        if (bows[si].held || bows[si].force > 0.0f)
+        if (bows[si].held || bows[si].force > 0.0f || bows[si].bouncesLeft > 0)
         {
             // A pluck on a bowed string: the bow leaves it and the hand stops it.
             bows[si] = {};
@@ -463,7 +463,7 @@ void BassEngine::noteOn (int midiNote, float velocity, const NoteOptions& option
     const auto exc = makeExcitation (art, std::max (velocity, 0.05f), ex);
 
     // A pizz on a bowed string: the bow leaves it at once.
-    if (bows[si].held || bows[si].force > 0.0f)
+    if (bows[si].held || bows[si].force > 0.0f || bows[si].bouncesLeft > 0)
     {
         bows[si] = {};
         str.setBow (params.bowPosition, kBowWidth, 0.0f, 0.0f, 0.0f);
