@@ -11,6 +11,7 @@ namespace ssn
 void BassEngine::prepare (double fs)
 {
     sampleRate = fs;
+    updateMaterial();
     for (size_t s = 0; s < eco.size(); ++s)
     {
         // Allow a few semitones of headroom below the open string (scordatura / extension).
@@ -96,12 +97,13 @@ void BassEngine::setParams (const EngineParams& p) noexcept
     const bool modeChanged = p.mode != params.mode;
     const bool stringChanged = p.material != params.material || p.actionScale != params.actionScale
                                || p.fingerDamping != params.fingerDamping || p.a4Hz != params.a4Hz
-                               || p.clickBrightness != params.clickBrightness;
+                               || p.clickBrightness != params.clickBrightness || p.stringAge != params.stringAge;
     if (p.articulation != params.articulation)
         articulation = p.articulation; // the latest of parameter change / keyswitch wins
     params = p;
+    updateMaterial();
     for (auto& s : eco)
-        s.setParams (params.string);
+        s.setParams (ecoString);
     body.setNeckLevel (params.neckLevel);
     body.setFloorDb (params.floorDb);
     body.setConstruction (params.bodyConstruction);
@@ -116,7 +118,7 @@ void BassEngine::setParams (const EngineParams& p) noexcept
     if (stringChanged || modeChanged || ! sympatheticConfigured)
     {
         for (int s = 0; s < kNumStrings; ++s)
-            sympathetic.configure (s, getMaterial (params.material), params.a4Hz);
+            sympathetic.configure (s, agedMaterial, params.a4Hz);
         sympatheticConfigured = true;
     }
 
@@ -134,12 +136,26 @@ void BassEngine::setParams (const EngineParams& p) noexcept
     }
 }
 
+void BassEngine::updateMaterial() noexcept
+{
+    // String age [est]: old strings lose their highs first (corroded windings, a stiffer
+    // and lossier core), sustain less, and their uneven mass splits the polarisations.
+    const float age = std::clamp (params.stringAge, 0.0f, 1.0f);
+    agedMaterial = getMaterial (params.material);
+    agedMaterial.t60Fc *= 1.0f - kAgeHighLoss * age;
+    agedMaterial.t60Dc *= 1.0f - kAgeSustainLoss * age;
+    agedMaterial.polDetuneCents += kAgeBeatCents * age;
+    ecoString = params.string;
+    ecoString.t60Seconds *= 1.0f - kAgeSustainLoss * age;
+    ecoString.brightness *= 1.0f - kAgeHighLoss * age;
+}
+
 StringSetup BassEngine::makeSetup (int stringIndex, int midiNote) const noexcept
 {
     StringSetup s;
     s.stringIndex = stringIndex;
     s.semitones = (float) (midiNote - kOpenStringMidi[(size_t) stringIndex]);
-    s.material = &getMaterial (params.material);
+    s.material = &agedMaterial;
     s.actionScale = params.actionScale;
     s.a4Hz = params.a4Hz;
     s.fingerDamping = params.fingerDamping;
@@ -301,8 +317,8 @@ void BassEngine::noteOn (int midiNote, float velocity, const NoteOptions& option
             const float lengthRatio = std::exp2 (-ecoSemis[si] / 12.0f);
             const float contact = std::max (0.015f, params.bowPosition * std::pow (lengthRatio, kBowFollow));
             eco[si].release();
-            ecoBowed[si].setNote ((float) midiToHz (midiNote, params.a4Hz), zString, params.string.t60Seconds,
-                                  params.string.brightness, contact / (kScaleLength * lengthRatio));
+            ecoBowed[si].setNote ((float) midiToHz (midiNote, params.a4Hz), zString, ecoString.t60Seconds,
+                                  ecoString.brightness, contact / (kScaleLength * lengthRatio));
             heldNote[si] = midiNote;
             heldSince[si] = now;
             if (! slur)

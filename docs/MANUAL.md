@@ -126,6 +126,7 @@ Velocity sets the bow speed (louder and faster), and **CC11 (expression)** or **
 | Control | Range (default) | What it does |
 |---|---|---|
 | Strings | Steel / Synthetic / Gut (Steel) | Steel is bright with long sustain (modern jazz). Gut is dark, thumpy and short (rockabilly, early jazz). Synthetic sits between them. |
+| String Age | 0–100 % (0 %) | 0 % is a played-in set. Turn it up for old, "dead" strings: the highs fade first, the notes sustain less and beat a little. Many rockabilly and old-school jazz players prefer them. The attack is unchanged. |
 | Body | Carved / Hybrid / Plywood (Carved) | Carved is rich and ringing. Plywood (the classic slap bass) is drier and punchier, with less top end. |
 | Action | 0–150 % (80 %) | String height above the fingerboard. Low action buzzes and clicks more easily. |
 | Stopped Damping | 0–20 /s (5 /s) | Extra damping of stopped notes (the fingertip absorbs energy). Open strings are not affected. |
@@ -134,7 +135,7 @@ Velocity sets the bow speed (louder and faster), and **CC11 (expression)** or **
 | Floor Coupling | −6 to +9 dB (0 dB) | Low-end lift from the end pin resting on the floor (a wooden stage gives more). |
 | Tuning | 415–466 Hz (440 Hz) | Reference pitch of A4. |
 | Low C Extension | Off / On (Off) | A C extension on the E string, as on many orchestral basses: the string continues past the nut over the scroll, and a machine with metal fingers stops it at C1–D#1 (MIDI 24–27). The fingers clack as they move (level: Hammer Noise). Notes there cannot slide or hammer, and nothing on the extension touches the fingerboard. Ignored when Five Strings is on. |
-| Five Strings (Low B) | Off / On (Off) | Adds a fifth string tuned to B0 (MIDI 23) below the E, as on many orchestral and some jazz basses. The four usual strings keep their notes, channels and CC20 values; the B is string 5. Its fundamental is weak and its octave strong, as on a real low B. Because B0 is then a note, use **B-1 (11)** for Col legno. |
+| Five Strings | Off / On (Off) | Adds a fifth string tuned to B0 (MIDI 23) below the E, as on many orchestral and some jazz basses. The four usual strings keep their notes, channels and CC20 values; the B is string 5. Its fundamental is weak and its octave strong, as on a real low B. Because B0 is then a note, use **B-1 (11)** for Col legno. |
 
 **Left hand**
 

@@ -262,3 +262,36 @@ TEST_CASE ("Four strings: nothing excites the absent low B", "[engine][fivestrin
     play();
     CHECK_FALSE (everActive);
 }
+
+TEST_CASE ("String Age: old strings lose their highs and sustain, not their attack", "[engine][age]")
+{
+    constexpr double fs = 48000.0;
+    struct Measure { double attack, fundLate, highLate; };
+    auto measure = [] (ssn::EngineMode mode, float age) {
+        auto e = std::make_unique<ssn::BassEngine>();
+        e->prepare (fs);
+        ssn::EngineParams p;
+        p.mode = mode;
+        p.stringAge = age;
+        e->setParams (p);
+        e->noteOn (33, 0.8f);
+        std::vector<float> out ((size_t) (2.0 * fs));
+        e->render (out.data(), (int) out.size());
+        double a = 0.0;
+        for (size_t i = 0; i < 960; ++i)
+            a += (double) out[i] * out[i];
+        const double f = ssn::midiToHz (33, 440.0);
+        return Measure { 10.0 * std::log10 (a / 960.0),
+                         ssn::test::toDb (ssn::test::toneAmplitude (out, (size_t) (1.5 * fs), 4800, f, fs)),
+                         ssn::test::toDb (ssn::test::toneAmplitude (out, (size_t) (0.6 * fs), 4800, 12.0 * f, fs)) };
+    };
+    for (int mode = 0; mode < 2; ++mode)
+    {
+        CAPTURE (mode);
+        const auto fresh = measure ((ssn::EngineMode) mode, 0.0f);
+        const auto old = measure ((ssn::EngineMode) mode, 1.0f);
+        CHECK (std::abs (old.attack - fresh.attack) < 1.0);
+        CHECK (old.fundLate < fresh.fundLate - 4.0); // shorter sustain
+        CHECK (old.highLate < fresh.highLate - 4.0); // the highs die first
+    }
+}

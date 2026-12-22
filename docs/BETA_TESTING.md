@@ -34,6 +34,7 @@ Rate each item from 1 (unconvincing) to 5 (could fool a bassist), and say *what*
 
 **Arco** — preset *Arco Section* (or keyswitch G0)
 - [ ] Long bowed notes, slurs (overlap notes on one string) and bow changes (separate notes).
+- [ ] String Age: does 100 % sound like old strings, or just like a darker EQ?
 - [ ] Five Strings: does the low B sound like a real one (weak fundamental, strong octave)? Too boomy?
 - [ ] Body knocks (F6, F#6, G6): do they sound like a hand on a bass's wood?
 - [ ] Low C Extension (Instrument page): play C1–D#1. Do the low notes and the machine's clack sound right?

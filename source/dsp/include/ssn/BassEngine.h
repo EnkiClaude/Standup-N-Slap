@@ -150,6 +150,10 @@ struct EngineParams
     // Five strings (Phase 7): a low B string (B0, MIDI 23) below the E.
     bool fiveString       = false;
 
+    /** String age: 0 = played-in (the fitted materials) … 1 = old, dead strings: the highs
+        and the sustain decay faster, and the two polarisations beat a little more. */
+    float stringAge       = 0.0f;
+
     // Harmonics (Phase 7)
     bool harmonics        = false;   ///< every note is played as a harmonic (as NoteOptions::harmonic)
 
@@ -301,6 +305,11 @@ public:
     /** Below this pitch the bow accelerates more slowly, in proportion to the frequency
         (at most 4× slower): the attack spans a similar number of periods. Over 84 notes the
         open E and A settled in 0.21 s on average instead of 0.32 s (docs/design/arco.md). */
+    /** String Age at 1 [est]: the corner of the HF decay law × 0.35 and the Eco brightness
+        × 0.35, the sustain × 0.7, and 1.5 cents more polarisation split. */
+    static constexpr float kAgeHighLoss = 0.65f;
+    static constexpr float kAgeSustainLoss = 0.3f;
+    static constexpr float kAgeBeatCents = 1.5f;
     static constexpr float kAttackRefHz = 60.0f;
     static constexpr float kSpiccatoAttack = 0.012f;
     static constexpr float kSpiccatoLongest = 0.14f, kSpiccatoShortest = 0.06f;
@@ -413,6 +422,9 @@ private:
     float bendCoef = 0.0f, vibCoef = 0.0f, speedCoef = 0.0f;
     int64_t now = 0;
     std::array<int, kNumStrings> heldNote { -1, -1, -1, -1, -1 };
+    Material agedMaterial = getMaterial (MaterialId::steel); ///< the material with String Age applied
+    StringParams ecoString;                                  ///< the Eco string with String Age applied
+    void updateMaterial() noexcept;
     std::array<float, kNumStrings> meter {};
     float meterDecay = 0.9998f;
     uint32_t handSlaps = 0;
