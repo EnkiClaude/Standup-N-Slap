@@ -11,17 +11,29 @@ Work on `claude/modest-darwin-bapp91` while the owner was away. Nothing merged t
 | 5893dc0 | **Low C Extension** on the E string (C1–D#1), with the gate clack. |
 | b1b85ce | **Eco engine bowing** with a waveguide bowed string (it used to pluck arco notes). Also fixed the Windows CI failure: CTest could not match a test name with an en dash. |
 | 08e586f | **Body knocks** on F6 (knuckle), F#6 (palm), G6 (fingertip). |
-| (this commit and the one before) | **Preset 10, Orchestral Low C**, and these notes. |
+| 22e6c7f, 147ce8b | **Preset 10, Orchestral Low C**, and these notes. |
+| 5cbc51d | **Five strings:** an optional low B (string 5, B0), with its own string physics, allocation, sympathetic resonance and a fifth tuning machine in the editor. B-1 is the alternate col legno keyswitch. |
+| 8a40305 | **Faster low-string arco attacks** (Standard engine), and a fix: hand slaps no longer excite the absent low B on a four-string bass. |
+| 8c42003 | **String Age** (0–100 %): duller, shorter-sustaining strings that beat slightly. |
+| 9ef034a | **Presets 11–12:** Dead Gut Slap, Five-String Walking. |
+| c668365 | **Cleaner tremolo:** quicker reversals and slightly more pressure (clean strokes 24 % → 42 %). |
+| 99d8dd0 | **Eco bowing:** corner rounding on both sides of the bow. 97 of 99 test notes now settle into clean Helmholtz motion (48 before), with a tone close to the Standard engine's. |
+| 3c4d93d, 18c33ec | **Ricochet** (0–6 bounces per spiccato stroke, each lighter and sooner), and a fix found in review: a pluck between bounces now stops them. |
+| 4aff6d7, 35300d5 | **Eco col legno** (a stick strike, not a pluck) and **Eco harmonics** (a soft, pure pluck at the harmonic's pitch). |
+| 09ef66a | **Editor:** a lighter fingertip with a halo marks a harmonic's touch. |
+| 6a80454 | **Preset 13, Thrown Bow** (ricochet). |
 
-Every commit passed the full suite (69 cases at the end), a parameter soak (100–150 random sets, 0 failures) and pluginval at strictness 10 before it was pushed.
+Every commit passed the full suite (75 cases at the end), a parameter soak (100–150 random sets, 0 failures) and pluginval at strictness 10 before it was pushed.
 
 ## Things to know
 
 - **CI:** 544a0fa and 2694d44 show failure or cancelled because no macOS runner picked them up (GitHub capacity), not because of the code. 5893dc0 failed on Windows only because of the test-name encoding, fixed in b1b85ce, which passed on all three platforms.
-- **Eco bowing is rougher than Standard.** Every note is in tune, but only about half the notes settle into a clean one-slip-per-period motion; the rest double- or triple-slip. This is documented in the manual's limitations and in `arco.md` §5.
-- **Low-string arco attacks** in the Standard engine still take up to about 0.7 s to settle at loud dynamics, and tremolo on E and A is grainy (known since the arco commit).
+- **Eco bowing** is now close to Standard for sustained notes (`arco.md` §5); its attacks are simpler and loud notes can sit a few cents off.
+- **Low-string arco attacks** in the Standard engine settle faster now (mean 0.14 s), but a few loud attacks on the open E and A still take up to about 0.9 s. Tremolo is cleaner but still rougher than sustained bowing on E and A.
+- **CI on this branch:** quick successive pushes cancel the previous run (concurrency), and the macOS job often waits a long time for a runner. Linux and Windows have passed whenever a run completed.
+- **Estimates to check by ear:** the low B's tension and inharmonicity, the ricochet timing, String Age amounts (all marked [est] in the code).
 - **The benchmark is noisy on this container** (±25 % between runs). Nothing pointed to a regression.
 
 ## Not done
 
-A 5-string bass, AAX, ricochet and col legno tratto, torsional modes. See PLAN §11.
+AAX (needs the SDK and a signing account), col legno tratto, torsional modes, and listening checks with beta testers. See PLAN §11.
