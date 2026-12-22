@@ -169,7 +169,7 @@ void WaveguideString::release() noexcept
     if (! active || damped)
         return;
     damped = true;
-    updateLoop();
+    updateLoop (true); // only the loss changes: the ringing note keeps its delay line length
 }
 
 float WaveguideString::processSample() noexcept

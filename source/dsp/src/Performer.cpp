@@ -353,6 +353,8 @@ void Performer::noteOn (int channel, int note, float velocity, int64_t time) noe
         {
             const auto off = q;
             q.used = false;
+            if (auto* on = pendingNoteOn (note)) // pressed and released within its own delay:
+                on->used = false;                // it never sounds
             dispatch (off);
         }
     noteDown[(size_t) note] = true;

@@ -584,6 +584,25 @@ TEST_CASE ("Performer review fixes", "[performer][review]")
             CHECK (p->getEngine().stringOfNote (40) >= 0);
         }
     }
+    SECTION ("humanised key pressed and released within its delay, then pressed again: one note, released cleanly")
+    {
+        for (uint32_t seed = 1; seed <= 20; ++seed)
+        {
+            CAPTURE (seed);
+            auto p = std::make_unique<Performer>();
+            p->prepare (48000.0);
+            EngineParams ep;
+            PerformerParams pp;
+            pp.humanise = 1.0f;
+            pp.seed = seed;
+            p->setParams (ep, pp);
+            // on, off 1 ms later, on again 2 ms later, all inside the up-to-6 ms delay
+            run (*p, { PerformanceEvent::midi (0, 0x90, 40, 100), PerformanceEvent::midi (48, 0x80, 40, 0),
+                       PerformanceEvent::midi (96, 0x90, 40, 100) }, 5);
+            run (*p, { PerformanceEvent::midi (0, 0x80, 40, 0) }, 10);
+            CHECK (p->getEngine().stringOfNote (40) < 0);
+        }
+    }
     SECTION ("all-notes-off clears the harmonic key latch")
     {
         auto p = make (0.0f);
