@@ -59,7 +59,7 @@ The knobs have short labels; the tables below give the full parameter names your
 
 ### 3.1 Play page
 
-On the left, a picture of the bass shows the strings vibrating as you play. A fingertip marks where the left hand stops each string (a lighter one with a halo where it only touches the string for a harmonic), a dashed line shows where the right hand plucks (**Pluck Position**), and the palm flashes on hand slaps. With Arco, the line marks the bow's contact point, and while you bow the bow appears, moving along its length with each stroke.
+On the left, a picture of the bass shows the strings vibrating as you play. A fingertip marks where the left hand stops each string (a lighter one with a halo where it only touches the string for a harmonic), a dashed line shows where the right hand plucks (**Pluck Position**), labelled with the technique in use (a keyswitch shows here even though the Technique menu keeps its setting), and the palm flashes on hand slaps. With Arco, the line marks the bow's contact point, and while you bow the bow appears, moving along its length with each stroke.
 
 **Right hand**
 

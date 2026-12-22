@@ -61,6 +61,7 @@ public:
         std::array<std::atomic<float>, ssn::kNumStrings> bowSpeed {};  ///< signed bow speed (m/s), 0 = no bow
         std::array<std::atomic<float>, ssn::kNumStrings> touch {};     ///< harmonic touch, share of the scale from the nut (−1 = none)
         std::atomic<uint32_t> handSlaps { 0 };
+        std::atomic<int> articulation { -1 }; ///< the technique in use (a keyswitch may override the parameter)
         std::atomic<float> cpuLoad { 0.0f };                           ///< processBlock time / block duration
     };
     const Visuals& getVisuals() const noexcept { return visuals; }

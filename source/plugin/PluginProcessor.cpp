@@ -399,6 +399,7 @@ void StandupNSlapProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
         visuals.touch[(size_t) s].store (engine.touchFromNut (s), std::memory_order_relaxed);
     }
     visuals.handSlaps.store (engine.handSlapCount(), std::memory_order_relaxed);
+    visuals.articulation.store ((int) engine.currentArticulation(), std::memory_order_relaxed);
     visuals.cpuLoad.store ((float) loadMeasurer.getLoadAsProportion(), std::memory_order_relaxed);
 }
 

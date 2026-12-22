@@ -8,6 +8,11 @@ namespace ssnui
 {
 namespace
 {
+    const char* techniqueName (int t)
+    {
+        static constexpr const char* names[] { "PIZZ", "THUMB", "SLAP", "SNAP", "GHOST", "ARCO", "SPICCATO", "TREMOLO", "COL LEGNO" };
+        return names[juce::jlimit (0, 8, t)];
+    }
     // Dimensions in metres along the string from the nut (y) and from the centre line (x).
     constexpr float kScale = 1.05f;          // nut to bridge
     constexpr float kFingerboardEnd = 0.83f;
@@ -91,6 +96,7 @@ void BassView::timerCallback()
         }
         else
             bowShown = std::max (0.0f, bowShown - 0.2f);
+        liveArticulation = v.articulation.load (std::memory_order_relaxed);
         const auto slaps = v.handSlaps.load (std::memory_order_relaxed);
         if (slaps != lastSlaps)
         {
@@ -474,6 +480,15 @@ void BassView::drawStrings (juce::Graphics& g, const Geometry& geo)
     }
 }
 
+int BassView::currentTechnique() const noexcept
+{
+    // In play mode the engine says what is in use (a keyswitch overrides the Technique
+    // parameter until the parameter changes again); elsewhere the parameter.
+    if (mode == Mode::play && liveArticulation >= 0)
+        return liveArticulation;
+    return technique != nullptr ? juce::roundToInt (technique->load()) : 0;
+}
+
 void BassView::drawHands (juce::Graphics& g, const Geometry& geo)
 {
     using namespace juce;
@@ -512,7 +527,7 @@ void BassView::drawHands (juce::Graphics& g, const Geometry& geo)
     drawBow (g, geo);
 
     // Right hand: where the strings are plucked, and the palm on hand slaps.
-    const bool arco = technique != nullptr && juce::roundToInt (technique->load()) >= 5; // arco, spiccato, tremolo, col legno
+    const bool arco = currentTechnique() >= 5; // arco, spiccato, tremolo, col legno
     if (pluckPosition != nullptr && ! arco)
     {
         const float yy = geo.bridge - pluckPosition->load() * u;
@@ -521,7 +536,7 @@ void BassView::drawHands (juce::Graphics& g, const Geometry& geo)
         g.setColour (colours::accent.withAlpha (0.55f));
         g.drawDashedLine ({ x0, yy, x1, yy }, dashes, 2, 1.2f);
         g.setFont (fonts::label (11.0f));
-        g.drawText ("RIGHT HAND", Rectangle<float> (x1 + 4.0f, yy - 7.0f, 80.0f, 14.0f), Justification::centredLeft);
+        g.drawText (techniqueName (currentTechnique()), Rectangle<float> (x1 + 4.0f, yy - 7.0f, 80.0f, 14.0f), Justification::centredLeft);
         if (slapFlash > 0.02f)
         {
             const auto palm = Rectangle<float> (x1 - x0 + 0.05f * u, 0.11f * u).withCentre ({ geo.cx, yy - 0.03f * u });
@@ -537,7 +552,7 @@ void BassView::drawBow (juce::Graphics& g, const Geometry& geo)
 {
     using namespace juce;
     const float u = geo.unit;
-    const bool arco = technique != nullptr && roundToInt (technique->load()) >= 5; // arco, spiccato, tremolo, col legno
+    const bool arco = currentTechnique() >= 5; // arco, spiccato, tremolo, col legno
     if (bowPosition == nullptr || (bowShown <= 0.0f && ! arco))
         return;
     // Contact point as the engine places it (BassEngine::kBowFollow: nearer the bridge in
@@ -553,7 +568,7 @@ void BassView::drawBow (juce::Graphics& g, const Geometry& geo)
         g.setColour (colours::accent.withAlpha (0.55f));
         g.drawDashedLine ({ x0, yy, x1, yy }, dashes, 2, 1.2f);
         g.setFont (fonts::label (11.0f));
-        g.drawText ("BOW", Rectangle<float> (x1 + 4.0f, yy - 7.0f, 80.0f, 14.0f), Justification::centredLeft);
+        g.drawText (techniqueName (currentTechnique()), Rectangle<float> (x1 + 4.0f, yy - 7.0f, 80.0f, 14.0f), Justification::centredLeft);
         return;
     }
 

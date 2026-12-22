@@ -69,6 +69,8 @@ private:
     std::atomic<float>* micDistance = nullptr;
     std::atomic<float>* bowPosition = nullptr;
     std::atomic<float>* technique = nullptr;
+    int liveArticulation = -1; ///< from the engine: follows keyswitches
+    int currentTechnique() const noexcept;
     std::array<float, 5> level {}, semis {}, bowSpeed {}, touch { -1.0f, -1.0f, -1.0f, -1.0f, -1.0f };
     std::atomic<float>* fiveString = nullptr;
     float bowTravel = 0.0f, bowShown = 0.0f; ///< bow position along its length (m), fade 0..1
