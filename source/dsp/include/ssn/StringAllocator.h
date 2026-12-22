@@ -63,8 +63,8 @@ public:
     int getHandPosition() const noexcept { return handPosition; }
 
     static constexpr int kDefaultHandPosition = 1; ///< half position
-    static constexpr int kHandSpan = 3;
-    static constexpr int kLegatoReach = 5;         ///< semitones a legato note may move along its string            ///< semitones under the hand without shifting
+    static constexpr int kHandSpan = 3;            ///< semitones under the hand without shifting
+    static constexpr int kLegatoReach = 5;         ///< semitones a legato note may move along its string
 
 private:
     int handPosition = kDefaultHandPosition;
