@@ -653,7 +653,10 @@ Scripts for capture (sweep generation, deconvolution) and analysis go in `resear
 
 ## 11. Immediate next steps
 
-1. Get CI green on macOS and Windows; check the AU with `auval` and the CLAP in Bitwig and Reaper.
-2. Phase 1: Python prototypes in `research/`, starting with the modal string plus fingerboard collision. It is the highest-risk and highest-value piece.
-3. Phase 1: collect freely licensed reference notes (§9, item 2) and write the analysis scripts.
-4. Read the papers listed in RESEARCH.md §8 in full. Several were only seen in abstracts because of network restrictions.
+Phases 1–6 and most of Phase 7 are done (see the run notes in `docs/design/run-notes-2026-12.md`). Next:
+
+1. Owner tasks: merge the branch to `main`, tag v0.9.x, publish the beta (the release workflow builds the installers from a tag). Check the AU with `auval` and the CLAP in Bitwig and Reaper on a Mac.
+2. Listening feedback from beta testers on arco, harmonics and the body knocks (BETA_TESTING.md).
+3. A 5-string bass (low B string): the string count is a compile-time 4 throughout the engine, the UI and the parameters, so this is a larger refactor.
+4. Eco bowing: a cleaner Helmholtz regime on the notes that double-slip (a bow-width model, or friction on a few waveguide taps).
+5. AAX (needs the AAX SDK and a PACE signing account: owner decision).
