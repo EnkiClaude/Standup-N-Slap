@@ -142,6 +142,7 @@ struct EngineParams
     float bowAttack       = 0.15f;   ///< s, time for the bow to reach its speed at mezzo velocity
     float rosinNoise      = 0.075f;   ///< relative fluctuation of the friction while sliding
     float tremoloRate     = 10.0f;   ///< bow changes per second (tremolo)
+    int ricochetBounces   = 0;       ///< spiccato: 0 = one stroke; 2…6 = a thrown bow bouncing that many times
 
     // Low-C extension (Phase 7): notes C1–D#1 play on the E string, stopped by the machine.
     // Ignored on a five-string bass (the low B plays those notes).
@@ -314,6 +315,12 @@ public:
     static constexpr float kSpiccatoAttack = 0.012f;
     static constexpr float kSpiccatoLongest = 0.14f, kSpiccatoShortest = 0.06f;
     /** Tremolo: attack of each stroke (s) and its speed relative to a sustained stroke. */
+    /** Ricochet [est]: each bounce touches the string for kRicochetContact, the bow is in the
+        air for kRicochetGap at first, and each gap is kRicochetDecay × the last (a bouncing
+        stick speeds up, about 12–20 bounces per second) at kRicochetDecay × the force. */
+    static constexpr float kRicochetContact = 0.03f;
+    static constexpr float kRicochetGap = 0.06f;
+    static constexpr float kRicochetDecay = 0.85f;
     /** Tremolo strokes: a quick reversal, the full stroke speed and 1.2 × the bow pressure
         (at most Schelleng's maximum), and no slow start on low notes. Over 5 notes × 3
         materials × 2 velocities × 4 rates the time in clean Helmholtz motion went from 24 %
@@ -388,6 +395,10 @@ private:
         int flipPeriod = 0, flipIn = 0; ///< tremolo: samples between bow changes, to the next one
         float speedScale = 1.0f;     ///< × the sustained bow speed (tremolo strokes are shorter)
         bool quickLift = false;      ///< spiccato: the bow leaves faster than at a note-off
+        int bouncesLeft = 0;         ///< ricochet: bounces still to come
+        int bounceIn = 0;            ///< ricochet: samples in the air until the next bounce
+        float bounceGap = 0.0f;      ///< ricochet: the current time in the air (s)
+        bool airborne() const noexcept { return bouncesLeft > 0 && bounceIn > 0; }
     };
 
     struct Pulse
@@ -405,6 +416,7 @@ private:
     struct KnockPulse { int pos = 0, length = 0; float peak = 0.0f; } knock;
     std::array<Bow, kNumStrings> bows;
     float bowDir = -1.0f, bowExprTarget = 1.0f, bowExpr = 1.0f, bowForceCoef = 0.0f, bowLiftCoef = 0.0f;
+    float bowBounceCoef = 0.0f;
     std::array<float, kNumStrings> muteSigma {};
     /** Where the extension machine stops the E string (semitones, ≤ 0; 0 = its E gate). */
     int gateStop = 0;

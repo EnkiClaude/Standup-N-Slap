@@ -379,6 +379,36 @@ TEST_CASE ("Spiccato, tremolo and col legno", "[arco]")
                 CHECK (std::abs (cents (r.drive, 45, 36000)) < 20.0);
         }
     }
+    SECTION ("ricochet: a thrown spiccato bounces Ricochet times, each bounce sooner")
+    {
+        for (int bounces : { 3, 5 })
+        {
+            CAPTURE (bounces);
+            auto e = std::make_unique<BassEngine>();
+            e->prepare (kFs);
+            EngineParams p;
+            p.articulation = Articulation::spiccato;
+            p.ricochetBounces = bounces;
+            e->setParams (p);
+            e->noteOn (45, 0.8f);
+            const int s = e->stringOfNote (45);
+            std::vector<int> landings;
+            bool prev = false;
+            float y = 0.0f;
+            for (int i = 0; i < (int) kFs; ++i)
+            {
+                e->render (&y, 1);
+                const bool bowed = e->hybridString (s).horizontal().isBowed();
+                if (bowed && ! prev)
+                    landings.push_back (i);
+                prev = bowed;
+            }
+            REQUIRE ((int) landings.size() == bounces);
+            for (size_t k = 2; k < landings.size(); ++k)
+                CHECK (landings[k] - landings[k - 1] < landings[k - 1] - landings[k - 2]);
+            CHECK (e->isStringActive (s)); // the string rings on after the last bounce
+        }
+    }
     SECTION ("col legno: a quiet, pitched knock with no bow on the string")
     {
         for (int note : { 33, 40, 50, 62 })

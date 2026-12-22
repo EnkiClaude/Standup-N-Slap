@@ -109,6 +109,7 @@ The default is 0.7, near the geometric centre of the window. The measured upper 
 ## 3a. Spiccato, tremolo, col legno
 
 - **Spiccato:** the bow lands with a 12 ms attack, draws for 140 ms at velocity 0 down to 60 ms at velocity 1, then lifts with the fast (8 ms) settling time instead of the 30 ms note-off lift. The string then rings freely until the note ends, with the left hand still down.
+- **Ricochet** (Ricochet 2–6, with Spiccato): the stroke is thrown. Each contact lasts 30 ms; the bow is in the air for 60 ms after the first and 0.85 × as long after each later one, landing 0.85 × as hard, in the same direction and still moving (a bouncing stick speeds up: about 11 bounces per second at first, 16 by the sixth) [est]. Between bounces the force falls with a 1.5 ms time constant: with the usual 8 ms the bow never left the string between the later, closer bounces. A note-off ends the bounces.
 - **Tremolo:** strokes at the full sustained speed with a 5 ms reversal and 1.2 × the bow pressure (at most Schelleng's maximum); the low-note slow start (§2.3) does not apply. The direction flips every 1 / Tremolo Rate seconds while the note is held. Overlapping notes on the string slur (the left hand moves, the tremolo goes on).
   - Measured as the share of time in clean Helmholtz motion (one slip per period within ±12 %) over E1, A1, D2, G2, A2 × 3 materials × 2 velocities × 6, 8, 10, 12 strokes/s: the first version (0.6 × speed, 10 ms, 1 × pressure) 24 %; this one 42 %. More pressure (1.3 ×) gave no more clean time and detuned the A2 test note by up to 30 cents (the flattening effect near the force limit); less pressure (0.5–0.7 ×) dropped it to 4–9 %. Easing the force at the turnaround was tried in the first round and did not help.
   - The low strings are still the roughest (E1 about 30 % clean at 8 strokes/s, 20 % at 12/s), which a real bass shares to a degree.
@@ -117,7 +118,7 @@ The default is 0.7, near the geometric centre of the window. The measured upper 
 ## 4. Not done yet
 
 - Explicit torsional modes and a thermal friction model (Woodhouse 2003). These would replace the bow-contact loss and might shorten the low-string attacks.
-- Sul ponticello / sul tasto presets, ricochet (several bounces per stroke), col legno tratto (drawing with the stick).
+- Sul ponticello / sul tasto presets, col legno tratto (drawing with the stick).
 - Bow position or pressure on MPE timbre (CC74 still sets the pluck position).
 - Steady arco notes sit on the body's resonances: C2 is about 15 dB louder than F2 because of the A0 air mode at 66 Hz. Real basses show this effect, but the body model was fitted to pizz averages, so its size is not checked.
 

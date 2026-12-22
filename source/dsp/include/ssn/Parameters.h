@@ -44,7 +44,7 @@ enum Index : int
     magneticLevel, fingerboardLevel, eqLow, eqMid, eqMidFreq, eqHigh, compression, stringAllocation,
     stringByChannel, legatoStyle, vibratoRate, vibratoDepth, vibratoDelay, scoopAmount, scoopTime, fallAmount,
     fallTime, slideNoise, hammerNoise, releaseNoise, followThrough, bowPosition, bowPressure, bowAttack,
-    rosinNoise, tremoloRate, harmonics, lowExtension, fiveString, stringAge, slapGroove, grooveRate, grooveSwing,
+    rosinNoise, tremoloRate, ricochet, harmonics, lowExtension, fiveString, stringAge, slapGroove, grooveRate, grooveSwing,
     grooveVelocity, grooveTiming, grooveAccent, grooveAlternate, humanise, bendRange, mpe, mpeBendRange,
     ecoSustain, ecoBrightness, tuningA4, outputGain,
     count

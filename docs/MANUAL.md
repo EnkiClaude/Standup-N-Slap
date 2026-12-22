@@ -118,6 +118,7 @@ Vibrato is driven by the mod wheel, channel aftertouch, polyphonic aftertouch or
 | Bow Attack | 20–500 ms (150 ms) | How long the bow takes to reach its speed at a medium velocity. Harder notes accelerate faster. Short attacks bite; long ones swell in. |
 | Rosin Noise | 0–100 % (25 %) | Grit and hiss from the rosin while the hair slides. |
 | Tremolo Rate | 4–20 /s (10 /s) | Bow changes per second with Tremolo. |
+| Ricochet | 0–6 (0) | With Spiccato: 2–6 turns each stroke into a thrown bow that bounces that many times, each bounce a little lighter and sooner (about 11 to 16 bounces per second). 0 or 1: a single spiccato stroke. |
 
 Velocity sets the bow speed (louder and faster), and **CC11 (expression)** or **CC2 (breath)** changes it while the note plays: use it for crescendos, swells and fades. Overlapping notes on the same string are slurred under one bow. Separate notes change bow direction, down then up.
 
@@ -289,7 +290,7 @@ Engineers usually record upright bass on two or more tracks, for example a mic a
 
 ## 7. Known limitations
 
-- Arco is new. Most notes settle into a clean tone within 0.25 s, but a few loud attacks on the open E and A take up to about 0.9 s (a real bass takes 0.05–0.2 s). Tremolo is rougher than sustained bowing, most on the E and A strings and above about 12 strokes per second. There is no ricochet.
+- Arco is new. Most notes settle into a clean tone within 0.25 s, but a few loud attacks on the open E and A take up to about 0.9 s (a real bass takes 0.05–0.2 s). Tremolo is rougher than sustained bowing, most on the E and A strings and above about 12 strokes per second.
 - The Eco engine bows with a simpler (waveguide) string. Sustained notes come close to the Standard engine, but attacks are less varied, and loud notes can sit a few cents off. It has no harmonics, col legno (plucked instead) or pitch expression.
 - Harmonics use the octave, 3rd, 4th, 5th, 6th and 8th partials (the 5th is 14 cents flat, as on a real string); the 7th is left out. A bowed 6th or 8th partial is quieter than the lower ones.
 - No dedicated "hand slap only" articulation (use the C6–E6 keys).

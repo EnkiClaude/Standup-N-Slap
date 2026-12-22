@@ -89,6 +89,7 @@ namespace
         real ("bowAttack", 7, "Bow Attack", 0.02f, 0.5f, 0.15f, Unit::milliseconds, 0.5f),
         real ("rosinNoise", 7, "Rosin Noise", 0.0f, 1.0f, 0.25f, Unit::percent),
         real ("tremoloRate", 8, "Tremolo Rate", 4.0f, 20.0f, 10.0f, Unit::perSecond),
+        real ("ricochet", 9, "Ricochet", 0.0f, 6.0f, 0.0f, Unit::none, 1.0f, 1.0f),
         toggle ("harmonics", 8, "Harmonics", false),
         toggle ("lowExtension", 8, "Low C Extension", false),
         toggle ("fiveString", 9, "Five Strings", false),
@@ -230,6 +231,7 @@ void apply (const Values& v, EngineParams& p, PerformerParams& pp) noexcept
     p.bowAttack      = at (bowAttack);
     p.rosinNoise     = 0.3f * at (rosinNoise);
     p.tremoloRate    = at (tremoloRate);
+    p.ricochetBounces = (int) std::lround (at (ricochet));
     p.harmonics      = at (harmonics) > 0.5f;
     p.lowExtension   = at (lowExtension) > 0.5f;
     p.fiveString     = at (fiveString) > 0.5f;

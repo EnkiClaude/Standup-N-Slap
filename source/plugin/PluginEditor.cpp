@@ -49,7 +49,7 @@ StandupNSlapEditor::StandupNSlapEditor (StandupNSlapProcessor& p)
     add (playSections, pages[0], "Slap groove", { "slapGroove", "grooveRate", "grooveSwing", "grooveVelocity", "grooveTiming",
                                                   "grooveAccent", "grooveAlternate", "humanise" });
     add (playSections, pages[0], "Vibrato", { "vibratoRate", "vibratoDepth", "vibratoDelay" });
-    add (playSections, pages[0], "Bow", { "bowPositionM", "bowPressure", "bowAttack", "rosinNoise", "tremoloRate" });
+    add (playSections, pages[0], "Bow", { "bowPositionM", "bowPressure", "bowAttack", "rosinNoise", "tremoloRate", "ricochet" });
 
     add (instrumentSections, pages[1], "Instrument", { "strings", "stringAge", "body", "action", "stoppedDamping", "releaseDecay",
                                                        "sympathetic", "floorCoupling", "tuningA4", "lowExtension", "fiveString" });

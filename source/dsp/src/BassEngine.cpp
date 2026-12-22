@@ -41,6 +41,7 @@ void BassEngine::prepare (double fs)
     speedCoef = 1.0f - (float) std::exp (-1.0 / (0.004 * fs));
     bowForceCoef = 1.0f - (float) std::exp (-1.0 / (0.008 * fs)); // the bow settles on the string
     bowLiftCoef = 1.0f - (float) std::exp (-1.0 / (0.03 * fs));   // and lifts off it
+    bowBounceCoef = 1.0f - (float) std::exp (-1.0 / (0.0015 * fs)); // a ricochet bounce leaves at once
     reset();
     setParams (params);
 }
@@ -589,6 +590,7 @@ void BassEngine::startBow (size_t s, float velocity, Articulation art) noexcept
     b.partial = 1;
     b.strokeLeft = -1;
     b.flipPeriod = b.flipIn = 0;
+    b.bouncesLeft = b.bounceIn = 0;
     b.speedScale = 1.0f;
     b.quickLift = false;
     // The bow presses, then draws with constant acceleration (Guettler's attacks); harder
@@ -602,6 +604,14 @@ void BassEngine::startBow (size_t s, float velocity, Articulation art) noexcept
         attack = kSpiccatoAttack;
         b.strokeLeft = (int) ((kSpiccatoLongest + (kSpiccatoShortest - kSpiccatoLongest) * velocity) * fs);
         b.quickLift = true;
+        const int bounces = std::clamp (params.ricochetBounces, 0, 8);
+        if (bounces >= 2)
+        {
+            // Ricochet: a thrown stroke, the first contact as short as the bounces.
+            b.strokeLeft = (int) (kRicochetContact * fs);
+            b.bouncesLeft = bounces - 1;
+            b.bounceGap = kRicochetGap;
+        }
     }
     else if (art == Articulation::tremolo)
     {
@@ -623,7 +633,20 @@ void BassEngine::updateBow (size_t s) noexcept
     auto& str = hybrid[s];
     const bool ecoMode = params.mode == EngineMode::eco;
     if (b.held && b.strokeLeft >= 0 && b.strokeLeft-- == 0)
+    {
         b.held = false; // spiccato: the bow bounces off
+        if (b.bouncesLeft > 0)
+            b.bounceIn = std::max (1, (int) (b.bounceGap * sampleRate));
+    }
+    if (! b.held && b.bouncesLeft > 0 && b.bounceIn > 0 && --b.bounceIn == 0)
+    {
+        // Ricochet: the bow lands again, in the same direction, a little lighter and sooner.
+        --b.bouncesLeft;
+        b.held = true;
+        b.strokeLeft = (int) (kRicochetContact * sampleRate);
+        b.dyn *= kRicochetDecay;
+        b.bounceGap *= kRicochetDecay;
+    }
     if (b.held && b.flipPeriod > 0 && --b.flipIn <= 0)
     {
         b.dir = -b.dir; // tremolo: the next short stroke
@@ -643,7 +666,7 @@ void BassEngine::updateBow (size_t s) noexcept
         }
         b.speed += std::clamp (target - b.speed, -step, step);
     }
-    else
+    else if (! b.airborne()) // a ricochet bow keeps travelling between bounces
         b.speed += (b.quickLift ? bowForceCoef : bowLiftCoef) * (target - b.speed);
     // In high positions the player moves the bow towards the bridge, keeping β (contact
     // point / sounding length) from growing as fast as the string shortens [est].
@@ -661,9 +684,14 @@ void BassEngine::updateBow (size_t s) noexcept
         const float pressure = b.flipPeriod > 0 ? std::min (1.0f, params.bowPressure * kTremoloPressure) : params.bowPressure;
         forceTarget = pressure * fMax;
     }
-    b.force += (b.held || b.quickLift ? bowForceCoef : bowLiftCoef) * (forceTarget - b.force);
+    const float forceCoef = b.held ? bowForceCoef : b.bouncesLeft > 0 ? bowBounceCoef : b.quickLift ? bowForceCoef : bowLiftCoef;
+    b.force += forceCoef * (forceTarget - b.force);
     if (! b.held && b.force < 0.01f)
-        b.force = b.speed = 0.0f;
+    {
+        b.force = 0.0f;
+        if (! b.airborne())
+            b.speed = 0.0f;
+    }
     if (ecoMode)
         ecoBowed[s].setBow (b.force, b.speed, params.rosinNoise);
     else
@@ -777,6 +805,7 @@ void BassEngine::noteOff (int midiNote, bool fall) noexcept
             continue;
         heldNote[s] = -1;
         bows[s].held = false;
+        bows[s].bouncesLeft = 0;
         if (touchHold[s] != 0)
         {
             touchHold[s] = 0;
@@ -814,6 +843,7 @@ void BassEngine::allNotesOff() noexcept
         handMuted[s] = true;
         heldNote[s] = -1;
         bows[s].held = false;
+        bows[s].bouncesLeft = 0;
         touchHold[s] = 0;
         hybrid[s].setTouch (0.5f, kTouchWidth, 0.0f);
         expr[s].falling = false;
@@ -834,7 +864,7 @@ void BassEngine::render (float* out, int numSamples, const StemOutputs& stemOut)
             for (size_t s = 0; s < eco.size(); ++s)
             {
                 sum += eco[s].processSample();
-                if (bows[s].held || bows[s].force > 0.0f)
+                if (bows[s].held || bows[s].force > 0.0f || bows[s].airborne())
                     updateBow (s);
                 bowed += ecoBowed[s].processSample();
             }
@@ -893,7 +923,7 @@ void BassEngine::render (float* out, int numSamples, const StemOutputs& stemOut)
                 }
                 bursts.trigger (kRestThump, e.restLevel);
             }
-            if (bows[s].held || bows[s].force > 0.0f)
+            if (bows[s].held || bows[s].force > 0.0f || bows[s].airborne())
                 updateBow (s);
             if (touchHold[s] > 0 && --touchHold[s] == 0)
                 str.setTouch (0.5f, kTouchWidth, 0.0f); // the finger leaves; the harmonic rings on
