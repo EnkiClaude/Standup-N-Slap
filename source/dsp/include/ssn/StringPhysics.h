@@ -18,8 +18,9 @@ inline constexpr float kNutGap         = 0.0008f; ///< m, string height over the
     44.1 kHz). Only extreme pulls (> 4 cm) reach it. */
 inline constexpr float kMaxTensionFactor = 0.25f;
 
-/** Medium-setup action at the end of the fingerboard, E..G (m) [cited: G 6–7 mm … E 9–10 mm]. */
-inline constexpr std::array<float, kNumStrings> kActionMedium { 0.0095f, 0.0085f, 0.0075f, 0.0065f };
+/** Medium-setup action at the end of the fingerboard, E..G, B (m) [cited: G 6–7 mm … E
+    9–10 mm; B est, following the trend]. */
+inline constexpr std::array<float, kNumStrings> kActionMedium { 0.0095f, 0.0085f, 0.0075f, 0.0065f, 0.0105f };
 
 enum class MaterialId { steel = 0, synthetic = 1, gut = 2 };
 
@@ -44,21 +45,23 @@ struct Material
 };
 
 /** Presets. Axial stiffness falls towards the G string (thinner cores): the corpus shows a
-    clear glide only on E (+10…28 cents), ≈ 0 on the others (research/data/REFERENCE_FINDINGS.md). */
+    clear glide only on E (+10…28 cents), ≈ 0 on the others (research/data/REFERENCE_FINDINGS.md).
+    The low B (last) [est]: tension as the E (five-string sets keep it even), inharmonicity
+    and axial stiffness continuing the E…G trend. */
 inline const Material& getMaterial (MaterialId id) noexcept
 {
     static const Material steel {
-        "Steel", { 324.0f, 314.0f, 304.0f, 299.0f }, { 1.0e-4f, 1.2e-4f, 1.5e-4f, 1.8e-4f },
-        { 1.6e5f, 0.9e5f, 0.55e5f, 0.35e5f }, 6.0f, 450.0f, 1.15f, 0.3f, 0.4f, 5.0e11f, 1.5f
+        "Steel", { 324.0f, 314.0f, 304.0f, 299.0f, 326.0f }, { 1.0e-4f, 1.2e-4f, 1.5e-4f, 1.8e-4f, 0.9e-4f },
+        { 1.6e5f, 0.9e5f, 0.55e5f, 0.35e5f, 2.4e5f }, 6.0f, 450.0f, 1.15f, 0.3f, 0.4f, 5.0e11f, 1.5f
     };
     // Fitted to the user-supplied walking-bass recording: steel-like low end, steep HF loss.
     static const Material synthetic {
-        "Synthetic", { 240.0f, 235.0f, 228.0f, 220.0f }, { 1.2e-4f, 1.4e-4f, 1.8e-4f, 2.2e-4f },
-        { 0.9e5f, 0.55e5f, 0.35e5f, 0.22e5f }, 5.0f, 160.0f, 1.8f, 0.3f, 0.6f, 2.0e11f, 1.5f
+        "Synthetic", { 240.0f, 235.0f, 228.0f, 220.0f, 242.0f }, { 1.2e-4f, 1.4e-4f, 1.8e-4f, 2.2e-4f, 1.1e-4f },
+        { 0.9e5f, 0.55e5f, 0.35e5f, 0.22e5f, 1.3e5f }, 5.0f, 160.0f, 1.8f, 0.3f, 0.6f, 2.0e11f, 1.5f
     };
     static const Material gut {
-        "Gut", { 161.0f, 158.0f, 155.0f, 145.0f }, { 5.0e-5f, 8.0e-5f, 2.0e-4f, 3.0e-4f },
-        { 6.0e4f, 3.5e4f, 2.2e4f, 1.4e4f }, 2.5f, 120.0f, 1.5f, 0.35f, 0.8f, 1.0e11f, 1.5f
+        "Gut", { 161.0f, 158.0f, 155.0f, 145.0f, 163.0f }, { 5.0e-5f, 8.0e-5f, 2.0e-4f, 3.0e-4f, 4.0e-5f },
+        { 6.0e4f, 3.5e4f, 2.2e4f, 1.4e4f, 8.5e4f }, 2.5f, 120.0f, 1.5f, 0.35f, 0.8f, 1.0e11f, 1.5f
     };
     switch (id)
     {

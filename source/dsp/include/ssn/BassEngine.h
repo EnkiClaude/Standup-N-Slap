@@ -31,10 +31,17 @@ namespace midimap
     inline constexpr int kArcoKey        = 19; ///< G0 = Arco (F0 / F#0 are the scoop and fall-off keys)
     inline constexpr int kSpiccatoKey    = 21; ///< A0 = Spiccato, A#0 Tremolo, B0 Col legno (G#0: harmonics)
     inline constexpr int kColLegnoKey    = 23;
+    /** B-1: col legno as well; the only col legno key on a five-string bass, where B0 is the
+        open low B. */
+    inline constexpr int kColLegnoAltKey = 11;
 
     /** The technique a keyswitch selects, or -1 if the note is not a keyswitch. */
-    inline int keyswitchArticulation (int note) noexcept
+    inline int keyswitchArticulation (int note, bool fiveString = false) noexcept
     {
+        if (note == kColLegnoAltKey)
+            return (int) Articulation::colLegno;
+        if (fiveString && note == kColLegnoKey)
+            return -1;
         if (note >= kKeyswitchFirst && note <= kKeyswitchLast)
             return note - kKeyswitchFirst;
         if (note == kArcoKey)
@@ -48,6 +55,8 @@ namespace midimap
     {
         if (a == Articulation::arco)
             return kArcoKey;
+        if (a == Articulation::colLegno)
+            return kColLegnoAltKey; // works with four and five strings
         if (a >= Articulation::spiccato)
             return kSpiccatoKey + (int) a - (int) Articulation::spiccato;
         return kKeyswitchFirst + (int) a;
@@ -135,7 +144,11 @@ struct EngineParams
     float tremoloRate     = 10.0f;   ///< bow changes per second (tremolo)
 
     // Low-C extension (Phase 7): notes C1–D#1 play on the E string, stopped by the machine.
+    // Ignored on a five-string bass (the low B plays those notes).
     bool lowExtension     = false;
+
+    // Five strings (Phase 7): a low B string (B0, MIDI 23) below the E.
+    bool fiveString       = false;
 
     // Harmonics (Phase 7)
     bool harmonics        = false;   ///< every note is played as a harmonic (as NoteOptions::harmonic)
@@ -184,6 +197,7 @@ public:
     void prepare (double sampleRate);
     void reset() noexcept;
     void setParams (const EngineParams& p) noexcept;
+    const EngineParams& getParams() const noexcept { return params; }
 
     /** velocity 0..1. Keyswitch and hand-slap notes are handled here too (see midimap). */
     void noteOn (int midiNote, float velocity) noexcept { noteOn (midiNote, velocity, NoteOptions {}); }
@@ -239,6 +253,14 @@ public:
     uint32_t handSlapCount() const noexcept { return handSlaps; }
     bool isStringActive (int stringIndex) const noexcept;
     HybridString& hybridString (int i) noexcept { return hybrid[(size_t) i]; }
+
+    /** The next lower string, or -1 (E → low B when fitted). */
+    int lowerString (int s) const noexcept
+    {
+        if (s == 0)
+            return params.fiveString ? kLowBString : -1;
+        return s == kLowBString ? -1 : s - 1;
+    }
     BowedWaveguide& ecoBowedString (int i) noexcept { return ecoBowed[(size_t) i]; }
     /** Current expressive pitch offset of a string (bend + vibrato + scoop/fall), semitones. */
     float pitchOffset (int stringIndex) const noexcept { return hybrid[(size_t) stringIndex].getPitchOffset(); }
@@ -386,7 +408,7 @@ private:
     float globalBendTarget = 0.0f, globalBend = 0.0f, globalVibratoTarget = 0.0f, globalVibrato = 0.0f;
     float bendCoef = 0.0f, vibCoef = 0.0f, speedCoef = 0.0f;
     int64_t now = 0;
-    std::array<int, kNumStrings> heldNote { -1, -1, -1, -1 };
+    std::array<int, kNumStrings> heldNote { -1, -1, -1, -1, -1 };
     std::array<float, kNumStrings> meter {};
     float meterDecay = 0.9998f;
     uint32_t handSlaps = 0;

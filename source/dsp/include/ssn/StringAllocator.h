@@ -33,16 +33,22 @@ struct StringState
 class StringAllocator
 {
 public:
-    /** Phase-0 rule (stateless): returns the string index (0 = E … 3 = G), or -1 if the
-        note is unplayable. */
-    static int stringForNote (int midiNote) noexcept;
+    /** Phase-0 rule (stateless): returns the string index (0 = E … 3 = G, 4 = low B when
+        fitted), or -1 if the note is unplayable. */
+    static int stringForNote (int midiNote, bool fiveString = false) noexcept;
 
-    /** True if the note can be stopped on string s. */
-    static bool playableOn (int midiNote, int s) noexcept
+    /** True if the note can be stopped on string s (the low B only when fitted). */
+    static bool playableOn (int midiNote, int s, bool fiveString = false) noexcept
     {
+        if (s < 0 || s >= kNumStrings || (s == kLowBString && ! fiveString))
+            return false;
         const int offset = midiNote - kOpenStringMidi[(size_t) s];
-        return s >= 0 && s < kNumStrings && offset >= 0 && offset <= kMaxSemitonesAboveOpen;
+        return offset >= 0 && offset <= kMaxSemitonesAboveOpen;
     }
+
+    /** Fits or removes the low B string. */
+    void setFiveString (bool on) noexcept { fiveString = on; }
+    bool hasFiveStrings() const noexcept { return fiveString; }
 
     void reset() noexcept { handPosition = kDefaultHandPosition; }
 
@@ -60,5 +66,6 @@ public:
 
 private:
     int handPosition = kDefaultHandPosition;
+    bool fiveString = false;
 };
 } // namespace ssn

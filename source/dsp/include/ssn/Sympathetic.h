@@ -26,7 +26,7 @@ class SympatheticStrings
 {
 public:
     static constexpr int kModes = 12;
-    static constexpr int kTotal = kNumStrings * kModes; // 48: a multiple of 8, vectorises cleanly
+    static constexpr int kTotal = kNumStrings * kModes; // 60 (the vector loop handles the tail)
     /** Coupling at level 1: a partial driven exactly at resonance settles at this fraction
         of the driving bridge force [est; calibrated in tests/test_Body.cpp]. */
     static constexpr float kCoupling = 2.0f;
@@ -65,6 +65,16 @@ public:
             sn[n] = std::sin (w);
         }
         applyDamping (s);
+    }
+
+    /** An absent string (the low B on a four-string bass) takes no drive and adds nothing. */
+    void setPresent (int s, bool on) noexcept
+    {
+        if (present[(size_t) s] != on)
+        {
+            present[(size_t) s] = on;
+            applyDamping (s);
+        }
     }
 
     /** Enabled strings ring along; a disabled one decays with T60 ≈ 50 ms. */
@@ -110,7 +120,7 @@ private:
         for (int m = 0; m < kModes; ++m)
         {
             const auto n = (size_t) (s * kModes + m);
-            if (rOpen[n] <= 0.0f)
+            if (rOpen[n] <= 0.0f || ! present[(size_t) s])
             {
                 rc[n] = rsn[n] = b[n] = 0.0f;
                 re[n] = im[n] = 0.0f;
@@ -126,7 +136,8 @@ private:
     }
 
     alignas (32) std::array<float, kTotal> re {}, im {}, rc {}, rsn {}, b {}, rOpen {}, c {}, sn {};
-    std::array<bool, kNumStrings> enabled { true, true, true, true };
+    std::array<bool, kNumStrings> enabled { true, true, true, true, true };
+    std::array<bool, kNumStrings> present { true, true, true, true, false };
     double fs = 48000.0;
     float level = 1.0f;
 };

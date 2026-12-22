@@ -239,7 +239,7 @@ void Performer::setArticulation (int index) noexcept
 
 void Performer::noteOn (int channel, int note, float velocity, int64_t time) noexcept
 {
-    if (midimap::keyswitchArticulation (note) >= 0)
+    if (midimap::keyswitchArticulation (note, engine.getParams().fiveString) >= 0)
     {
         engine.noteOn (note, velocity);
         return;
@@ -279,7 +279,7 @@ void Performer::noteOn (int channel, int note, float velocity, int64_t time) noe
     o.harmonic = harmonicHeld;
     if (params.stringSelect == StringSelect::channel)
     {
-        // Channels 1–4 (or 2–5 with MPE, channel 1 being the master) = E, A, D, G.
+        // Channels 1–5 (or 2–6 with MPE, channel 1 being the master) = E, A, D, G, low B.
         const int s = params.mpe ? channel - 1 : channel;
         if (s >= 0 && s < kNumStrings)
             o.forcedString = s;
@@ -355,7 +355,7 @@ void Performer::noteOff (int note, int64_t time) noexcept
         harmonicHeld = false;
         return;
     }
-    if (midimap::keyswitchArticulation (note) >= 0
+    if (midimap::keyswitchArticulation (note, engine.getParams().fiveString) >= 0
         || (note >= midimap::kHandSlapFirst && note <= midimap::kHandSlapLast)
         || (note >= midimap::kKnockFirst && note <= midimap::kKnockLast))
         return;

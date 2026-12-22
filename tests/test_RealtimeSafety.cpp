@@ -50,6 +50,7 @@ TEST_CASE ("Audio-thread engine calls never allocate", "[engine][realtime]")
             p.floorDb = 2.0f * (float) mat;
             p.sympathetic = 0.5f + (float) mat;
             p.lowExtension = mat == 1;
+            p.fiveString = mat == 2;
             engine->setParams (p);
             for (int note : { 25, 28, 30, 33, 40, 45, 52 })
             {

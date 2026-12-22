@@ -133,7 +133,8 @@ Velocity sets the bow speed (louder and faster), and **CC11 (expression)** or **
 | Sympathetic | 0–400 % (100 %) | How strongly the open strings you are not playing ring along. |
 | Floor Coupling | −6 to +9 dB (0 dB) | Low-end lift from the end pin resting on the floor (a wooden stage gives more). |
 | Tuning | 415–466 Hz (440 Hz) | Reference pitch of A4. |
-| Low C Extension | Off / On (Off) | A C extension on the E string, as on many orchestral basses: the string continues past the nut over the scroll, and a machine with metal fingers stops it at C1–D#1 (MIDI 24–27). The fingers clack as they move (level: Hammer Noise). Notes there cannot slide or hammer, and nothing on the extension touches the fingerboard. |
+| Low C Extension | Off / On (Off) | A C extension on the E string, as on many orchestral basses: the string continues past the nut over the scroll, and a machine with metal fingers stops it at C1–D#1 (MIDI 24–27). The fingers clack as they move (level: Hammer Noise). Notes there cannot slide or hammer, and nothing on the extension touches the fingerboard. Ignored when Five Strings is on. |
+| Five Strings (Low B) | Off / On (Off) | Adds a fifth string tuned to B0 (MIDI 23) below the E, as on many orchestral and some jazz basses. The four usual strings keep their notes, channels and CC20 values; the B is string 5. Its fundamental is weak and its octave strong, as on a real low B. Because B0 is then a note, use **B-1 (11)** for Col legno. |
 
 **Left hand**
 
@@ -153,7 +154,7 @@ Velocity sets the bow speed (louder and faster), and **CC11 (expression)** or **
 | Control | Range (default) | What it does |
 |---|---|---|
 | String Allocation | Lowest Position / Prefer Open / Stay in Position (Lowest Position) | How a note picks its string. *Stay in Position* follows your left hand up the neck, as a bassist would. CC20 can force a string. |
-| String by MIDI Channel | Off / On (Off) | For guitar-style MIDI controllers: channels 1–4 (2–5 with MPE) play strings E, A, D, G. |
+| String by MIDI Channel | Off / On (Off) | For guitar-style MIDI controllers: channels 1–4 (2–5 with MPE) play strings E, A, D, G, and channel 5 (6 with MPE) the low B when Five Strings is on. |
 | Pitch-Bend Range | 0–12 st (2) | Pitch bend range for ordinary pitch bend. |
 | MPE | Off / On (Off) | MPE lower zone: per-note bend, pressure (vibrato) and slide (CC74). |
 | MPE Bend Range | 1–96 st (48) | Per-note bend range on MPE member channels. |
@@ -223,9 +224,9 @@ Engineers usually record upright bass on two or more tracks, for example a mic a
 
 | Input | What it does |
 |---|---|
-| **E1 (28) … G4 (67)** | Notes. Notes started together become double stops on separate strings. With **Low C Extension**, C1 (24) … D#1 (27) too, on the E string. |
+| **E1 (28) … G4 (67)** | Notes. Notes started together become double stops on separate strings. With **Low C Extension**, C1 (24) … D#1 (27) too, on the E string. With **Five Strings**, B0 (23) … on the low B string. |
 | **Overlapping notes** | Legato on one string: slide, hammer-on or pull-off (**Legato Style**). With Arco, a slur under one bow. |
-| **C0 (12)** Pizz · **C#0 (13)** Thumb · **D0 (14)** Slap · **D#0 (15)** Snap · **E0 (16)** Ghost · **G0 (19)** Arco · **A0 (21)** Spiccato · **A#0 (22)** Tremolo · **B0 (23)** Col legno | Keyswitches for the technique of the following notes. CC32 (nine equal bins, Pizz … Col legno, in this order) and program change 0–8 do the same. |
+| **C0 (12)** Pizz · **C#0 (13)** Thumb · **D0 (14)** Slap · **D#0 (15)** Snap · **E0 (16)** Ghost · **G0 (19)** Arco · **A0 (21)** Spiccato · **A#0 (22)** Tremolo · **B0 (23)** or **B-1 (11)** Col legno (B-1 only with Five Strings) | Keyswitches for the technique of the following notes. CC32 (nine equal bins, Pizz … Col legno, in this order) and program change 0–8 do the same. |
 | **F0 (17)** held | Scoop: notes started while it is held slide up into pitch. |
 | **F#0 (18)** held | Fall-off: notes released while it is held slide down as they stop. |
 | **G#0 (20)** held | Harmonics: notes started while it is held are played as harmonics (§5), with any technique. |
@@ -235,7 +236,7 @@ Engineers usually record upright bass on two or more tracks, for example a mic a
 | **Mod wheel (CC1), aftertouch** | Vibrato amount. |
 | **CC11 (expression), CC2 (breath)** | Arco: bow speed (dynamics) while notes play. 127 = as the velocity says. |
 | **Pitch bend** | ± Pitch-Bend Range. |
-| **CC20** | Force the string: 0 = automatic, 1 = E, 2 = A, 3 = D, 4 = G. |
+| **CC20** | Force the string: 0 = automatic, 1 = E, 2 = A, 3 = D, 4 = G, 5 = low B (Five Strings). |
 | **CC64** | Sustain: note releases wait for the pedal. |
 | **CC74** | Pluck position for the next notes on that channel (higher = nearer the bridge, brighter). |
 | **CC120 / CC123** | All sound off / all notes off. |

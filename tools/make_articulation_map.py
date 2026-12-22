@@ -25,7 +25,7 @@ ZONES = [  # (first, last, colour, label)
     (19, 19, "#e2a93b", ""),  # Arco keyswitch (same colour as the technique keys)
     (20, 20, "#c4733a", ""),  # Harmonics, held
     (21, 23, "#e2a93b", ""),  # Spiccato, Tremolo, Col legno
-    (24, 27, "#b7cba9", "Low C extension"),
+    (24, 27, "#b7cba9", "Low C ext. / low B"),
     (28, 67, "#7fa36b", "Playing range E1 – G4"),
     (84, 88, "#b4524a", "Hand slaps, knocks"),
     (89, 91, "#8a5a44", ""),  # body knocks
@@ -38,7 +38,7 @@ GROUPS = [  # dense clusters, labelled with a bracket and an aligned list
     (12, 23, "left", [("C0  (12)", "Pizz"), ("C#0 (13)", "Thumb"), ("D0  (14)", "Slap"), ("D#0 (15)", "Snap"),
                       ("E0  (16)", "Ghost"), ("F0  (17)", "Scoop, hold"), ("F#0 (18)", "Fall, hold"),
                       ("G0  (19)", "Arco"), ("G#0 (20)", "Harmonics, hold"),
-                      ("A0  (21)", "Spiccato"), ("A#0 (22)", "Tremolo"), ("B0  (23)", "Col legno")]),
+                      ("A0  (21)", "Spiccato"), ("A#0 (22)", "Tremolo"), ("B0  (23)", "Col legno (B-1 too)")]),
     (84, 91, "right", [("C6, C#6 (84, 85)", "Palm"), ("D6, D#6 (86, 87)", "Fingers"), ("E6      (88)", "Heel"),
                        ("F6      (89)", "Knock: knuckle"), ("F#6     (90)", "Knock: palm"), ("G6      (91)", "Knock: fingertip")]),
 ]
@@ -140,14 +140,14 @@ def main(out):
         ("CC1 / AT", "vibrato amount (mod wheel, aftertouch)"),
         ("CC11 / CC2", "arco: bow speed (dynamics, swells)"),
         ("Pitch bend", "± Pitch-Bend Range (default 2 st)"),
-        ("CC20", "force string: 0 auto, 1 E, 2 A, 3 D, 4 G"),
+        ("CC20", "force string: 0 auto, 1 E, 2 A, 3 D, 4 G, 5 B"),
         ("CC32", "technique: 9 equal bins, Pizz → Col legno"),
         ("Prog. change", "0–8: the techniques in keyswitch order"),
         ("CC64", "sustain: releases wait for the pedal"),
         ("CC74", "pluck position of next notes (up = bridge)"),
         ("CC120 / 123", "all sound off / all notes off"),
         ("MPE", "per-note bend, pressure = vibrato, CC74"),
-        ("By channel", "ch 1–4 (2–5 with MPE) = strings E A D G"),
+        ("By channel", "ch 1–5 (2–6 with MPE) = strings E A D G B"),
         ("CLAP expr.", "tuning, vibrato, pressure, brightness"),
     ], 0.27)
 

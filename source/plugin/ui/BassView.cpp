@@ -15,7 +15,7 @@ namespace
     constexpr float kBodyEnd = 1.50f;        // bottom of the lower bout
     constexpr float kBelowBridge = kBodyEnd - kScale + 0.03f;
     constexpr float kSpacingScale = 1.4f;    // string spacing exaggerated for visibility
-    const char* const kNames[] = { "E", "A", "D", "G" };
+    const char* const kNames[] = { "E", "A", "D", "G", "B" };
 
     struct Seg { float c1x, c1y, c2x, c2y, x, y; };
     // Right half of the outline, from the neck heel at the shoulder down to the bottom centre:
@@ -58,6 +58,7 @@ BassView::BassView (StandupNSlapProcessor& p, Mode m) : processor (p), mode (m)
     micDistance = s.getRawParameterValue ("micDistance");
     bowPosition = s.getRawParameterValue ("bowPositionM");
     technique = s.getRawParameterValue ("technique");
+    fiveString = s.getRawParameterValue ("fiveString");
     setInterceptsMouseClicks (false, false);
     startTimerHz (mode == Mode::play ? 30 : 10);
 }
@@ -78,7 +79,7 @@ void BassView::timerCallback()
         // The bow follows the fastest bowed string: it travels along its length (a stroke of
         // up to ±0.3 m) and fades in and out as it touches and leaves the strings.
         int fastest = -1;
-        for (int s = 0; s < 4; ++s)
+        for (int s = 0; s < (int) bowSpeed.size(); ++s)
             if (std::abs (bowSpeed[(size_t) s]) > 1.0e-6f && (fastest < 0 || std::abs (bowSpeed[(size_t) s]) > std::abs (bowSpeed[(size_t) fastest])))
                 fastest = s;
         if (fastest >= 0)
@@ -113,6 +114,7 @@ BassView::Geometry BassView::geometry() const
     g.bridge = g.nut + kScale * g.unit;
     g.bottom = g.area.getBottom();
     g.cx = g.area.getCentreX();
+    g.count = fiveString != nullptr && fiveString->load() > 0.5f ? 5 : 4;
     return g;
 }
 
@@ -121,7 +123,7 @@ float BassView::Geometry::stringX (int s, float yy) const noexcept
     // Real spacing 2.0 cm at the nut, 2.6 cm at the bridge (exaggerated).
     const float t = juce::jlimit (0.0f, 1.0f, (yy - nut) / (bridge - nut));
     const float spacing = (0.020f + 0.006f * t) * kSpacingScale * unit;
-    return cx + ((float) s - 1.5f) * spacing;
+    return cx + offset (s) * spacing;
 }
 
 juce::Path BassView::bodyOutline (const Geometry& geo) const
@@ -247,8 +249,13 @@ void BassView::drawNeck (juce::Graphics& g, const Geometry& geo) const
     pegbox.addRoundedRectangle (cx - boxHalf, boxTop, 2.0f * boxHalf, geo.nut - boxTop + 0.02f * u, 0.012f * u);
     fillWithShadow (g, pegbox, 0.04f * u, { 3, 6 }, 0.6f);
     for (float side : { -1.0f, 1.0f })
-        for (float ky : { -0.045f, -0.125f })
+        for (int k = 0; k < 3; ++k)
         {
+            // Two machines a side; a five-string has a third on the bass side for the low B.
+            const bool three = geo.count == 5 && side < 0.0f;
+            if (k == 2 && ! three)
+                continue;
+            const float ky = three ? -0.035f - 0.066f * (float) k : (k == 0 ? -0.045f : -0.125f);
             const float yy = geo.y (ky);
             // Shaft, gear housing and the "butterfly" key
             g.setColour (Colour (0xff8a6a2c));
@@ -385,12 +392,12 @@ void BassView::drawInstrument (juce::Graphics& g, const Geometry& geo) const
 
     // The still parts of the strings: in the pegbox and between the bridge and the tailpiece.
     const auto colour = stringColour (strings != nullptr ? roundToInt (strings->load()) : 0);
-    for (int s = 0; s < 4; ++s)
+    for (int s = 0; s < geo.count; ++s)
     {
-        const float thickness = (3.0f - 0.45f * (float) s) * geo.unit / 330.0f;
-        const float rollerY = geo.y (-0.035f - 0.036f * (float) (3 - s));
-        const float tx = geo.cx + ((float) s - 1.5f) * 0.022f * geo.unit, ty = geo.y (1.145f);
-        for (auto [x0, y0, x1, y1] : { std::tuple { geo.stringX (s, geo.nut), geo.nut, geo.cx + ((float) s - 1.5f) * 0.006f * geo.unit, rollerY },
+        const float thickness = (3.0f - 0.45f * Geometry::pitchRank (s)) * geo.unit / 330.0f;
+        const float rollerY = geo.y (-0.035f - 0.036f * (3.0f - Geometry::pitchRank (s)));
+        const float tx = geo.cx + geo.offset (s) * 0.022f * geo.unit, ty = geo.y (1.145f);
+        for (auto [x0, y0, x1, y1] : { std::tuple { geo.stringX (s, geo.nut), geo.nut, geo.cx + geo.offset (s) * 0.006f * geo.unit, rollerY },
                                        std::tuple { geo.stringX (s, geo.bridge), geo.bridge, tx, ty } })
         {
             g.setColour (Colours::black.withAlpha (0.4f));
@@ -407,10 +414,10 @@ void BassView::drawStrings (juce::Graphics& g, const Geometry& geo)
 {
     using namespace juce;
     const auto colour = stringColour (strings != nullptr ? roundToInt (strings->load()) : 0);
-    for (int s = 0; s < 4; ++s)
+    for (int s = 0; s < geo.count; ++s)
     {
         const float stopY = geo.y (kScale * (1.0f - std::pow (2.0f, -jmax (0.0f, semis[(size_t) s]) / 12.0f)));
-        const float thickness = (3.0f - 0.45f * (float) s) * geo.unit / 330.0f;
+        const float thickness = (3.0f - 0.45f * Geometry::pitchRank (s)) * geo.unit / 330.0f;
         const float lv = level[(size_t) s];
         const float amp = mode == Mode::play && lv > 1.0e-4f ? jlimit (0.0f, 9.0f, 2.2f * (float) std::log10 (lv / 1.0e-4f)) : 0.0f;
 
@@ -461,7 +468,7 @@ void BassView::drawStrings (juce::Graphics& g, const Geometry& geo)
         // String name, printed on the tailpiece.
         g.setColour (colours::text.withAlpha (0.55f));
         g.setFont (fonts::label (10.0f, true));
-        g.drawText (kNames[s], Rectangle<float> (14.0f, 12.0f).withCentre ({ geo.cx + ((float) s - 1.5f) * 0.022f * geo.unit, geo.y (1.18f) }),
+        g.drawText (kNames[s], Rectangle<float> (14.0f, 12.0f).withCentre ({ geo.cx + geo.offset (s) * 0.022f * geo.unit, geo.y (1.18f) }),
                     Justification::centred);
     }
 }
@@ -473,7 +480,7 @@ void BassView::drawHands (juce::Graphics& g, const Geometry& geo)
         return;
     const float u = geo.unit;
     // Left hand: a fingertip on each stopped, sounding string.
-    for (int s = 0; s < 4; ++s)
+    for (int s = 0; s < geo.count; ++s)
         if (semis[(size_t) s] > 0.05f && level[(size_t) s] > 3.0e-4f)
         {
             const float yy = geo.y (kScale * (1.0f - std::pow (2.0f, -semis[(size_t) s] / 12.0f)));
@@ -494,7 +501,7 @@ void BassView::drawHands (juce::Graphics& g, const Geometry& geo)
     if (pluckPosition != nullptr && ! arco)
     {
         const float yy = geo.bridge - pluckPosition->load() * u;
-        const float x0 = geo.stringX (0, yy) - 0.03f * u, x1 = geo.stringX (3, yy) + 0.03f * u;
+        const float x0 = geo.stringX (geo.lowest(), yy) - 0.03f * u, x1 = geo.stringX (3, yy) + 0.03f * u;
         const float dashes[] = { 3.0f, 3.0f };
         g.setColour (colours::accent.withAlpha (0.55f));
         g.drawDashedLine ({ x0, yy, x1, yy }, dashes, 2, 1.2f);
@@ -523,7 +530,7 @@ void BassView::drawBow (juce::Graphics& g, const Geometry& geo)
     const float semitones = bowString >= 0 ? semis[(size_t) bowString] : 0.0f;
     const float contact = std::max (0.015f, bowPosition->load() * std::pow (std::exp2 (-semitones / 12.0f), 0.75f));
     const float yy = geo.bridge - contact * u;
-    const float x0 = geo.stringX (0, yy) - 0.03f * u, x1 = geo.stringX (3, yy) + 0.03f * u;
+    const float x0 = geo.stringX (geo.lowest(), yy) - 0.03f * u, x1 = geo.stringX (3, yy) + 0.03f * u;
     if (bowShown <= 0.0f)
     {
         // Arco selected, nothing bowed: mark where the bow will play.
@@ -538,7 +545,7 @@ void BassView::drawBow (juce::Graphics& g, const Geometry& geo)
     // The bow seen from the front: a stick over a pale hair ribbon, slightly tilted towards
     // the string it plays, with the frog (ebony, mother-of-pearl eye) at the right.
     const float length = 0.72f * u, hair = std::max (2.0f, 0.009f * u);
-    const float tilt = bowString >= 0 ? -0.05f * ((float) bowString - 1.5f) : 0.0f;
+    const float tilt = bowString >= 0 ? -0.05f * geo.offset (bowString) : 0.0f;
     const float cx = geo.stringX (std::max (bowString, 0), yy) + bowTravel * u;
     Graphics::ScopedSaveState state (g);
     g.addTransform (AffineTransform::rotation (tilt, geo.stringX (std::max (bowString, 0), yy), yy));
@@ -624,7 +631,8 @@ void BassView::paint (juce::Graphics& g)
 {
     const auto geo = geometry();
     const float scale = std::round (g.getInternalContext().getPhysicalPixelScaleFactor() * 100.0f) / 100.0f;
-    const int bodyKey = (body != nullptr ? juce::roundToInt (body->load()) : 0) * 4 + (strings != nullptr ? juce::roundToInt (strings->load()) : 0);
+    const int bodyKey = ((body != nullptr ? juce::roundToInt (body->load()) : 0) * 4 + (strings != nullptr ? juce::roundToInt (strings->load()) : 0)) * 2
+                        + (geo.count == 5 ? 1 : 0);
     if (! cache.isValid() || std::abs (scale - cacheScale) > 0.001f || bodyKey != cacheBody)
     {
         cacheScale = scale;

@@ -107,6 +107,8 @@ void BassEngine::setParams (const EngineParams& p) noexcept
     body.setConstruction (params.bodyConstruction);
     mic.setSettings (params.mic);
     sympathetic.setLevel (params.sympathetic);
+    sympathetic.setPresent (kLowBString, params.fiveString);
+    allocator.setFiveString (params.fiveString);
     auto levels = params.pickups;
     levels.magnetic *= kMagneticSensitivity[(size_t) params.material];
     pickups.setLevels (levels);
@@ -232,7 +234,7 @@ void BassEngine::setNoteVibrato (int midiNote, float amount) noexcept
 void BassEngine::noteOn (int midiNote, float velocity, const NoteOptions& options) noexcept
 {
     velocity = std::clamp (velocity, 0.0f, 1.0f);
-    if (const int ks = midimap::keyswitchArticulation (midiNote); ks >= 0)
+    if (const int ks = midimap::keyswitchArticulation (midiNote, params.fiveString); ks >= 0)
     {
         articulation = (Articulation) ks;
         return;
@@ -262,7 +264,7 @@ void BassEngine::noteOn (int midiNote, float velocity, const NoteOptions& option
     const auto window = (int64_t) (params.chordWindow * sampleRate);
     const int forced = harmonic && hp.string >= 0 ? hp.string : options.forcedString;
     // Below the open E, with the extension: the E string, stopped by the machine.
-    const bool extension = params.lowExtension && stopNote < kOpenStringMidi[0]
+    const bool extension = params.lowExtension && ! params.fiveString && stopNote < kOpenStringMidi[0]
                            && stopNote >= kOpenStringMidi[0] - kExtensionSemitones;
     const int s = extension ? 0 : allocator.allocate (stopNote, params.allocation, forced, states, now, window);
     if (s < 0)
@@ -271,7 +273,7 @@ void BassEngine::noteOn (int midiNote, float velocity, const NoteOptions& option
     // The machine's fingers move when the E string goes to another extension note or back:
     // a mechanical clack, and no slide or hammer across the nut.
     bool gateMoves = false;
-    if (s == 0 && params.lowExtension)
+    if (s == 0 && params.lowExtension && ! params.fiveString)
     {
         const int stop = extension ? stopNote - kOpenStringMidi[0] : 0;
         gateMoves = stop != gateStop;
@@ -465,7 +467,7 @@ void BassEngine::noteOn (int midiNote, float velocity, const NoteOptions& option
         raiseMute (si, exc.muteSigma);
 
     // Rest stroke: a finger pluck follows through onto the next lower string.
-    if ((art == Articulation::pizz || art == Articulation::thumb || art == Articulation::ghost) && s > 0
+    if ((art == Articulation::pizz || art == Articulation::thumb || art == Articulation::ghost) && lowerString (s) >= 0
         && params.followThrough > 0.0f)
     {
         e.restIn = (int) (kRestDelay * sampleRate);
@@ -481,7 +483,7 @@ BassEngine::HarmonicPlan BassEngine::planHarmonic (int midiNote, int forcedStrin
     int bestScore = 1 << 20;
     for (int s = 0; s < kNumStrings; ++s)
     {
-        if (forcedString >= 0 && s != forcedString)
+        if ((forcedString >= 0 && s != forcedString) || (s == kLowBString && ! params.fiveString))
             continue;
         for (int rank = 0; rank < (int) std::size (kHarmonicPartials); ++rank)
         {
@@ -504,7 +506,7 @@ BassEngine::HarmonicPlan BassEngine::planHarmonic (int midiNote, int forcedStrin
     // Artificial: stop an octave below and touch halfway along the stopped length.
     const int stop = midiNote - 12;
     for (int s = 0; s < kNumStrings; ++s)
-        if ((forcedString < 0 || s == forcedString) && StringAllocator::playableOn (stop, s))
+        if ((forcedString < 0 || s == forcedString) && StringAllocator::playableOn (stop, s, params.fiveString))
             return { -1, stop, 2 };
     return {};
 }
@@ -856,7 +858,7 @@ void BassEngine::render (float* out, int numSamples, const StemOutputs& stemOut)
             if (e.restIn >= 0 && e.restIn-- == 0)
             {
                 // The plucking finger comes to rest on the next lower string.
-                const size_t t = s - 1;
+                const auto t = (size_t) lowerString ((int) s);
                 if (heldNote[t] < 0)
                 {
                     raiseMute (t, 6.9078f / 0.08f);

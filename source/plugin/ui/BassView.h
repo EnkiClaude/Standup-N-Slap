@@ -37,7 +37,17 @@ private:
         float top = 0, nut = 0, bridge = 0, bottom = 0, cx = 0, unit = 1;
         /** y of a point `metres` below the nut along the string. */
         float y (float metresFromNut) const noexcept { return nut + unit * metresFromNut; }
+        int count = 4; ///< strings drawn: 4, or 5 with the low B (left of the E)
         float stringX (int s, float yy) const noexcept;
+        /** Position across the neck in string spacings from the centre line. */
+        float offset (int s) const noexcept
+        {
+            const int slot = count == 5 ? (s == 4 ? 0 : s + 1) : s;
+            return ((float) slot - 0.5f * (float) (count - 1)) * (count == 5 ? 0.8f : 1.0f);
+        }
+        /** 0 = E … 3 = G, −1 = low B (for thickness and pegs). */
+        static float pitchRank (int s) noexcept { return s == 4 ? -1.0f : (float) s; }
+        int lowest() const noexcept { return count == 5 ? 4 : 0; }
     };
     Geometry geometry() const;
     juce::Path bodyOutline (const Geometry&) const;
@@ -59,7 +69,8 @@ private:
     std::atomic<float>* micDistance = nullptr;
     std::atomic<float>* bowPosition = nullptr;
     std::atomic<float>* technique = nullptr;
-    std::array<float, 4> level {}, semis {}, bowSpeed {};
+    std::array<float, 5> level {}, semis {}, bowSpeed {};
+    std::atomic<float>* fiveString = nullptr;
     float bowTravel = 0.0f, bowShown = 0.0f; ///< bow position along its length (m), fade 0..1
     int bowString = -1;
     float phase = 0.0f, slapFlash = 0.0f;

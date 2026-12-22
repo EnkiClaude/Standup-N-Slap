@@ -80,6 +80,13 @@ int main (int argc, char** argv)
     if (argc > 3)
         plugin->setCurrentProgram (juce::String (argv[3]).getIntValue());
 
+    // SSN_UI_FIVE=1: a five-string bass, with the low B ringing too.
+    const bool five = std::getenv ("SSN_UI_FIVE") != nullptr;
+    if (five)
+        for (auto* prm : plugin->getParameters())
+            if (prm->getName (64).startsWith ("Five Strings"))
+                prm->setValueNotifyingHost (1.0f);
+
     const juce::String prefix (argv[2]);
     std::unique_ptr<juce::AudioProcessorEditor> editor (plugin->createEditorAndMakeActive());
     if (editor == nullptr)
@@ -98,6 +105,8 @@ int main (int argc, char** argv)
     juce::MidiBuffer chord;
     chord.addEvent (juce::MidiMessage::noteOn (1, 28, (juce::uint8) 120), 0); // E1 open
     chord.addEvent (juce::MidiMessage::noteOn (1, 45, (juce::uint8) 100), 8); // A2, stopped
+    if (five)
+        chord.addEvent (juce::MidiMessage::noteOn (1, 23, (juce::uint8) 110), 16); // B0 open
     run (*plugin, chord, 0.12);
     snap (*editor, prefix + "_notes.png");
 

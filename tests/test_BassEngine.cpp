@@ -148,3 +148,77 @@ TEST_CASE ("Body knocks: F6 to G6 knock on the body, no string is played", "[eng
         CHECK (render (note, 0.8f, ssn::EngineMode::eco) < -120.0); // Standard engine only
     }
 }
+
+TEST_CASE ("Five strings: a low B below the E, only when fitted", "[engine][fivestring]")
+{
+    constexpr double fs = 48000.0;
+    for (int mode = 0; mode < 2; ++mode)
+    {
+        CAPTURE (mode);
+        auto e = std::make_unique<ssn::BassEngine>();
+        e->prepare (fs);
+        ssn::EngineParams p;
+        p.mode = (ssn::EngineMode) mode;
+        e->setParams (p);
+        e->noteOn (23, 0.8f);
+        CHECK (e->stringOfNote (23) == -1); // four strings: B0 is out of range
+        p.fiveString = true;
+        p.lowExtension = true; // ignored with five strings: the B string plays C1
+        e->setParams (p);
+        for (int note : { 23, 24, 27 })
+        {
+            CAPTURE (note);
+            e->noteOn (note, 0.8f);
+            REQUIRE (e->stringOfNote (note) == ssn::kLowBString);
+            std::vector<float> out ((size_t) (1.2 * fs)), drive (out.size());
+            for (size_t i = 0; i < out.size(); ++i)
+            {
+                e->render (&out[i], 1);
+                drive[i] = mode == 1 ? e->hybridString (ssn::kLowBString).bridgeDrive() : out[i];
+            }
+            const double f = ssn::midiToHz (note, 440.0);
+            const double period = ssn::test::estimatePeriod (drive, 24000, 9600, fs / f);
+            CHECK (std::abs (1200.0 * std::log2 ((fs / period) / f)) < 8.0);
+            e->noteOff (note);
+        }
+        // The usual strings keep their notes: E1 on the E string, A1 on the A string.
+        e->noteOn (28, 0.8f);
+        CHECK (e->stringOfNote (28) == 0);
+        e->noteOn (33, 0.8f);
+        CHECK (e->stringOfNote (33) == 1);
+        e->allNotesOff();
+        // A forced string (CC20 = 5, MIDI channel 5) puts a note within reach on the B string.
+        ssn::NoteOptions o;
+        o.forcedString = ssn::kLowBString;
+        e->noteOn (30, 0.8f, o);
+        CHECK (e->stringOfNote (30) == ssn::kLowBString);
+        e->allNotesOff();
+        // B0 is a note here, so col legno has moved to B-1 (which works on four strings too).
+        e->noteOn (ssn::midimap::kColLegnoAltKey, 1.0f);
+        CHECK (e->currentArticulation() == ssn::Articulation::colLegno);
+        e->noteOn (ssn::midimap::kKeyswitchFirst, 1.0f);
+        CHECK (e->currentArticulation() == ssn::Articulation::pizz);
+    }
+}
+
+TEST_CASE ("Five strings: the B rings sympathetically only when fitted", "[engine][fivestring]")
+{
+    constexpr double fs = 48000.0;
+    // B0's second partial is B1 (MIDI 35): play B1 on the A string and listen to the B
+    // string's sympathetic answer in the output after a damped note-off.
+    auto tail = [] (bool five) {
+        auto e = std::make_unique<ssn::BassEngine>();
+        e->prepare (fs);
+        ssn::EngineParams p;
+        p.fiveString = five;
+        p.sympathetic = 1.0f;
+        e->setParams (p);
+        e->noteOn (35, 0.9f);
+        std::vector<float> out ((size_t) (2.0 * fs));
+        e->render (out.data(), (int) fs);
+        e->noteOff (35);
+        e->render (out.data() + (size_t) fs, (int) fs);
+        return ssn::test::toneAmplitude (out, (size_t) (1.4 * fs), (size_t) (0.4 * fs), ssn::midiToHz (23, 440.0), fs);
+    };
+    CHECK (ssn::test::toDb (tail (true)) > ssn::test::toDb (tail (false)) + 6.0);
+}

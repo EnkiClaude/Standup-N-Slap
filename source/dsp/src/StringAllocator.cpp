@@ -5,10 +5,10 @@
 
 namespace ssn
 {
-int StringAllocator::stringForNote (int midiNote) noexcept
+int StringAllocator::stringForNote (int midiNote, bool fiveString) noexcept
 {
-    for (int s = kNumStrings - 1; s >= 0; --s)
-        if (playableOn (midiNote, s))
+    for (int s : kStringsHighToLow)
+        if (playableOn (midiNote, s, fiveString))
             return s;
     return -1;
 }
@@ -17,13 +17,14 @@ int StringAllocator::allocate (int midiNote, AllocationPolicy policy, int forced
                                const std::array<StringState, kNumStrings>& strings, int64_t now,
                                int64_t chordWindow) noexcept
 {
+    auto playable = [this] (int note, int s) { return playableOn (note, s, fiveString); };
     auto busy = [&] (int s) {
         const auto& st = strings[(size_t) s];
         return st.heldNote >= 0 && st.heldNote != midiNote && now - st.heldSince < chordWindow;
     };
 
     int chosen = -1;
-    if (forcedString >= 0 && playableOn (midiNote, forcedString))
+    if (forcedString >= 0 && playable (midiNote, forcedString))
         chosen = forcedString;
 
     // Legato: a note that overlaps a held one (after the chord window) stays on its string
@@ -31,10 +32,10 @@ int StringAllocator::allocate (int midiNote, AllocationPolicy policy, int forced
     if (chosen < 0)
     {
         int best = kLegatoReach + 1;
-        for (int s = 0; s < kNumStrings; ++s)
+        for (int s = 0; s < kNumStrings; ++s) // ties: the earlier index (as with four strings)
         {
             const auto& st = strings[(size_t) s];
-            if (st.heldNote < 0 || st.heldNote == midiNote || busy (s) || ! playableOn (midiNote, s))
+            if (st.heldNote < 0 || st.heldNote == midiNote || busy (s) || ! playable (midiNote, s))
                 continue;
             const int d = std::abs (midiNote - st.heldNote);
             if (d < best)
@@ -48,7 +49,7 @@ int StringAllocator::allocate (int midiNote, AllocationPolicy policy, int forced
     if (chosen < 0 && policy == AllocationPolicy::preferOpen)
     {
         for (int s = 0; s < kNumStrings && chosen < 0; ++s)
-            if (midiNote == kOpenStringMidi[(size_t) s] && ! busy (s))
+            if (midiNote == kOpenStringMidi[(size_t) s] && playable (midiNote, s) && ! busy (s))
                 chosen = s;
     }
 
@@ -58,9 +59,9 @@ int StringAllocator::allocate (int midiNote, AllocationPolicy policy, int forced
         // chord note. In position a stopped note under the hand beats the open string (more
         // control over its length); ties go to the higher string.
         int bestCost = 1 << 20;
-        for (int s = kNumStrings - 1; s >= 0; --s)
+        for (int s : kStringsHighToLow)
         {
-            if (! playableOn (midiNote, s))
+            if (! playable (midiNote, s))
                 continue;
             const int offset = midiNote - kOpenStringMidi[(size_t) s];
             int cost = offset == 0 ? 1 : 0;
@@ -84,11 +85,11 @@ int StringAllocator::allocate (int midiNote, AllocationPolicy policy, int forced
     if (chosen < 0)
     {
         // Lowest position, skipping strings busy with a chord note when another fits.
-        for (int s = kNumStrings - 1; s >= 0 && chosen < 0; --s)
-            if (playableOn (midiNote, s) && ! busy (s))
+        for (int s : kStringsHighToLow)
+            if (chosen < 0 && playable (midiNote, s) && ! busy (s))
                 chosen = s;
         if (chosen < 0)
-            chosen = stringForNote (midiNote);
+            chosen = stringForNote (midiNote, fiveString);
     }
 
     if (chosen >= 0)

@@ -550,9 +550,10 @@ Implementation notes: [`docs/design/body-pickups.md`](design/body-pickups.md).
 - Sul ponticello / sul tasto presets.
 - Neural residual generator (RTNeural) for skin and wood noises.
 - Parameter fitting from recordings ("make it sound like this bass"), using differentiable versions of the model.
+- [x] **Five strings:** a low B (B0) as string index 4, so the usual strings keep their indices, channels and CC20 values; allocation follows pitch order (`kStringsHighToLow`); the sympathetic bank leaves the B out when it is not fitted; col legno also on B-1.
 - [x] **Body knocks** (from comparable instruments' feature lists): F6–G6 knock on the body (knuckle, palm, fingertip) with a half-sine force into the body model and band-passed contact noise.
 - [x] **Low-C extension:** the E string continues past the nut (no fingerboard there) to C1; the machine's fingers stop it like a nut (no finger damping) and clack when they move. No legato across the nut. Off by default.
-- AAX build. A 5-string bass (a low B string).
+- AAX build.
 
 ### Release engineering (in parallel from Phase 4)
 - macOS: Developer ID signing, hardened runtime, a `.pkg` installer, then `notarytool` and `stapler`.
@@ -657,6 +658,6 @@ Phases 1–6 and most of Phase 7 are done (see the run notes in `docs/design/run
 
 1. Owner tasks: merge the branch to `main`, tag v0.9.x, publish the beta (the release workflow builds the installers from a tag). Check the AU with `auval` and the CLAP in Bitwig and Reaper on a Mac.
 2. Listening feedback from beta testers on arco, harmonics and the body knocks (BETA_TESTING.md).
-3. A 5-string bass (low B string): the string count is a compile-time 4 throughout the engine, the UI and the parameters, so this is a larger refactor.
+3. Five-string: listening checks on the low B (tension and inharmonicity are estimates).
 4. Eco bowing: a cleaner Helmholtz regime on the notes that double-slip (a bow-width model, or friction on a few waveguide taps).
 5. AAX (needs the AAX SDK and a PACE signing account: owner decision).

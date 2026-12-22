@@ -7,10 +7,18 @@
 
 namespace ssn
 {
-inline constexpr int kNumStrings = 4;
+/** Strings: E A D G, and an optional fifth string, the low B, last (index 4) so the four
+    usual strings keep their indices, MIDI channels and CC20 values whether it is fitted or
+    not (EngineParams::fiveString). */
+inline constexpr int kNumStrings = 5;
+inline constexpr int kFourStrings = 4;
+inline constexpr int kLowBString = 4;
 
-/** MIDI note numbers of the open strings, lowest first: E1, A1, D2, G2. */
-inline constexpr std::array<int, kNumStrings> kOpenStringMidi { 28, 33, 38, 43 };
+/** MIDI note numbers of the open strings: E1, A1, D2, G2, then B0. */
+inline constexpr std::array<int, kNumStrings> kOpenStringMidi { 28, 33, 38, 43, 23 };
+
+/** The strings from the highest to the lowest open pitch (allocation order). */
+inline constexpr std::array<int, kNumStrings> kStringsHighToLow { 3, 2, 1, 0, 4 };
 
 /** Low-C extension: the E string continues past the nut down to C1 (MIDI 24), stopped by
     the extension's mechanical fingers (EngineParams::lowExtension). */
