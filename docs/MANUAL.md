@@ -34,6 +34,7 @@ Notes in this manual use scientific pitch, where middle C = C4 = MIDI 60. Some D
 | 7 | Studio Piezo + Mic | A clean blend of piezo and mic, for recording. |
 | 8 | Dark Ballad | Gut strings, soft attack, long sustain and slow vibrato. |
 | 9 | Arco Section | Bowed: steel strings on a carved body, mic at a distance, light vibrato. Shape the notes with CC11 (expression). |
+| 10 | Orchestral Low C | Bowed synthetic strings with the Low C Extension on (play down to C1), the bow a little towards the fingerboard for a darker tone, the mic further back. |
 
 The presets are level-matched, so switching between them does not jump in volume. Presets are host programs: program change messages are *not* used for preset selection, because program change 0–5 selects the technique (see §4). Pick presets from the editor or from your host's program list.
 

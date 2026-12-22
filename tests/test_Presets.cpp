@@ -112,6 +112,18 @@ std::vector<PerformanceEvent> phraseEvents (presets::Phrase phrase, double& seco
             seconds = 6.0;
             break;
         }
+        case presets::Phrase::lowArco:
+        {
+            // Down to the extension's C1, a slur, a swell on the open A.
+            note (0.0, 1.6, 24, 85);
+            note (1.7, 1.0, 31, 75);
+            note (2.6, 0.9, 26, 75); // slurred down on the E string onto the extension
+            note (3.6, 2.0, 33, 70);
+            for (int i = 0; i <= 8; ++i)
+                ev.push_back (PerformanceEvent::midi (at (3.6 + 0.2 * i), 0xB0, 11, (uint8_t) (70 + 6 * std::min (i, 8 - i))));
+            seconds = 6.0;
+            break;
+        }
     }
     std::stable_sort (ev.begin(), ev.end(), [] (const auto& a, const auto& b) { return a.time < b.time; });
     return ev;
@@ -211,7 +223,7 @@ TEST_CASE ("Parameter table: IDs, order, ranges", "[params]")
 TEST_CASE ("Factory presets: valid settings, distinct sounds, golden renders", "[presets][golden]")
 {
     const auto bank = presets::factory();
-    REQUIRE (bank.size() == 9);
+    REQUIRE (bank.size() == 10);
     std::set<std::string_view> names;
     for (const auto& p : bank)
     {

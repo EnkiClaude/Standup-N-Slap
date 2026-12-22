@@ -80,7 +80,16 @@ namespace
         { "eqHigh", -3.0f }, { "compression", 0.1f }, { "outputGain", 8.0f },
     };
 
-    constexpr std::array<Preset, 9> kFactory { {
+    constexpr Setting kLowC[] {
+        { "strings", 1 }, { "body", 0 }, { "technique", 5 }, { "lowExtension", 1 },
+        { "bowPositionM", 0.16f }, { "bowPressure", 0.8f }, { "bowAttack", 0.2f },
+        { "releaseDecay", 0.5f }, { "legatoStyle", 0 }, { "glideTime", 0.08f },
+        { "vibratoDepth", 12.0f }, { "vibratoDelay", 0.4f }, { "vibratoRate", 5.0f },
+        { "micPosition", 0.3f }, { "micDistance", 1.5f },
+        { "eqLow", 1.0f }, { "eqHigh", -4.0f }, { "compression", 0.15f }, { "outputGain", 6.5f },
+    };
+
+    constexpr std::array<Preset, 10> kFactory { {
         { "Memphis Slap '54", "Gut strings on a plywood bass, double slap groove: 1950s rockabilly.", Phrase::slap, kRockabilly },
         { "Psychobilly Steel", "Steel strings, high action, triplet slaps, slap pickup blended with a close mic.", Phrase::slap, kPsychobilly },
         { "Swing Slap Gut", "Carved bass with gut strings, swung grace slaps: 1930s swing.", Phrase::slap, kSwingSlap },
@@ -90,6 +99,7 @@ namespace
         { "Studio Piezo + Mic", "Neutral studio sound: mic in front of the bridge plus a bridge-foot piezo.", Phrase::walking, kStudio },
         { "Dark Ballad", "Gut strings, soft wide finger, slow vibrato, mic toward the f-hole.", Phrase::ballad, kBallad },
         { "Arco Section", "Bowed: steel strings on a carved bass, mic at a distance. CC11 shapes the bow.", Phrase::arco, kArco },
+        { "Orchestral Low C", "Bowed synthetic strings with a low-C extension, bow towards the fingerboard, mic further back.", Phrase::lowArco, kLowC },
     } };
 } // namespace
 
