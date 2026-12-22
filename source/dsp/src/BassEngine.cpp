@@ -42,6 +42,7 @@ void BassEngine::prepare (double fs)
     bowForceCoef = 1.0f - (float) std::exp (-1.0 / (0.008 * fs)); // the bow settles on the string
     bowLiftCoef = 1.0f - (float) std::exp (-1.0 / (0.03 * fs));   // and lifts off it
     bowBounceCoef = 1.0f - (float) std::exp (-1.0 / (0.0015 * fs)); // a ricochet bounce leaves at once
+    easeCoef = 1.0f - (float) std::exp (-1.0 / (kEaseTime * fs));
     reset();
     setParams (params);
 }
@@ -605,6 +606,7 @@ void BassEngine::startBow (size_t s, float velocity, Articulation art) noexcept
     b.strokeLeft = -1;
     b.flipPeriod = b.flipIn = 0;
     b.bouncesLeft = b.bounceIn = 0;
+    b.ease = 1.0f;
     b.speedScale = 1.0f;
     b.quickLift = false;
     // The bow presses, then draws with constant acceleration (Guettler's attacks); harder
@@ -696,7 +698,11 @@ void BassEngine::updateBow (size_t s) noexcept
         const float fMax = 2.0f * b.impedance * std::abs (target)
                            / (b.beta * (BowFriction::kMuStatic - BowFriction::kMuDynamic));
         const float pressure = b.flipPeriod > 0 ? std::min (1.0f, params.bowPressure * kTremoloPressure) : params.bowPressure;
-        forceTarget = pressure * fMax;
+        // Once the bow is up to speed the player lightens it a little: full weight helps
+        // the attack catch, and less near the force limit keeps the sustain from going flat.
+        if (! ecoMode && b.flipPeriod == 0 && b.strokeLeft < 0 && std::abs (b.speed - target) < 0.05f * std::abs (target))
+            b.ease += easeCoef * (kSustainEase - b.ease);
+        forceTarget = pressure * b.ease * fMax;
     }
     const float forceCoef = b.held ? bowForceCoef : b.bouncesLeft > 0 ? bowBounceCoef : b.quickLift ? bowForceCoef : bowLiftCoef;
     b.force += forceCoef * (forceTarget - b.force);

@@ -542,3 +542,40 @@ TEST_CASE ("Eco engine: col legno is a quiet strike, not a pluck", "[arco][eco]"
         CHECK (level[1] > level[0] - 25.0);
     }
 }
+
+TEST_CASE ("Bowed stopped notes stay in tune (sustain easing)", "[arco]")
+{
+    // Near the force limit a bowed string goes flat; the bow lightens after the attack.
+    double sum = 0.0;
+    int n = 0;
+    for (int mat = 0; mat < 3; ++mat)
+        for (int note : { 50, 55, 62, 67 })
+        {
+            CAPTURE (mat, note);
+            auto e = std::make_unique<BassEngine>();
+            e->prepare (kFs);
+            EngineParams p;
+            p.articulation = Articulation::arco;
+            p.material = (MaterialId) mat;
+            p.sympathetic = 0.0f; // the open strings' partials would pull the estimate
+            e->setParams (p);
+            e->noteOn (note, 0.6f);
+            std::vector<float> out ((size_t) (1.6 * kFs));
+            e->render (out.data(), (int) out.size());
+            const double f = midiToHz (note, 440.0);
+            double best = 0.0, cents = 0.0;
+            for (double c = -80.0; c <= 80.0; c += 1.0)
+            {
+                const double a = test::toneAmplitude (out, (size_t) (0.8 * kFs), (size_t) (0.8 * kFs), f * std::exp2 (c / 1200.0), kFs);
+                if (a > best)
+                {
+                    best = a;
+                    cents = c;
+                }
+            }
+            CHECK (std::abs (cents) < 20.0);
+            sum += std::abs (cents);
+            ++n;
+        }
+    CHECK (sum / n < 8.0);
+}

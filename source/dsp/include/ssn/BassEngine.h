@@ -335,6 +335,11 @@ public:
     /** Ricochet [est]: each bounce touches the string for kRicochetContact, the bow is in the
         air for kRicochetGap at first, and each gap is kRicochetDecay × the last (a bouncing
         stick speeds up, about 12–20 bounces per second) at kRicochetDecay × the force. */
+    /** Sustain easing [est]: once the bow is up to speed its force eases to kSustainEase × the
+        attack force over kEaseTime. Near the force limit the bowed string goes flat (G4 at
+        0.7 × Fmax: −39 cents); easing halves the mean error of stopped notes (10 → 5 cents)
+        without slowing the attacks (docs/design/arco.md §2a). */
+    static constexpr float kSustainEase = 0.8f, kEaseTime = 0.25f;
     static constexpr float kRicochetContact = 0.03f;
     static constexpr float kRicochetGap = 0.06f;
     static constexpr float kRicochetDecay = 0.85f;
@@ -412,6 +417,7 @@ private:
         int flipPeriod = 0, flipIn = 0; ///< tremolo: samples between bow changes, to the next one
         float speedScale = 1.0f;     ///< × the sustained bow speed (tremolo strokes are shorter)
         bool quickLift = false;      ///< spiccato: the bow leaves faster than at a note-off
+        float ease = 1.0f;           ///< × the bow force: 1 at the attack, easing to kSustainEase
         int bouncesLeft = 0;         ///< ricochet: bounces still to come
         int bounceIn = 0;            ///< ricochet: samples in the air until the next bounce
         float bounceGap = 0.0f;      ///< ricochet: the current time in the air (s)
@@ -432,7 +438,7 @@ private:
     std::array<Pulse, kNumStrings> pulses;
     struct KnockPulse { int pos = 0, length = 0; float peak = 0.0f; } knock;
     std::array<Bow, kNumStrings> bows;
-    float bowDir = -1.0f, bowExprTarget = 1.0f, bowExpr = 1.0f, bowForceCoef = 0.0f, bowLiftCoef = 0.0f;
+    float bowDir = -1.0f, bowExprTarget = 1.0f, bowExpr = 1.0f, bowForceCoef = 0.0f, bowLiftCoef = 0.0f, easeCoef = 0.0f;
     float bowBounceCoef = 0.0f;
     std::array<float, kNumStrings> muteSigma {};
     /** Where the extension machine stops the E string (semitones, ≤ 0; 0 = its E gate). */

@@ -55,6 +55,16 @@ The mode weights φ_m are sin(mπx/L), multiplied by the same Hann-window factor
 
 - **Bow speed.** kMinBowSpeed + (kMaxBowSpeed − kMinBowSpeed) · dyn · expression, from 0.04 to 0.4 m/s. dyn = 0.12 + 0.88 · velocity. Expression is CC11 or CC2, smoothed, default 1. [est: Schoonderwaldt measured 0.05–0.5 m/s for violin and viola; no bass data was found.]
 - **Bow force.** Bow Pressure × F_max (Schelleng), using the string's Z and β and the speed the stroke is heading for, so the bow presses before it moves. Because both window edges scale with v, a fixed fraction keeps every dynamic in the window. The force settles within 8 ms.
+- **Sustain easing.** Once the bow is up to speed (within 5 %), the force eases to 0.8 × over 0.25 s, as a player lightens the bow after the attack catches. Near F_max a bowed string goes flat (the flattening effect): at Bow Pressure 0.7, G4 sounded 39 cents flat and G3 7 cents flat; lower pressures fixed the pitch but slowed the attacks (at 0.4 only 52 of 81 attacks settled within 0.4 s, against 80). Measured over 81 notes (E1–G4 × 3 materials × velocities 0.3/0.6/0.9), with the sympathetic strings off:
+
+| Sustain force | Attacks settled < 0.4 s | Clean Helmholtz | Stopped notes, mean pitch error |
+|---|---|---|---|
+| 1 × (before) | 80 / 81 | 81 / 81 | 10.3 cents |
+| 0.85 × | 80 / 81 | 81 / 81 | 5.0 cents |
+| **0.8 ×** | 79 / 81 | 81 / 81 | 4.6 cents |
+| 0.65 × | 80 / 81 | 81 / 81 | 6.0 cents |
+
+  The sustain is about 1–2 dB less bright above 1 kHz. Not for tremolo, spiccato or the Eco engine (whose loop is tuned for its own flattening, §5).
 - **Contact point.** Bow Position, moved towards the bridge in high positions: x = x0 · (L / L_open)^0.75. Players do this. Without it, β on high notes grew to 0.3, those notes went quiet and some went unstable. [est]
 - **Attack.** The bow presses, then accelerates at a constant rate. It reaches its target speed after Bow Attack × (1.6 − 1.2 · velocity) seconds (0.15 s at mezzo by default). Constant acceleration was chosen by measuring how long 84 notes (3 materials × 7 notes × 4 velocities) took to settle into Helmholtz motion:
 
@@ -97,7 +107,7 @@ The default is 0.7, near the geometric centre of the window. The measured upper 
 - **Friction:** sticking cancels the free slip exactly; sliding lies on the curve; hysteresis in the overlap region; no force with the bow off.
 - **Helmholtz:** 1 ± 0.12 slips per period, stuck 0.78–0.92, for notes E1–G2 and D3/G3 on steel, synthetic and gut, at velocities 0.3 and 0.8.
 - **Schelleng:** at 0.25 the E string double-slips; at 1.5 the G string period-doubles.
-- **Pitch:** within 20 cents. Open A at mf is about +15 cents from tension modulation; stopped notes are within 1 cent.
+- **Pitch:** stopped notes within 5 cents on average (see sustain easing). Low strings go sharp with the bowed amplitude (tension modulation): on steel the open E is +18, +36 and +60 cents at velocities 0.3, 0.6 and 0.9, the open A +7, +12 and +21; synthetic and gut about two thirds of that. A rough check agrees: the Helmholtz motion of the E string at mf (0.26 m/s, β 0.11) is about 7 mm at the middle, which stretches the string enough to raise the tension about 4 %, about 37 cents. The amount depends on estimates (the strings' axial stiffness, fitted to the pizz glide, and the bow speed), so it is a candidate for listening checks. The Eco string has no tension modulation and stays in tune.
 - **Sustain and release:** the level stays within 2 dB while bowed. After release the string itself falls by more than 40 dB; the open strings it set ringing may go on.
 - **Strokes:** directions alternate; slurs keep the bow and its direction; CC11 at 0.2 is more than 6 dB quieter.
 - **Attacks:** Helmholtz motion within 0.5 s, and within 0.9 s on the open E and A strings, for 45 cases.
