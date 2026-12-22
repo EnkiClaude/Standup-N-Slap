@@ -286,7 +286,7 @@ Engineers usually record upright bass on two or more tracks, for example a mic a
 
 ## 7. Known limitations
 
-- Arco is new. Low-string attacks at loud dynamics take up to about 0.7 s to settle into a clean tone (a real bass takes 0.05–0.2 s). Because of this, tremolo on the E and A strings stays grainy, and fast tremolo (above about 12 strokes per second) does not settle into a clean tone on the low strings. There is no ricochet.
+- Arco is new. Most notes settle into a clean tone within 0.25 s, but a few loud attacks on the open E and A take up to about 0.9 s (a real bass takes 0.05–0.2 s). Because of this, tremolo on the E and A strings stays grainy, and fast tremolo (above about 12 strokes per second) does not settle into a clean tone on the low strings. There is no ricochet.
 - The Eco engine bows with a simpler (waveguide) string: always in tune, but about half the notes settle into a rougher tone (two or three slips per period) instead of a clean one. It has no harmonics, col legno (plucked instead) or pitch expression. Use the Standard engine for bowed parts.
 - Harmonics use the octave, 3rd, 4th, 5th, 6th and 8th partials (the 5th is 14 cents flat, as on a real string); the 7th is left out. A bowed 6th or 8th partial is quieter than the lower ones.
 - No dedicated "hand slap only" articulation (use the C6–E6 keys).

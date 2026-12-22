@@ -62,10 +62,10 @@ public:
     void setBow (float normalForce, float velocity, float noise) noexcept;
     bool isBowed() const noexcept { return bowForce > 0.0f; }
     /** Loss added while the hair touches the string (its compliance and the torsional motion
-        it excites), σ = kBowLoss · (f / 1 kHz)^kBowLossExponent (1/s) [est: the least that
-        lets steel strings settle into clean Helmholtz motion; gut and synthetic strings
-        already have this much loss of their own]. Switched with the bow's contact. */
-    static constexpr float kBowLoss = 35.0f;
+        it excites), σ = kBowLoss · (f / 1 kHz)^kBowLossExponent (1/s) [est: 35 is the least
+        that lets steel settle into Helmholtz motion; 50 makes the steel open E settle at
+        every velocity (docs/design/arco.md §2.3)]. Switched with the bow's contact. */
+    static constexpr float kBowLoss = 50.0f;
     static constexpr float kBowLossExponent = 1.8f;
     /** String velocity at the bow (m/s) and whether the hair held the string, last sample. */
     float bowPointVelocity() const noexcept { return out.bowVelocity; }

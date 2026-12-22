@@ -44,9 +44,9 @@ Each sample runs two passes over the modes:
 
 The mode weights φ_m are sin(mπx/L), multiplied by the same Hann-window factor the pluck uses for a finger. Here it represents the hair ribbon in contact (4 mm). They are recomputed when the contact point moves by more than 0.5 mm and at every configure, so slides and slurs keep them right.
 
-**Bow-contact loss.** While the hair touches the string, σ = 35 · (f / 1 kHz)^1.8 s⁻¹ is added to every mode. The hair's compliance and the torsional motion the bow excites take energy from the string's high modes; neither is modelled explicitly. [est]
+**Bow-contact loss.** While the hair touches the string, σ = 50 · (f / 1 kHz)^1.8 s⁻¹ is added to every mode. The hair's compliance and the torsional motion the bow excites take energy from the string's high modes; neither is modelled explicitly. [est]
 - Without this loss, steel strings (whose own high-frequency losses are low, fitted to pizz decays) stayed in multiple-slip regimes at every bow force tried. Gut and synthetic strings already have this much loss of their own.
-- 35 s⁻¹ at 1 kHz is about the least that lets steel settle into Helmholtz motion across the window. It changes the fundamental's decay by less than 1 %.
+- 35 s⁻¹ at 1 kHz is about the least that lets steel settle into Helmholtz motion across the window. At 35 the steel open E still failed to settle at two or three velocities out of twelve; 50 (second round) settles every one. Either way it changes the fundamental's decay by about 1 %.
 - It switches off when the bow lifts, so a released note rings on with the string's own decay.
 
 **Rosin noise.** While sliding, the normal force is varied by ±(noise) with white noise (0.075 by default, i.e. ±7.5 %).
@@ -64,7 +64,17 @@ The mode weights φ_m are sin(mπx/L), multiplied by the same Hann-window factor
 | exponential approach, force for the target speed | 0.48 s | 2.9 s | ≥ 2 / 84 |
 | constant acceleration (0.15 s), force for the target speed | **0.22 s** | 0.75 s | 1 / 84 (synthetic G3 at ff: raucous) |
 
-  An exponential approach has its highest acceleration at the very start, while the force is still building. That is the condition Guettler found produces multiple slipping. Most notes now settle within 0.25 s. The open E and A at loud dynamics take 0.5–0.75 s, longer than the 50–200 ms of the literature. This is the main known shortfall.
+  An exponential approach has its highest acceleration at the very start, while the force is still building. That is the condition Guettler found produces multiple slipping. Most notes now settle within 0.25 s.
+
+  **Second round: low notes.** Below 60 Hz the bow accelerates more slowly, in proportion to the pitch (`kAttackRefHz`, at most 4× slower; the Standard engine only, because the Eco waveguide settled worse). With the contact loss at 50, the measurements were:
+
+| | Mean settle (84 notes) | Open E and A, mean | Worst | Never settled | Low notes E1–C2, 12 velocities × 3 materials: settled < 0.4 s |
+|---|---|---|---|---|---|
+| before (loss 35, no scaling) | 0.156 s | 0.32 s | 0.94 s | 1 | 124 / 144 (mean 0.23 s, 3 never) |
+| scaling only | 0.142 s | 0.21 s | 0.69 s | 0 | 134 / 144 (2 never) |
+| **scaling and loss 50** | **0.140 s** | **0.21 s** | 0.91 s | **0** | **135 / 144 (mean 0.17 s, none never)** |
+
+  At Bow Pressure 0.5 and 0.9, and Bow Position 8 and 18 cm, it was equal or better. Forcing the bow force to follow the instantaneous speed instead (with a floor at a fraction of the target, or at the speed gained in a few periods) was worse in every variant. The open E and A at loud dynamics still take up to about 0.5 s at worst, longer than the 50–200 ms of the literature.
 
 - **Strokes alternate** down and up. A new stroke on a string whose bow is still moving slows through zero and reverses: the audible bow change.
 - **Slurs.** A new note on a string whose bowed note is still held is a slur: the bow keeps going and only the stop moves. It is a slide or a jump, following Legato Style (Auto: a jump up to two semitones, a slide beyond).

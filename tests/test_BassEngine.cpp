@@ -222,3 +222,43 @@ TEST_CASE ("Five strings: the B rings sympathetically only when fitted", "[engin
     };
     CHECK (ssn::test::toDb (tail (true)) > ssn::test::toDb (tail (false)) + 6.0);
 }
+
+TEST_CASE ("Four strings: nothing excites the absent low B", "[engine][fivestring]")
+{
+    // Hand slaps, body knocks, every technique, rest strokes from the E, a harmonic and a
+    // forced string 5: the B string must stay silent when it is not fitted.
+    auto e = std::make_unique<ssn::BassEngine>();
+    e->prepare (48000.0);
+    ssn::EngineParams p;
+    p.sympathetic = 1.0f;
+    e->setParams (p);
+    std::vector<float> buf (512);
+    bool everActive = false;
+    auto play = [&] {
+        for (int i = 0; i < 40; ++i)
+        {
+            e->render (buf.data(), (int) buf.size());
+            everActive = everActive || e->isStringActive (ssn::kLowBString);
+        }
+    };
+    for (int key = ssn::midimap::kHandSlapFirst; key <= ssn::midimap::kKnockLast; ++key)
+    {
+        e->noteOn (key, 1.0f);
+        play();
+    }
+    for (int ks : { 12, 13, 14, 15, 16, 19, 21, 22, 23 })
+    {
+        e->noteOn (ks, 1.0f);
+        e->noteOn (28, 0.9f);
+        play();
+        e->noteOff (28);
+    }
+    ssn::NoteOptions o;
+    o.forcedString = ssn::kLowBString;
+    e->noteOn (30, 0.9f, o);
+    o = {};
+    o.harmonic = true;
+    e->noteOn (35, 0.9f, o);
+    play();
+    CHECK_FALSE (everActive);
+}

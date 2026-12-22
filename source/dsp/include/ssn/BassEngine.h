@@ -298,6 +298,10 @@ public:
         string (s; a bowed one keeps it while the note is held) [est]. */
     /** Spiccato: bow attack (s) and how long the bow stays on the string (s, at velocity 0
         … 1: harder strokes are shorter and faster) [est]. */
+    /** Below this pitch the bow accelerates more slowly, in proportion to the frequency
+        (at most 4× slower): the attack spans a similar number of periods. Over 84 notes the
+        open E and A settled in 0.21 s on average instead of 0.32 s (docs/design/arco.md). */
+    static constexpr float kAttackRefHz = 60.0f;
     static constexpr float kSpiccatoAttack = 0.012f;
     static constexpr float kSpiccatoLongest = 0.14f, kSpiccatoShortest = 0.06f;
     /** Tremolo: attack of each stroke (s) and its speed relative to a sustained stroke. */

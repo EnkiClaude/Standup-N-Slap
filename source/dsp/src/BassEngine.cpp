@@ -617,7 +617,14 @@ void BassEngine::updateBow (size_t s) noexcept
                                 : 0.0f;
     if (b.held)
     {
-        const float step = std::max (std::abs (target), kMinBowSpeed) * b.accel;
+        // Low notes (Standard engine): a slower start, in proportion to the pitch below
+        // kAttackRefHz. The Eco waveguide settled worse with it.
+        float step = std::max (std::abs (target), kMinBowSpeed) * b.accel;
+        if (! ecoMode)
+        {
+            const float f = (float) midiToHz (kOpenStringMidi[s], params.a4Hz) * std::exp2 (str.soundingSemitones() / 12.0f);
+            step *= std::clamp (f / kAttackRefHz, 0.25f, 1.0f);
+        }
         b.speed += std::clamp (target - b.speed, -step, step);
     }
     else
@@ -699,8 +706,11 @@ void BassEngine::handSlap (HandPart part, float velocity) noexcept
     ++handSlaps;
     velocity = std::clamp (velocity, 0.0f, 1.0f);
     const auto spec = handSlapSpec (part);
-    for (auto& p : pulses)
+    for (size_t si = 0; si < pulses.size(); ++si)
     {
+        if ((int) si == kLowBString && ! params.fiveString)
+            continue; // no low B fitted: nothing there to slap
+        auto& p = pulses[si];
         p.active = true;
         p.pos = 0;
         p.length = std::max (1, (int) (spec.duration * sampleRate));

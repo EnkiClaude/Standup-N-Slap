@@ -257,8 +257,9 @@ TEST_CASE ("Hand slap drives every string into the board and mutes the held note
     std::array<bool, kNumStrings> touched {};
     stringRms ((int) (0.2 * fs), &touched);
     const double after = stringRms ((int) (0.1 * fs), nullptr);
-    for (int k = 0; k < kNumStrings; ++k)
+    for (int k = 0; k < kFourStrings; ++k) // the four fitted strings (no low B by default)
         CHECK (touched[(size_t) k]);
+    CHECK_FALSE (touched[(size_t) kLowBString]);
     INFO ("A string before " << 20 * std::log10 (before) << " dB, 0.2-0.3 s after the slap " << 20 * std::log10 (after) << " dB");
     CHECK (after < before * 0.03); // ≥ 30 dB quieter
     CHECK (e.heldNoteOnString (1) == 33); // still held: the next pluck lifts the mute
