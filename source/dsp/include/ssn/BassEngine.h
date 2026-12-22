@@ -254,6 +254,14 @@ public:
     float stringLevel (int stringIndex) const noexcept { return meter[(size_t) stringIndex]; }
     /** Sounding position of the string, semitones above the open string (stop + bends). */
     float stringSemitones (int stringIndex) const noexcept;
+    /** Where a harmonic's light left-hand touch is, as a share of the scale from the nut;
+        −1 when nothing touches the string (or in Eco, which has no touch). */
+    float touchFromNut (int stringIndex) const noexcept
+    {
+        if (params.mode != EngineMode::standard || ! hybrid[(size_t) stringIndex].isTouched())
+            return -1.0f;
+        return 1.0f - hybrid[(size_t) stringIndex].touchPosition() / kScaleLength;
+    }
     /** Counts hand slaps (palm or fingers) since prepare. */
     uint32_t handSlapCount() const noexcept { return handSlaps; }
     bool isStringActive (int stringIndex) const noexcept;

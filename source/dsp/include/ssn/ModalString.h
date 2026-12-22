@@ -48,6 +48,7 @@ public:
         finger survive and the rest die away. R = 0 lifts the finger. */
     void setTouch (float positionFromBridge, float width, float resistance) noexcept;
     bool isTouched() const noexcept { return touchR > 0.0f; }
+    float touchPosition() const noexcept { return touchPos; } ///< from the bridge (m)
 
     /** Scales existing vibration by p.retain and adds a pluck of p.amplitude × gainScale. */
     void pluck (const PluckParams& p, float gainScale) noexcept;

@@ -75,6 +75,7 @@ void BassView::timerCallback()
             level[s] = v.level[s].load (std::memory_order_relaxed);
             semis[s] = v.semitones[s].load (std::memory_order_relaxed);
             bowSpeed[s] = v.bowSpeed[s].load (std::memory_order_relaxed);
+            touch[s] = v.touch[s].load (std::memory_order_relaxed);
         }
         // The bow follows the fastest bowed string: it travels along its length (a stroke of
         // up to ±0.3 m) and fades in and out as it touches and leaves the strings.
@@ -491,6 +492,20 @@ void BassView::drawHands (juce::Graphics& g, const Geometry& geo)
                                                tip.getRight(), tip.getBottom(), false));
             g.fillEllipse (tip);
             g.setColour (Colour (0xfff3e3d3).withAlpha (0.8f)); // nail
+            g.fillEllipse (tip.reduced (tip.getWidth() * 0.28f, tip.getHeight() * 0.22f).translated (0.0f, -tip.getHeight() * 0.18f));
+        }
+    // Harmonics: a lighter fingertip barely touching the string at the node, with a halo.
+    for (int s = 0; s < geo.count; ++s)
+        if (touch[(size_t) s] > 0.0f && level[(size_t) s] > 3.0e-4f)
+        {
+            const float yy = geo.y (kScale * touch[(size_t) s]);
+            const Point<float> c (geo.stringX (s, yy), yy - 0.008f * u);
+            const auto tip = Rectangle<float> (0.026f * u, 0.040f * u).withCentre (c);
+            g.setColour (colours::accent.withAlpha (0.35f));
+            g.drawEllipse (tip.expanded (0.010f * u), 1.5f);
+            g.setColour (colours::skin.withAlpha (0.6f));
+            g.fillEllipse (tip);
+            g.setColour (Colour (0xfff3e3d3).withAlpha (0.5f));
             g.fillEllipse (tip.reduced (tip.getWidth() * 0.28f, tip.getHeight() * 0.22f).translated (0.0f, -tip.getHeight() * 0.18f));
         }
 

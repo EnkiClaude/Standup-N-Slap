@@ -87,6 +87,17 @@ int main (int argc, char** argv)
             if (prm->getName (64).startsWith ("Five Strings"))
                 prm->setValueNotifyingHost (1.0f);
 
+    // SSN_UI_HARMONIC=1: bowed harmonics (the touching finger stays down while bowed).
+    const bool harmonic = std::getenv ("SSN_UI_HARMONIC") != nullptr;
+    if (harmonic)
+        for (auto* prm : plugin->getParameters())
+        {
+            if (prm->getName (64) == "Harmonics")
+                prm->setValueNotifyingHost (1.0f);
+            if (prm->getName (64) == "Technique")
+                prm->setValueNotifyingHost (5.0f / 8.0f); // Arco (of nine choices)
+        }
+
     const juce::String prefix (argv[2]);
     std::unique_ptr<juce::AudioProcessorEditor> editor (plugin->createEditorAndMakeActive());
     if (editor == nullptr)
@@ -104,7 +115,7 @@ int main (int argc, char** argv)
     // Two strings ringing, then a stopped note with the left hand high on the neck.
     juce::MidiBuffer chord;
     chord.addEvent (juce::MidiMessage::noteOn (1, 28, (juce::uint8) 120), 0); // E1 open
-    chord.addEvent (juce::MidiMessage::noteOn (1, 45, (juce::uint8) 100), 8); // A2, stopped
+    chord.addEvent (juce::MidiMessage::noteOn (1, harmonic ? 52 : 45, (juce::uint8) 100), 8); // A2 stopped, or E3 as a harmonic
     if (five)
         chord.addEvent (juce::MidiMessage::noteOn (1, 23, (juce::uint8) 110), 16); // B0 open
     run (*plugin, chord, 0.12);
@@ -115,7 +126,7 @@ int main (int argc, char** argv)
 
     juce::MidiBuffer off;
     off.addEvent (juce::MidiMessage::noteOff (1, 28), 0);
-    off.addEvent (juce::MidiMessage::noteOff (1, 45), 0);
+    off.addEvent (juce::MidiMessage::noteOff (1, harmonic ? 52 : 45), 0);
     run (*plugin, off, 2.0);
     snap (*editor, prefix + "_released.png");
 

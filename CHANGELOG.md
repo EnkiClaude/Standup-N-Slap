@@ -15,6 +15,7 @@ All notable changes are listed here. Versions follow [semantic versioning](https
 - **Spiccato, Tremolo and Col legno** techniques (keyswitches A0, A#0, B0; program change 6–8). Spiccato is a short bounced stroke after which the string rings on; Tremolo changes bow direction at **Tremolo Rate**; Col legno strikes the string with the stick at the bow's contact point.
 - **String Age:** from a played-in set (0 %) to old, dead strings (100 %): the highs fade first, the sustain is shorter and the polarisations beat a little. Both engines.
 - Arco: low notes start the bow more slowly (below 60 Hz) and the bow-contact loss is a little higher, so the open E and A settle into a clean tone sooner (mean 0.21 s instead of 0.32 s) and the steel E no longer gets stuck in a rough regime at some velocities.
+- Editor: harmonics show a lighter fingertip with a halo where the finger touches the string.
 - Eco harmonics: a soft, pure pluck at the harmonic's pitch, on the string the Standard engine would use.
 - Eco col legno: a stick strike with its click, instead of a pluck.
 - **Ricochet:** with Spiccato, the Ricochet parameter (2–6) throws the bow so it bounces that many times per stroke, each bounce lighter and sooner.

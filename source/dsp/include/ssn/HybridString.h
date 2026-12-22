@@ -55,6 +55,7 @@ public:
         vert.setTouch (position, width, resistance);
     }
     bool isTouched() const noexcept { return horiz.isTouched(); }
+    float touchPosition() const noexcept { return horiz.touchPosition(); } ///< from the bridge (m)
 
     /** Left hand lifts / damps: adds decay of rate sigma (1/s); 0 removes it. */
     void setMute (float sigma) noexcept;

@@ -66,4 +66,3 @@ The Eco waveguide string has no touching finger. A harmonic there is planned the
 
 - The harmonic's node is exact: a real finger is not quite at the node, which adds a little
   of the neighbouring partials. A small offset could be added for character.
-- A visual marker for the touching finger in the editor.
