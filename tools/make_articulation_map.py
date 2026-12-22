@@ -24,6 +24,7 @@ ZONES = [  # (first, last, colour, label)
     (17, 18, "#c4733a", "Held: scoop / fall / harmonics"),
     (19, 19, "#e2a93b", ""),  # Arco keyswitch (same colour as the technique keys)
     (20, 20, "#c4733a", ""),  # Harmonics, held
+    (21, 23, "#e2a93b", ""),  # Spiccato, Tremolo, Col legno
     (28, 67, "#7fa36b", "Playing range E1 – G4"),
     (84, 88, "#b4524a", "Hand slaps"),
 ]
@@ -32,9 +33,10 @@ KEY_LABELS = {  # single keys, labelled with a callout
     67: "G4 (67)\ntop note",
 }
 GROUPS = [  # dense clusters, labelled with a bracket and an aligned list
-    (12, 20, "left", [("C0  (12)", "Pizz"), ("C#0 (13)", "Thumb"), ("D0  (14)", "Slap"), ("D#0 (15)", "Snap"),
+    (12, 23, "left", [("C0  (12)", "Pizz"), ("C#0 (13)", "Thumb"), ("D0  (14)", "Slap"), ("D#0 (15)", "Snap"),
                       ("E0  (16)", "Ghost"), ("F0  (17)", "Scoop, hold"), ("F#0 (18)", "Fall, hold"),
-                      ("G0  (19)", "Arco"), ("G#0 (20)", "Harmonics, hold")]),
+                      ("G0  (19)", "Arco"), ("G#0 (20)", "Harmonics, hold"),
+                      ("A0  (21)", "Spiccato"), ("A#0 (22)", "Tremolo"), ("B0  (23)", "Col legno")]),
     (84, 88, "right", [("C6, C#6 (84, 85)", "Palm"), ("D6, D#6 (86, 87)", "Fingers"), ("E6      (88)", "Heel")]),
 ]
 
@@ -77,8 +79,10 @@ def draw_keyboard(ax):
         x0, x1 = x_of[first] + 0.05, x_of[last] + 0.95
         ax.plot([x0, x0, x1, x1], [4.15, 4.4, 4.4, 4.15], color=INK, lw=0.7)
         width = max(len(k) for k, _ in rows)
-        label = "\n".join(f"{k.ljust(width)}  {v}" for k, v in rows)
-        ax.text(x0 if side == "left" else x1, 4.55, label, ha=side, va="bottom", fontsize=7, color=INK,
+        lines = [f"{k.ljust(width)}  {v}" for k, v in rows]
+        label = "\n".join(lines)
+        size = 7 if len(rows) <= 10 else 6  # long lists smaller, clear of the title
+        ax.text(x0 if side == "left" else x1, 4.55, label, ha=side, va="bottom", fontsize=size, color=INK,
                 linespacing=1.15, family="DejaVu Sans Mono", multialignment="left")
     ax.set_xlim(-0.5, len(whites) + 0.5)
     ax.set_ylim(-1.2, 8.6)
@@ -119,6 +123,8 @@ def main(out):
         ("Snap", "pulled further, harder release, longer buzz"),
         ("Ghost", "muted, pitch-less thud"),
         ("Arco", "bowed; overlap = slur, else bow change"),
+        ("Spicc. / Trem.", "bounced stroke / fast bow changes"),
+        ("Col legno", "struck with the stick: quiet knock"),
         ("Low velocity", "pizz / thumb below Ghost Below become ghosts"),
         ("Overlap", "legato: slide, hammer-on or pull-off"),
         ("Together", "double stop on separate strings"),
@@ -132,8 +138,8 @@ def main(out):
         ("CC11 / CC2", "arco: bow speed (dynamics, swells)"),
         ("Pitch bend", "± Pitch-Bend Range (default 2 st)"),
         ("CC20", "force string: 0 auto, 1 E, 2 A, 3 D, 4 G"),
-        ("CC32", "technique: 6 equal bins, Pizz → Arco"),
-        ("Prog. change", "0 Pizz, 1 Thumb, 2 Slap, 3 Snap, 4 Ghost, 5 Arco"),
+        ("CC32", "technique: 9 equal bins, Pizz → Col legno"),
+        ("Prog. change", "0–8: the techniques in keyswitch order"),
         ("CC64", "sustain: releases wait for the pedal"),
         ("CC74", "pluck position of next notes (up = bridge)"),
         ("CC120 / 123", "all sound off / all notes off"),

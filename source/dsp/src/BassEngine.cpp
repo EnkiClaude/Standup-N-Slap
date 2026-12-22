@@ -184,6 +184,9 @@ namespace
     constexpr float kHammerAmplitude = 0.0025f; ///< m at velocity 1 [est]
     constexpr float kPullAmplitude = 0.002f;    ///< m at velocity 1 [est]
     constexpr float kRestDelay = 0.012f; ///< s from pluck to the finger landing on the next string
+    // Col legno: the wood of the stick on the string, a short bright knock [est].
+    const NoiseBursts::Spec kStickClick { 3200.0f, 1.3f, 0.0025f, 700.0f, 0.4f, 0.004f };
+    constexpr float kStickLevel = 0.5f;
 }
 
 int BassEngine::stringOfNote (int midiNote) const noexcept
@@ -276,7 +279,7 @@ void BassEngine::noteOn (int midiNote, float velocity, const NoteOptions& option
     // A harmonic is always a fresh note: the touching finger cannot slide or hammer.
     const bool held = ! harmonic && touchHold[si] == 0 && from >= 0 && from != midiNote && str.isActive()
                       && muteSigma[si] == 0.0f;
-    if (art == Articulation::arco && held && bows[si].held)
+    if ((art == Articulation::arco || art == Articulation::tremolo) && held && bows[si].held)
     {
         // Slur: the bow keeps going, only the left hand moves.
         heldNote[si] = midiNote;
@@ -332,18 +335,18 @@ void BassEngine::noteOn (int midiNote, float velocity, const NoteOptions& option
         const auto& m = getMaterial (params.material);
         const float c = 2.0f * kScaleLength * (float) midiToHz (kOpenStringMidi[si], params.a4Hz);
         const float x = stopped * (1.0f - 1.0f / (float) hp.partial);
-        const float r = art == Articulation::arco ? kTouchResistanceBowed : kTouchResistance;
-        str.setTouch (x, kTouchWidth, r * m.tension[si] / c);
-        touchHold[si] = art == Articulation::arco ? -1 : std::max (1, (int) (kTouchHold * sampleRate));
+        const bool sustained = art == Articulation::arco || art == Articulation::tremolo;
+        str.setTouch (x, kTouchWidth, (sustained ? kTouchResistanceBowed : kTouchResistance) * m.tension[si] / c);
+        touchHold[si] = sustained ? -1 : std::max (1, (int) (kTouchHold * sampleRate));
     }
 
-    if (art == Articulation::arco)
+    if (isBowed (art))
     {
         muteSigma[si] = 0.0f;
         handMuted[si] = false;
         str.setMute (0.0f);
         e.restIn = -1;
-        startBow (si, velocity);
+        startBow (si, velocity, art);
         bows[si].partial = harmonic ? hp.partial : 1;
         return;
     }
@@ -374,6 +377,23 @@ void BassEngine::noteOn (int midiNote, float velocity, const NoteOptions& option
     muteSigma[si] = 0.0f;
     handMuted[si] = false;
     str.setMute (0.0f);
+    if (art == Articulation::colLegno)
+    {
+        // Col legno battuto: the stick bounces off the string at the bow's contact point.
+        auto& p = pulses[si];
+        const float lengthRatio = std::exp2 (-str.soundingSemitones() / 12.0f);
+        p.active = true;
+        p.pos = 0;
+        p.length = std::max (2, (int) (kStickContact * sampleRate));
+        p.peak = kStickForceMin + (kStickForceMax - kStickForceMin) * velocity;
+        p.position = std::max (0.015f, params.bowPosition * std::pow (lengthRatio, kBowFollow));
+        p.width = kStickWidth;
+        p.muteAt = -1;
+        p.muteSigma = 0.0f;
+        bursts.trigger (kStickClick, kStickLevel * (0.3f + 0.7f * velocity));
+        e.restIn = -1;
+        return;
+    }
     // The pulled string pushes on the bridge before it is let go: pre-charge the body.
     const float before = str.staticBridgeDrive();
     str.pluck (exc.pluck, 1.0f);
@@ -478,7 +498,7 @@ void BassEngine::legatoMove (size_t s, int fromNote, int toNote, float velocity,
     pickups.primeDelta (step);
 }
 
-void BassEngine::startBow (size_t s, float velocity) noexcept
+void BassEngine::startBow (size_t s, float velocity, Articulation art) noexcept
 {
     // A new stroke: the bow changes direction (down, up, down …). If it is still moving the
     // other way it slows through zero first, which is the audible bow change.
@@ -487,10 +507,32 @@ void BassEngine::startBow (size_t s, float velocity) noexcept
     b.held = true;
     b.dir = bowDir;
     b.dyn = 0.12f + 0.88f * velocity;
+    b.partial = 1;
+    b.strokeLeft = -1;
+    b.flipPeriod = b.flipIn = 0;
+    b.speedScale = 1.0f;
+    b.quickLift = false;
     // The bow presses, then draws with constant acceleration (Guettler's attacks); harder
     // accents accelerate faster. Speed reaches its target after `attack` seconds.
-    const float attack = std::max (0.005f, params.bowAttack * (1.6f - 1.2f * velocity));
-    b.accel = 1.0f / (attack * (float) sampleRate);
+    float attack = std::max (0.005f, params.bowAttack * (1.6f - 1.2f * velocity));
+    const float fs = (float) sampleRate;
+    if (art == Articulation::spiccato)
+    {
+        // Dropped from the air: a fast, short stroke, then the bow bounces off and the string
+        // rings on until the note ends.
+        attack = kSpiccatoAttack;
+        b.strokeLeft = (int) ((kSpiccatoLongest + (kSpiccatoShortest - kSpiccatoLongest) * velocity) * fs);
+        b.quickLift = true;
+    }
+    else if (art == Articulation::tremolo)
+    {
+        // Short strokes back and forth at the tremolo rate, from the wrist.
+        attack = kTremoloAttack;
+        b.speedScale = kTremoloSpeed;
+        b.flipPeriod = std::max (1, (int) (fs / std::clamp (params.tremoloRate, 1.0f, 40.0f)));
+        b.flipIn = b.flipPeriod;
+    }
+    b.accel = 1.0f / (attack * fs);
     const auto& m = getMaterial (params.material);
     const float c = 2.0f * kScaleLength * (float) midiToHz (kOpenStringMidi[s], params.a4Hz);
     b.impedance = m.tension[s] / c;
@@ -500,14 +542,22 @@ void BassEngine::updateBow (size_t s) noexcept
 {
     auto& b = bows[s];
     auto& str = hybrid[s];
-    const float target = b.held ? b.dir * (kMinBowSpeed + (kMaxBowSpeed - kMinBowSpeed) * b.dyn * bowExpr) : 0.0f;
+    if (b.held && b.strokeLeft >= 0 && b.strokeLeft-- == 0)
+        b.held = false; // spiccato: the bow bounces off
+    if (b.held && b.flipPeriod > 0 && --b.flipIn <= 0)
+    {
+        b.dir = -b.dir; // tremolo: the next short stroke
+        b.flipIn = b.flipPeriod;
+    }
+    const float target = b.held ? b.dir * b.speedScale * (kMinBowSpeed + (kMaxBowSpeed - kMinBowSpeed) * b.dyn * bowExpr)
+                                : 0.0f;
     if (b.held)
     {
         const float step = std::max (std::abs (target), kMinBowSpeed) * b.accel;
         b.speed += std::clamp (target - b.speed, -step, step);
     }
     else
-        b.speed += bowLiftCoef * (target - b.speed);
+        b.speed += (b.quickLift ? bowForceCoef : bowLiftCoef) * (target - b.speed);
     // In high positions the player moves the bow towards the bridge, keeping β (contact
     // point / sounding length) from growing as fast as the string shortens [est].
     const float lengthRatio = std::exp2 (-str.soundingSemitones() / 12.0f);
@@ -523,7 +573,7 @@ void BassEngine::updateBow (size_t s) noexcept
                            / (b.beta * (BowFriction::kMuStatic - BowFriction::kMuDynamic));
         forceTarget = params.bowPressure * fMax;
     }
-    b.force += (b.held ? bowForceCoef : bowLiftCoef) * (forceTarget - b.force);
+    b.force += (b.held || b.quickLift ? bowForceCoef : bowLiftCoef) * (forceTarget - b.force);
     if (! b.held && b.force < 0.01f)
         b.force = b.speed = 0.0f;
     str.setBow (contact, kBowWidth, b.force, b.speed, params.rosinNoise);

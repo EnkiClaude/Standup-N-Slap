@@ -490,7 +490,7 @@ void BassView::drawHands (juce::Graphics& g, const Geometry& geo)
     drawBow (g, geo);
 
     // Right hand: where the strings are plucked, and the palm on hand slaps.
-    const bool arco = technique != nullptr && juce::roundToInt (technique->load()) == 5;
+    const bool arco = technique != nullptr && juce::roundToInt (technique->load()) >= 5; // arco, spiccato, tremolo, col legno
     if (pluckPosition != nullptr && ! arco)
     {
         const float yy = geo.bridge - pluckPosition->load() * u;
@@ -515,7 +515,7 @@ void BassView::drawBow (juce::Graphics& g, const Geometry& geo)
 {
     using namespace juce;
     const float u = geo.unit;
-    const bool arco = technique != nullptr && roundToInt (technique->load()) == 5;
+    const bool arco = technique != nullptr && roundToInt (technique->load()) >= 5; // arco, spiccato, tremolo, col legno
     if (bowPosition == nullptr || (bowShown <= 0.0f && ! arco))
         return;
     // Contact point as the engine places it (BassEngine::kBowFollow: nearer the bridge in

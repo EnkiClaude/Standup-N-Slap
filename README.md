@@ -37,7 +37,7 @@ The **Eco** engine is the Phase 0 waveguide.
 |---|---|
 | E1 (28) … G4 (67) | Notes. **String Allocation** picks the string: Lowest Position, Prefer Open, or Stay in Position (follows your hand up the neck). Notes started together are double stops on separate strings. |
 | Overlapping notes (legato) | Stay on the string. **Legato Style**: Slide (with winding squeak), Hammer / Pull (hammer-on going up, pull-off going down), or Auto (hammer/pull up to a whole tone, slide beyond). |
-| C0 (12) Pizz · C#0 (13) Thumb · D0 (14) Slap · D#0 (15) Snap · E0 (16) Ghost · G0 (19) Arco | Keyswitches: choose the technique for the following notes. Also CC32 (six bins) and program change 0–5, and the **Technique** parameter. |
+| C0 (12) Pizz · C#0 (13) Thumb · D0 (14) Slap · D#0 (15) Snap · E0 (16) Ghost · G0 (19) Arco · A0 (21) Spiccato · A#0 (22) Tremolo · B0 (23) Col legno | Keyswitches: choose the technique for the following notes. Also CC32 (nine bins) and program change 0–8, and the **Technique** parameter. |
 | F0 (17) held | Scoop: the next notes start below and slide up into pitch (**Scoop Amount / Time**). |
 | F#0 (18) held | Fall-off: notes released while it is held slide down before they stop (**Fall-Off Amount / Time**). |
 | G#0 (20) held | Harmonics: notes started while it is held are played as natural (or artificial) harmonics. Also the **Harmonics** switch. |
@@ -56,7 +56,7 @@ The **Eco** engine is the Phase 0 waveguide.
 
 **Slap Groove** adds hand slaps after each note, on the host tempo: Single (the off-beat; **Groove Swing** moves it towards the triplet), Double, Triplet, or Swing (a light grace slap, then the main one). Groove Rate sets the cell (1/2, 1/4, 1/8), plus slap velocity, timing spread, an accent on beats 2 and 4, and palm/fingers alternation. **Humanise** varies each note's pluck position, finger width, release, pull height, click stiffness and timing by a few percent, so repeated notes never sound identical.
 
-**Arco** bows the strings: rosin friction against the physical string gives Helmholtz stick–slip motion, the Schelleng bow-force window, bow changes, slurs under one bow and dynamics from CC11 (**Bow Position / Pressure / Attack**, **Rosin Noise**; [docs/design/arco.md](docs/design/arco.md)).
+**Arco** bows the strings: rosin friction against the physical string gives Helmholtz stick–slip motion, the Schelleng bow-force window, bow changes, slurs under one bow, spiccato, tremolo and col legno, and dynamics from CC11 (**Bow Position / Pressure / Attack**, **Rosin Noise**; [docs/design/arco.md](docs/design/arco.md)).
 
 Nine factory presets (rockabilly, psychobilly, swing, walking jazz, growl pizz, bluegrass, studio, ballad, arco) are host programs 1–9. The editor has three pages: Play (with a live view of the strings and hands), Instrument and Mix.
 

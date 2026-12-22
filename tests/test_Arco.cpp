@@ -304,3 +304,86 @@ TEST_CASE ("Bowed attacks speak promptly", "[arco]")
         }
     }
 }
+
+TEST_CASE ("Spiccato, tremolo and col legno", "[arco]")
+{
+    struct Run
+    {
+        std::vector<float> out, drive;
+        int bowChanges = 0;
+        double bowOff = -1.0;
+        bool activeAtEnd = false;
+    };
+    auto run = [] (Articulation art, int note, float velocity, float tremoloRate = 10.0f) {
+        auto e = std::make_unique<BassEngine>();
+        e->prepare (kFs);
+        EngineParams p;
+        p.articulation = art;
+        p.tremoloRate = tremoloRate;
+        e->setParams (p);
+        e->noteOn (note, velocity);
+        const int s = e->stringOfNote (note);
+        Run r;
+        r.out.resize ((size_t) (1.5 * kFs));
+        r.drive.resize (r.out.size());
+        float prev = 0.0f;
+        for (size_t i = 0; i < r.out.size(); ++i)
+        {
+            e->render (&r.out[i], 1);
+            r.drive[i] = e->hybridString (s).bridgeDrive();
+            const float sp = e->bowSpeed (s);
+            if (sp != 0.0f && prev != 0.0f && (sp > 0.0f) != (prev > 0.0f))
+                ++r.bowChanges;
+            prev = sp;
+            if (r.bowOff < 0.0 && i > 100 && ! e->isStringBowed (s))
+                r.bowOff = (double) i / kFs;
+        }
+        r.activeAtEnd = e->isStringActive (s);
+        return r;
+    };
+    auto cents = [] (const std::vector<float>& x, int note, size_t at) {
+        const double f = midiToHz (note, 440.0);
+        return 1200.0 * std::log2 ((kFs / test::estimatePeriod (x, at, 9600, kFs / f)) / f);
+    };
+
+    SECTION ("spiccato: a short stroke, then the string rings while the note is held")
+    {
+        for (float v : { 0.2f, 1.0f })
+        {
+            const auto r = run (Articulation::spiccato, 40, v);
+            CHECK (r.bowOff > BassEngine::kSpiccatoShortest);
+            CHECK (r.bowOff < BassEngine::kSpiccatoLongest + 0.06); // the stroke, then the lift
+            CHECK (r.activeAtEnd);
+            CHECK (std::abs (cents (r.drive, 40, 12000)) < 15.0);
+        }
+        // Harder strokes are shorter.
+        CHECK (run (Articulation::spiccato, 45, 1.0f).bowOff < run (Articulation::spiccato, 45, 0.2f).bowOff);
+    }
+    SECTION ("tremolo: bow changes at the tremolo rate, a sustained tone")
+    {
+        for (float rate : { 6.0f, 10.0f, 16.0f })
+        {
+            CAPTURE (rate);
+            const auto r = run (Articulation::tremolo, 45, 0.7f, rate);
+            CHECK (std::abs (r.bowChanges - (int) (1.5 * rate)) <= 2);
+            CHECK (rmsDb (r.out, 48000, 72000) > rmsDb (r.out, 24000, 48000) - 3.0);
+            // Fast tremolo on a low string never settles into Helmholtz motion (it is grainy on
+            // a real bass too): pitch is checked at the slower rates.
+            if (rate <= 10.0f)
+                CHECK (std::abs (cents (r.drive, 45, 36000)) < 20.0);
+        }
+    }
+    SECTION ("col legno: a quiet, pitched knock with no bow on the string")
+    {
+        for (int note : { 33, 40, 50, 62 })
+        {
+            CAPTURE (note);
+            const auto r = run (Articulation::colLegno, note, 0.8f);
+            const auto pizz = run (Articulation::pizz, note, 0.8f);
+            CHECK (r.bowOff < 0.01); // never bowed
+            CHECK (std::abs (cents (r.drive, note, 4800)) < 10.0);
+            CHECK (rmsDb (r.out, 0, 4800) < rmsDb (pizz.out, 0, 4800) - 6.0);
+            CHECK (rmsDb (r.out, 0, 4800) > rmsDb (pizz.out, 0, 4800) - 25.0);
+        }
+    }
+}

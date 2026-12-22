@@ -61,7 +61,7 @@ On the left, a picture of the bass shows the four strings vibrating as you play.
 
 | Control | Range (default) | What it does |
 |---|---|---|
-| Technique | Pizz / Thumb / Slap / Snap / Ghost / Arco (Pizz) | How the strings are played. Also set by keyswitches C0–E0 and G0 (Arco), CC32 and program change 0–5. See §5. |
+| Technique | Pizz / Thumb / Slap / Snap / Ghost / Arco / Spiccato / Tremolo / Col legno (Pizz) | How the strings are played. Also set by keyswitches C0–E0, G0 (Arco) and A0–B0 (Spiccato, Tremolo, Col legno), CC32 and program change 0–8. See §5. |
 | Pluck Pos. | 15–60 cm from the bridge (40 cm) | Near the bridge is tight and bright; near the end of the fingerboard is round and fat. |
 | Off Board | 0–100 % (15 %) | How much of the pull goes away from the fingerboard rather than across it. More gives more fingerboard contact and buzz. |
 | Softness | 0.5–12 ms (1.2 ms) | How long the finger takes to release the string. Short is bright and hard; long is soft and dark. |
@@ -106,7 +106,7 @@ A generated slap is cancelled when the next note starts, or when you play a hand
 
 Vibrato is driven by the mod wheel, channel aftertouch, polyphonic aftertouch or MPE pressure.
 
-**Bow** (Arco; Standard engine)
+**Bow** (Arco, Spiccato, Tremolo, Col legno; Standard engine)
 
 | Control | Range (default) | What it does |
 |---|---|---|
@@ -114,6 +114,7 @@ Vibrato is driven by the mod wheel, channel aftertouch, polyphonic aftertouch or
 | Bow Pressure | 10–150 % (70 %) | Bow force, relative to the most a string can take and still sound cleanly at that speed and position (Schelleng's limit). About 50–100 % gives a clean tone at every dynamic. Lower gives a breathy, whistling "surface" sound; higher crunches and growls. |
 | Bow Attack | 20–500 ms (150 ms) | How long the bow takes to reach its speed at a medium velocity. Harder notes accelerate faster. Short attacks bite; long ones swell in. |
 | Rosin Noise | 0–100 % (25 %) | Grit and hiss from the rosin while the hair slides. |
+| Tremolo Rate | 4–20 /s (10 /s) | Bow changes per second with Tremolo. |
 
 Velocity sets the bow speed (louder and faster), and **CC11 (expression)** or **CC2 (breath)** changes it while the note plays: use it for crescendos, swells and fades. Overlapping notes on the same string are slurred under one bow. Separate notes change bow direction, down then up.
 
@@ -222,7 +223,7 @@ Engineers usually record upright bass on two or more tracks, for example a mic a
 |---|---|
 | **E1 (28) … G4 (67)** | Notes. Notes started together become double stops on separate strings. |
 | **Overlapping notes** | Legato on one string: slide, hammer-on or pull-off (**Legato Style**). With Arco, a slur under one bow. |
-| **C0 (12)** Pizz · **C#0 (13)** Thumb · **D0 (14)** Slap · **D#0 (15)** Snap · **E0 (16)** Ghost · **G0 (19)** Arco | Keyswitches for the technique of the following notes. CC32 (six equal bins: Pizz, Thumb, Slap, Snap, Ghost, Arco) and program change 0–5 do the same. |
+| **C0 (12)** Pizz · **C#0 (13)** Thumb · **D0 (14)** Slap · **D#0 (15)** Snap · **E0 (16)** Ghost · **G0 (19)** Arco · **A0 (21)** Spiccato · **A#0 (22)** Tremolo · **B0 (23)** Col legno | Keyswitches for the technique of the following notes. CC32 (nine equal bins, Pizz … Col legno, in this order) and program change 0–8 do the same. |
 | **F0 (17)** held | Scoop: notes started while it is held slide up into pitch. |
 | **F#0 (18)** held | Fall-off: notes released while it is held slide down as they stop. |
 | **G#0 (20)** held | Harmonics: notes started while it is held are played as harmonics (§5), with any technique. |
@@ -251,6 +252,9 @@ Engineers usually record upright bass on two or more tracks, for example a mic a
 | **Ghost** | Left hand lightly touching the string. | A pitch-less, percussive thud. |
 | **Hand slap** (C6–E6 or Slap Groove) | The palm or fingers hit the strings against the fingerboard. | The "chuck" between notes. It mutes the strings (Slap Mute). |
 | **Arco** | Bowed. The bow grips and releases the string once per cycle (Helmholtz motion), simulated from the rosin friction. | A sustained, singing tone that lasts as long as the note is held. Its colour follows Bow Position and Bow Pressure. Standard engine only: Eco plucks these notes. |
+| **Spiccato** | A short stroke dropped from the air: the bow bounces off after 60–140 ms (shorter for harder notes) and the string rings on until the note ends. | Light, bouncing bowed notes with a little "chiff" at the start. |
+| **Tremolo** | Fast short strokes back and forth (Tremolo Rate) for as long as the note is held. Overlapping notes slur, the tremolo going on. | The shimmering, agitated orchestral tremolo. |
+| **Col legno** | Col legno battuto: the bow is turned over and the wooden stick bounces off the string at the bow's contact point. | A dry, quiet, pitched knock with a wooden click, 10–15 dB softer than a pizz. |
 | **Harmonics** (G#0 held, or the Harmonics switch) | A left-hand finger touches the string lightly at a node instead of stopping it. Every partial that moves at that point dies away; those with a node there ring on. | Bell-like, pure and high. Each note becomes a natural harmonic of an open string where one fits (octave, fifth, two octaves, major third, …; for example E2 is the E string's octave harmonic, E3 the A string's 3rd partial). Other notes become artificial harmonics: stopped an octave lower and touched halfway. Notes below F#2 have no harmonic and play normally. Plucked harmonics ring after the finger leaves; bowed ones (flageolet) keep the finger down while the note is held. |
 
 **Rockabilly slap in two ways:**
@@ -278,7 +282,7 @@ Engineers usually record upright bass on two or more tracks, for example a mic a
 
 ## 7. Known limitations
 
-- Arco is new. Low-string attacks at loud dynamics take up to about 0.7 s to settle into a clean tone (a real bass takes 0.05–0.2 s). There is no col legno, spiccato, tremolo or bowing in the Eco engine yet.
+- Arco is new. Low-string attacks at loud dynamics take up to about 0.7 s to settle into a clean tone (a real bass takes 0.05–0.2 s). Because of this, tremolo on the E and A strings stays grainy, and fast tremolo (above about 12 strokes per second) does not settle into a clean tone on the low strings. There is no ricochet, and no bowing in the Eco engine yet.
 - Harmonics use the octave, 3rd, 4th, 5th, 6th and 8th partials (the 5th is 14 cents flat, as on a real string); the 7th is left out. A bowed 6th or 8th partial is quieter than the lower ones.
 - No dedicated "hand slap only" articulation (use the C6–E6 keys).
 - Scoops are triggered by a held key (F0), not by the mod wheel.

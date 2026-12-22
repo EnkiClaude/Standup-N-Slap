@@ -273,10 +273,25 @@ TEST_CASE ("MIDI mapping", "[performance][midi]")
         CHECK (f.p->getEngine().currentArticulation() == Articulation::snap);
         f.run ({ E::midi (0, 0xB0, 32, 10) }, 10);
         CHECK (f.p->getEngine().currentArticulation() == Articulation::pizz);
-        f.run ({ E::midi (0, 0xB0, 32, 100) }, 10);
+        f.run ({ E::midi (0, 0xB0, 32, 60) }, 10); // nine equal bins: Pizz … Col legno
         CHECK (f.p->getEngine().currentArticulation() == Articulation::ghost);
-        f.run ({ E::midi (0, 0xB0, 32, 127) }, 10);
+        f.run ({ E::midi (0, 0xB0, 32, 75) }, 10);
         CHECK (f.p->getEngine().currentArticulation() == Articulation::arco);
+        f.run ({ E::midi (0, 0xB0, 32, 100) }, 10);
+        CHECK (f.p->getEngine().currentArticulation() == Articulation::tremolo);
+        f.run ({ E::midi (0, 0xB0, 32, 127) }, 10);
+        CHECK (f.p->getEngine().currentArticulation() == Articulation::colLegno);
+        f.run ({ E::midi (0, 0xC0, 6) }, 10);
+        CHECK (f.p->getEngine().currentArticulation() == Articulation::spiccato);
+        f.run ({ E::midi (0, 0x90, 22, 100), E::midi (5, 0x80, 22, 0) }, 10); // A#0: tremolo
+        CHECK (f.p->getEngine().currentArticulation() == Articulation::tremolo);
+        f.run ({ E::midi (0, 0x90, 23, 100), E::midi (5, 0x80, 23, 0) }, 10); // B0: col legno
+        CHECK (f.p->getEngine().currentArticulation() == Articulation::colLegno);
+        f.run ({ E::midi (0, 0x90, 21, 100), E::midi (5, 0x80, 21, 0) }, 10); // A0: spiccato
+        CHECK (f.p->getEngine().currentArticulation() == Articulation::spiccato);
+        f.run ({ E::midi (0, 0x90, 20, 100), E::midi (5, 0x80, 20, 0) }, 10); // G#0 is the harmonics key
+        CHECK (f.p->getEngine().currentArticulation() == Articulation::spiccato);
+        f.run ({ E::midi (0, 0xB0, 32, 127) }, 10);
         f.run ({ E::midi (0, 0x90, 12, 100) }, 10);
         CHECK (f.p->getEngine().currentArticulation() == Articulation::pizz);
         f.run ({ E::midi (0, 0x90, 19, 100), E::midi (5, 0x80, 19, 0) }, 10); // G0: arco

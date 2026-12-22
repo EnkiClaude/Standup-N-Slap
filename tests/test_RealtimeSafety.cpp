@@ -97,6 +97,20 @@ TEST_CASE ("Audio-thread engine calls never allocate", "[engine][realtime]")
             }
             for (int i = 0; i < 40; ++i) // past the touch hold
                 engine->render (buf.data(), (int) buf.size());
+            // Spiccato, tremolo (with a slur) and col legno.
+            for (int ks = ssn::midimap::kSpiccatoKey; ks <= ssn::midimap::kColLegnoKey; ++ks)
+            {
+                engine->noteOn (ks, 1.0f);
+                engine->noteOn (33, 0.8f);
+                engine->noteOn (45, 0.6f);
+                for (int i = 0; i < 15; ++i)
+                    engine->render (buf.data(), (int) buf.size());
+                engine->noteOn (47, 0.6f);
+                engine->render (buf.data(), (int) buf.size());
+                for (int note : { 33, 45, 47 })
+                    engine->noteOff (note);
+                engine->render (buf.data(), (int) buf.size());
+            }
             engine->noteOn (ssn::midimap::kArcoKey, 1.0f);
             engine->noteOn (47, 0.8f, harm);
             engine->render (buf.data(), (int) buf.size());

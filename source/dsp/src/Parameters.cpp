@@ -19,7 +19,7 @@ namespace
     }
 
     constexpr Info choice (std::string_view id, int version, std::string_view name, int def,
-                           std::array<std::string_view, 8> names, int n)
+                           std::array<std::string_view, 10> names, int n)
     {
         Info i { id, version, name, Kind::choice, 0.0f, (float) (n - 1), (float) def };
         i.step = 1.0f;
@@ -43,7 +43,7 @@ namespace
         real ("fingerWidthM", 2, "Finger Width", 0.005f, 0.12f, 0.04f, Unit::centimetres),
         real ("attackSoftness", 2, "Attack Softness", 0.0005f, 0.012f, 0.0012f, Unit::milliseconds, 0.5f),
         real ("pluckAngle", 2, "Pull Off Board", 0.0f, 1.0f, 0.15f, Unit::percent),
-        choice ("technique", 3, "Technique", 0, { "Pizz", "Thumb", "Slap", "Snap", "Ghost", "Arco" }, 6),
+        choice ("technique", 3, "Technique", 0, { "Pizz", "Thumb", "Slap", "Snap", "Ghost", "Arco", "Spiccato", "Tremolo", "Col legno" }, 9),
         real ("action", 2, "Action", 0.0f, 1.5f, 0.8f, Unit::percent),
         real ("pullHeight", 3, "Slap Pull Height", 0.4f, 1.6f, 1.0f, Unit::percent),
         real ("clickBrightness", 3, "Click Brightness", 0.25f, 4.0f, 1.0f, Unit::percent, 0.5f),
@@ -88,6 +88,7 @@ namespace
         real ("bowPressure", 7, "Bow Pressure", 0.1f, 1.5f, 0.7f, Unit::percent, 0.6f),
         real ("bowAttack", 7, "Bow Attack", 0.02f, 0.5f, 0.15f, Unit::milliseconds, 0.5f),
         real ("rosinNoise", 7, "Rosin Noise", 0.0f, 1.0f, 0.25f, Unit::percent),
+        real ("tremoloRate", 8, "Tremolo Rate", 4.0f, 20.0f, 10.0f, Unit::perSecond),
         toggle ("harmonics", 8, "Harmonics", false),
         choice ("slapGroove", 5, "Slap Groove", 0, { "Off", "Single", "Double", "Triplet", "Swing" }, 5),
         choice ("grooveRate", 5, "Groove Rate", 1, { "1/2", "1/4", "1/8" }, 3),
@@ -225,6 +226,7 @@ void apply (const Values& v, EngineParams& p, PerformerParams& pp) noexcept
     p.bowPressure    = at (bowPressure);
     p.bowAttack      = at (bowAttack);
     p.rosinNoise     = 0.3f * at (rosinNoise);
+    p.tremoloRate    = at (tremoloRate);
     p.harmonics      = at (harmonics) > 0.5f;
 
     pp.groove        = (GrooveMode) index (at (slapGroove), (int) GrooveMode::count);

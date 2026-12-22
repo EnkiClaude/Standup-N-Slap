@@ -28,18 +28,28 @@ namespace midimap
     inline constexpr int kKeyswitchFirst = 12; ///< C0 = Pizz, C#0 Thumb, D0 Slap, D#0 Snap, E0 Ghost
     inline constexpr int kKeyswitchLast  = 16;
     inline constexpr int kArcoKey        = 19; ///< G0 = Arco (F0 / F#0 are the scoop and fall-off keys)
+    inline constexpr int kSpiccatoKey    = 21; ///< A0 = Spiccato, A#0 Tremolo, B0 Col legno (G#0: harmonics)
+    inline constexpr int kColLegnoKey    = 23;
 
     /** The technique a keyswitch selects, or -1 if the note is not a keyswitch. */
     inline int keyswitchArticulation (int note) noexcept
     {
         if (note >= kKeyswitchFirst && note <= kKeyswitchLast)
             return note - kKeyswitchFirst;
-        return note == kArcoKey ? (int) Articulation::arco : -1;
+        if (note == kArcoKey)
+            return (int) Articulation::arco;
+        if (note >= kSpiccatoKey && note <= kColLegnoKey)
+            return (int) Articulation::spiccato + note - kSpiccatoKey;
+        return -1;
     }
     /** The keyswitch note of a technique. */
     inline int keyswitchFor (Articulation a) noexcept
     {
-        return a == Articulation::arco ? kArcoKey : kKeyswitchFirst + (int) a;
+        if (a == Articulation::arco)
+            return kArcoKey;
+        if (a >= Articulation::spiccato)
+            return kSpiccatoKey + (int) a - (int) Articulation::spiccato;
+        return kKeyswitchFirst + (int) a;
     }
     inline constexpr int kHarmonicKey    = 20; ///< G#0 held: notes play as harmonics (Performer)
     inline constexpr int kHandSlapFirst  = 84; ///< C6/C#6 palm, D6/D#6 fingers, E6 heel
@@ -118,6 +128,7 @@ struct EngineParams
     float bowPressure     = 0.7f;    ///< bow force as a fraction of Schelleng's maximum for the stroke
     float bowAttack       = 0.15f;   ///< s, time for the bow to reach its speed at mezzo velocity
     float rosinNoise      = 0.075f;   ///< relative fluctuation of the friction while sliding
+    float tremoloRate     = 10.0f;   ///< bow changes per second (tremolo)
 
     // Harmonics (Phase 7)
     bool harmonics        = false;   ///< every note is played as a harmonic (as NoteOptions::harmonic)
@@ -249,6 +260,18 @@ public:
     /** Harmonics: resistance of the light touch as a multiple of the string's impedance
         T / c, its width (m), and how long a plucked harmonic keeps the finger on the
         string (s; a bowed one keeps it while the note is held) [est]. */
+    /** Spiccato: bow attack (s) and how long the bow stays on the string (s, at velocity 0
+        … 1: harder strokes are shorter and faster) [est]. */
+    static constexpr float kSpiccatoAttack = 0.012f;
+    static constexpr float kSpiccatoLongest = 0.14f, kSpiccatoShortest = 0.06f;
+    /** Tremolo: attack of each stroke (s) and its speed relative to a sustained stroke. */
+    static constexpr float kTremoloAttack = 0.01f;
+    static constexpr float kTremoloSpeed = 0.6f;
+    /** Col legno battuto: the stick (m wide) hits the string with a half-sine force
+        (s; N at velocity 0 … 1) at the bow's contact point [est]. */
+    static constexpr float kStickWidth = 0.008f;
+    static constexpr float kStickContact = 0.0015f;
+    static constexpr float kStickForceMin = 0.6f, kStickForceMax = 3.0f;
     static constexpr float kTouchResistance = 1.5f;
     static constexpr float kTouchResistanceBowed = 6.0f; ///< a bowed harmonic needs a firmer touch [est]
     static constexpr float kTouchWidth = 0.008f;
@@ -274,7 +297,7 @@ private:
     void raiseMute (size_t s, float sigma) noexcept;
     void legatoMove (size_t s, int fromNote, int toNote, float velocity, const StringSetup& setup) noexcept;
     void updateExpression (size_t s) noexcept;
-    void startBow (size_t s, float velocity) noexcept;
+    void startBow (size_t s, float velocity, Articulation art) noexcept;
     void updateBow (size_t s) noexcept;
 
     /** Per-string expression state. */
@@ -304,6 +327,10 @@ private:
         float impedance = 3.0f;      ///< string Z = T / c (kg/s)
         float beta = 0.1f;           ///< bow position / sounding length
         int partial = 1;             ///< harmonic played (the touch leaves 1/partial of the length bowed)
+        int strokeLeft = -1;         ///< spiccato: samples until the bow bounces off (−1 = sustained)
+        int flipPeriod = 0, flipIn = 0; ///< tremolo: samples between bow changes, to the next one
+        float speedScale = 1.0f;     ///< × the sustained bow speed (tremolo strokes are shorter)
+        bool quickLift = false;      ///< spiccato: the bow leaves faster than at a note-off
     };
 
     struct Pulse

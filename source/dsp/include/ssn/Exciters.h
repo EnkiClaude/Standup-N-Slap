@@ -8,9 +8,16 @@
 
 namespace ssn
 {
-/** Right-hand techniques that start a note (docs/PLAN.md §3.2). Arco is bowed (BowFriction;
-    the Standard engine only, the Eco engine plucks it). */
-enum class Articulation { pizz = 0, thumb, slap, snap, ghost, arco, count };
+/** Right-hand techniques that start a note (docs/PLAN.md §3.2). Arco, spiccato and tremolo
+    are bowed (BowFriction), col legno is struck with the stick; the Standard engine only (the
+    Eco engine plucks them). */
+enum class Articulation { pizz = 0, thumb, slap, snap, ghost, arco, spiccato, tremolo, colLegno, count };
+
+/** Whether the bow draws the string (arco, spiccato, tremolo). */
+inline constexpr bool isBowed (Articulation a) noexcept
+{
+    return a == Articulation::arco || a == Articulation::spiccato || a == Articulation::tremolo;
+}
 
 inline const char* articulationName (Articulation a) noexcept
 {
@@ -22,6 +29,9 @@ inline const char* articulationName (Articulation a) noexcept
         case Articulation::snap:  return "Snap";
         case Articulation::ghost: return "Ghost";
         case Articulation::arco:  return "Arco";
+        case Articulation::spiccato: return "Spiccato";
+        case Articulation::tremolo: return "Tremolo";
+        case Articulation::colLegno: return "Col legno";
         case Articulation::count: break;
     }
     return "?";
@@ -88,7 +98,10 @@ inline Excitation makeExcitation (Articulation a, float v, const ExciterSettings
             break;
         case Articulation::pizz:
         case Articulation::ghost:
-        case Articulation::arco: // only reaches here as a fallback pluck
+        case Articulation::arco: // the bowed and struck techniques only reach here as a fallback pluck
+        case Articulation::spiccato:
+        case Articulation::tremolo:
+        case Articulation::colLegno:
         case Articulation::count:
         {
             p.position = s.pluckPosition;

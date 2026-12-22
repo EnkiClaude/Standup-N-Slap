@@ -32,7 +32,7 @@ struct Info
     float step = 0.0f;  ///< 0 = continuous
     float skew = 1.0f;  ///< as JUCE's NormalisableRange skew
     Unit unit = Unit::none;
-    std::array<std::string_view, 8> choices {};
+    std::array<std::string_view, 10> choices {};
     int numChoices = 0;
 };
 
@@ -44,7 +44,7 @@ enum Index : int
     magneticLevel, fingerboardLevel, eqLow, eqMid, eqMidFreq, eqHigh, compression, stringAllocation,
     stringByChannel, legatoStyle, vibratoRate, vibratoDepth, vibratoDelay, scoopAmount, scoopTime, fallAmount,
     fallTime, slideNoise, hammerNoise, releaseNoise, followThrough, bowPosition, bowPressure, bowAttack,
-    rosinNoise, harmonics, slapGroove, grooveRate, grooveSwing,
+    rosinNoise, tremoloRate, harmonics, slapGroove, grooveRate, grooveSwing,
     grooveVelocity, grooveTiming, grooveAccent, grooveAlternate, humanise, bendRange, mpe, mpeBendRange,
     ecoSustain, ecoBrightness, tuningA4, outputGain,
     count

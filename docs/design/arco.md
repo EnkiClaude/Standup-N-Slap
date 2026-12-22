@@ -96,10 +96,16 @@ The default is 0.7, near the geometric centre of the window. The measured upper 
 
 **CPU:** four strings bowed take 2.3 % of one core at 48 kHz, against 1.4 % for four plucked strings, on the CI-class machine.
 
+## 3a. Spiccato, tremolo, col legno
+
+- **Spiccato:** the bow lands with a 12 ms attack, draws for 140 ms at velocity 0 down to 60 ms at velocity 1, then lifts with the fast (8 ms) settling time instead of the 30 ms note-off lift. The string then rings freely until the note ends, with the left hand still down.
+- **Tremolo:** strokes of 0.6 × the sustained speed with a 10 ms attack; the direction flips every 1 / Tremolo Rate seconds while the note is held. Overlapping notes on the string slur (the left hand moves, the tremolo goes on). Easing the force at the turnaround was tried; it did not help the low strings and made the G string less stable, so it was left out. Every stroke being a new attack, tremolo inherits the slow low-string attacks: the open E and A stay grainy, and above about 12 strokes per second the A string never reaches Helmholtz motion.
+- **Col legno battuto:** a half-sine force of 0.6–3 N (by velocity) over 1.5 ms, 8 mm wide, towards the fingerboard at the bow's contact point, plus a short band-passed click of wood (3.2 kHz). With 5 N the strike spiked: it reaches the fingerboard's contact range on the middle strings. Measured 10–15 dB below a pizz of the same velocity.
+
 ## 4. Not done yet
 
 - Bowing in the Eco engine (it needs the loop split at the bow point).
 - Explicit torsional modes and a thermal friction model (Woodhouse 2003). These would replace the bow-contact loss and might shorten the low-string attacks.
-- Col legno, sul ponticello / sul tasto presets, spiccato and ricochet (bounce), tremolo.
+- Sul ponticello / sul tasto presets, ricochet (several bounces per stroke), col legno tratto (drawing with the stick).
 - Bow position or pressure on MPE timbre (CC74 still sets the pluck position).
 - Steady arco notes sit on the body's resonances: C2 is about 15 dB louder than F2 because of the A0 air mode at 66 Hz. Real basses show this effect, but the body model was fitted to pizz averages, so its size is not checked.

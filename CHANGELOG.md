@@ -12,7 +12,8 @@ All notable changes are listed here. Versions follow [semantic versioning](https
   - New preset: **Arco Section**.
   - The Eco engine plucks arco notes.
 - **Harmonics**, Standard engine. A light left-hand touch at a node damps every partial that moves there, on both polarisations of the string. Notes become natural harmonics of the open strings where one fits (partials 2, 3, 4, 5, 6 and 8), and artificial harmonics otherwise. Plucked harmonics ring on once the finger leaves; bowed harmonics keep the finger down. Hold **G#0** or switch on **Harmonics** (Instrument page, Left hand).
-- The CC32 technique bins are now six (Pizz … Arco).
+- **Spiccato, Tremolo and Col legno** techniques (keyswitches A0, A#0, B0; program change 6–8). Spiccato is a short bounced stroke after which the string rings on; Tremolo changes bow direction at **Tremolo Rate**; Col legno strikes the string with the stick at the bow's contact point.
+- The CC32 technique bins are now nine (Pizz … Col legno).
 
 ## [0.9.0-beta.1] — first public beta
 
