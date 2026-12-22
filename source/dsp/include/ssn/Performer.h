@@ -79,6 +79,8 @@ struct Transport
     bool tempoKnown = false; ///< bpm is the host's (also when stopped)
     double bpm = 120.0;
     double ppq = 0.0;     ///< quarter notes at the first sample of the block
+    double barStartPpq = 0.0; ///< quarter notes at the start of the current bar (if barKnown)
+    bool barKnown = false;
     int timeSigNumerator = 4, timeSigDenominator = 4;
 };
 
@@ -91,7 +93,13 @@ public:
     void prepare (double sampleRate);
     void reset() noexcept;
     void setParams (const EngineParams& engineParams, const PerformerParams& performerParams) noexcept;
-    void setTransport (const Transport& t) noexcept { transport = t; }
+    /** Before rendering a host block: t.ppq is at the engine's current sample time (later
+        batches of the same block measure from there). */
+    void setTransport (const Transport& t) noexcept
+    {
+        transport = t;
+        transportTime = engine.sampleTime();
+    }
 
     /** Renders numSamples, applying events (sorted by time) at their sample positions. */
     void render (float* out, int numSamples, const PerformanceEvent* events, int numEvents,
@@ -153,6 +161,8 @@ private:
     Transport transport;
     double sampleRate = 48000.0;
     int64_t blockStart = 0;
+    int64_t transportTime = 0; ///< the engine time transport.ppq refers to
+    std::array<int8_t, 128> noteChannel {}; ///< the channel each note was started on
 
     std::array<Scheduled, 128> queue {};
     uint32_t orderCounter = 0;

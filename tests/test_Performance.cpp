@@ -636,3 +636,97 @@ TEST_CASE ("Performer review fixes", "[performer][review]")
         }
     }
 }
+
+TEST_CASE ("Performer review fixes (2)", "[performer][review]")
+{
+    using namespace ssn;
+    auto make = [] (float humanise, bool mpe = false, uint32_t seed = 1) {
+        auto p = std::make_unique<Performer>();
+        p->prepare (48000.0);
+        EngineParams ep;
+        PerformerParams pp;
+        pp.humanise = humanise;
+        pp.mpe = mpe;
+        pp.seed = seed;
+        p->setParams (ep, pp);
+        return p;
+    };
+    std::vector<float> buf (480);
+    auto run = [&] (Performer& p, std::initializer_list<PerformanceEvent> ev, int blocks = 1) {
+        std::vector<PerformanceEvent> v (ev);
+        p.render (buf.data(), (int) buf.size(), v.data(), (int) v.size());
+        for (int i = 1; i < blocks; ++i)
+            p.render (buf.data(), (int) buf.size(), nullptr, 0);
+    };
+    auto bendOf = [] (Performer& p, int note) {
+        const int s = p.getEngine().stringOfNote (note);
+        REQUIRE (s >= 0);
+        const auto& str = p.getEngine().hybridString (s);
+        return str.soundingSemitones() - str.currentSemitones();
+    };
+
+    SECTION ("a humanised note keeps the articulation it was played with")
+    {
+        for (uint32_t seed = 1; seed <= 10; ++seed)
+        {
+            CAPTURE (seed);
+            auto p = make (1.0f, false, seed);
+            // pizz note, then a CC32 switch to arco 1 sample later, inside the note's delay
+            run (*p, { PerformanceEvent::midi (0, 0x90, 40, 100), PerformanceEvent::midi (1, 0xB0, 32, 75) }, 10);
+            const int s = p->getEngine().stringOfNote (40);
+            REQUIRE (s >= 0);
+            CHECK (p->getEngine().bowForce (s) == 0.0f);
+        }
+    }
+    SECTION ("a held note played again stays on its own string")
+    {
+        BassEngine e;
+        e.prepare (48000.0);
+        e.setParams (EngineParams {});
+        e.noteOn (32, 0.7f);
+        e.noteOn (36, 0.7f);
+        const int s32 = e.stringOfNote (32), s36 = e.stringOfNote (36);
+        REQUIRE (s32 != s36);
+        std::vector<float> out (4800);
+        e.render (out.data(), (int) out.size());
+        e.noteOn (36, 0.7f);
+        CHECK (e.stringOfNote (36) == s36);
+        CHECK (e.stringOfNote (32) == s32);
+    }
+    SECTION ("MPE: a legato note starts with its own channel's bend")
+    {
+        auto p = make (0.0f, true);
+        // ch2: note 45, bent +2 st (range 48 st), held
+        const int v = 8192 + (int) std::lround (2.0 / 48.0 * 8191.0);
+        run (*p, { PerformanceEvent::midi (0, 0x91, 45, 100), PerformanceEvent::midi (1, 0xE1, (uint8_t) (v & 0x7F), (uint8_t) (v >> 7)) }, 20);
+        REQUIRE (bendOf (*p, 45) == Catch::Approx (2.0).margin (0.05));
+        // ch3: note 47, no bend, lands on the same string as a legato move
+        const int s45 = p->getEngine().stringOfNote (45);
+        run (*p, { PerformanceEvent::midi (0, 0x92, 47, 100) }, 20);
+        REQUIRE (p->getEngine().stringOfNote (47) == s45);
+        CHECK (bendOf (*p, 47) == Catch::Approx (0.0).margin (0.05));
+    }
+    SECTION ("reset all controllers lifts the sustain pedal")
+    {
+        auto p = make (0.0f);
+        run (*p, { PerformanceEvent::midi (0, 0xB0, 64, 127), PerformanceEvent::midi (1, 0x90, 40, 100) }, 2);
+        run (*p, { PerformanceEvent::midi (0, 0x80, 40, 0) }, 2);
+        REQUIRE (p->getEngine().stringOfNote (40) >= 0); // sustained
+        run (*p, { PerformanceEvent::midi (0, 0xB0, 121, 0) }, 2);
+        CHECK (p->getEngine().stringOfNote (40) < 0);
+    }
+    SECTION ("a note expression for one channel leaves other channels' notes alone")
+    {
+        auto p = make (0.0f, true);
+        run (*p, { PerformanceEvent::midi (0, 0x91, 40, 100), PerformanceEvent::midi (0, 0x92, 50, 100) }, 2);
+        PerformanceEvent x;
+        x.kind = PerformanceEvent::Kind::expression;
+        x.expression = PerformanceEvent::Expression::tuning;
+        x.key = -1;
+        x.channel = 1;
+        x.value = 1.0f;
+        run (*p, { x }, 20);
+        CHECK (bendOf (*p, 40) == Catch::Approx (1.0).margin (0.05));
+        CHECK (bendOf (*p, 50) == Catch::Approx (0.0).margin (0.05));
+    }
+}

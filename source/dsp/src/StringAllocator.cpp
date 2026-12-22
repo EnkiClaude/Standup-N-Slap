@@ -26,6 +26,10 @@ int StringAllocator::allocate (int midiNote, AllocationPolicy policy, int forced
     int chosen = -1;
     if (forcedString >= 0 && playable (midiNote, forcedString))
         chosen = forcedString;
+    // A note played again while still held: its own string plays it again.
+    for (int s = 0; s < kNumStrings && chosen < 0; ++s)
+        if (strings[(size_t) s].heldNote == midiNote && playable (midiNote, s))
+            chosen = s;
 
     // Legato: a note that overlaps a held one (after the chord window) stays on its string
     // when the left hand can reach it there: a slide or a hammer-on / pull-off.

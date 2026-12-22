@@ -262,6 +262,11 @@ void StandupNSlapProcessor::updateTransport() noexcept
                 {
                     t.ppq = *ppq;
                     t.valid = pos->getIsPlaying();
+                    if (const auto bar = pos->getPpqPositionOfLastBarStart())
+                    {
+                        t.barStartPpq = *bar;
+                        t.barKnown = true;
+                    }
                 }
             }
             if (const auto sig = pos->getTimeSignature())

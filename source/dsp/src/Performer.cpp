@@ -27,6 +27,8 @@ void Performer::reset() noexcept
     channelTimbre.fill (0.0f);
     channelTimbreSet.fill (false);
     channelNote.fill (-1);
+    noteChannel.fill (0);
+    transportTime = 0;
     noteDelay.fill (0);
     noteFalls.fill (false);
     sustained.fill (false);
@@ -73,7 +75,7 @@ double Performer::samplesPerBeat() const noexcept
 double Performer::ppqAt (int64_t time) const noexcept
 {
     if (transport.valid)
-        return transport.ppq + (double) (time - blockStart) / samplesPerBeat();
+        return transport.ppq + (double) (time - transportTime) / samplesPerBeat();
     return (double) time / samplesPerBeat();
 }
 
@@ -162,6 +164,8 @@ void Performer::handle (const PerformanceEvent& e, int64_t time) noexcept
     {
         if (e.key >= 0 && note != e.key)
             continue;
+        if (e.channel >= 0 && noteChannel[(size_t) note] != e.channel)
+            continue; // aimed at another channel's notes
         if (auto* on = pendingNoteOn (note))
         {
             // The note is still waiting out its humanise delay: it starts with the expression.
@@ -312,6 +316,8 @@ void Performer::noteOn (int channel, int note, float velocity, int64_t time) noe
     NoteOptions o;
     o.scoop = scoopHeld;
     o.harmonic = harmonicHeld;
+    // The articulation now, not when a humanise delay runs out (a keyswitch may come between).
+    o.articulation = (int) engine.currentArticulation();
     if (params.stringSelect == StringSelect::channel)
     {
         // Channels 1–5 (or 2–6 with MPE, channel 1 being the master) = E, A, D, G, low B.
@@ -357,7 +363,12 @@ void Performer::noteOn (int channel, int note, float velocity, int64_t time) noe
                 on->used = false;                // it never sounds
             dispatch (off);
         }
+    // The same key pressed again (another MPE channel) before an earlier press has sounded:
+    // the new press replaces it, so no note-on can land after this key's release.
+    if (auto* on = pendingNoteOn (note))
+        on->used = false;
     noteDown[(size_t) note] = true;
+    noteChannel[(size_t) note] = (int8_t) channel;
     sustained[(size_t) note] = false;
     noteDelay[(size_t) note] = delay;
     noteFalls[(size_t) note] = fallHeld;
@@ -385,7 +396,10 @@ void Performer::noteOn (int channel, int note, float velocity, int64_t time) noe
         schedule (s);
     }
     else
+    {
         engine.noteOn (note, velocity, o);
+        engine.setNoteBend (note, o.bend); // a legato note does not take the bend from options
+    }
 }
 
 void Performer::noteOff (int note, int64_t time) noexcept
@@ -468,12 +482,17 @@ void Performer::controller (int channel, int cc, int value, int64_t time) noexce
             channelTimbre[(size_t) channel] = v;
             channelTimbreSet[(size_t) channel] = true;
             break;
-        case 121: // reset all controllers
+        case 121: // reset all controllers (RP-015), the sustain pedal included
+            controller (channel, 64, 0, time);
             modWheel = channelPressure = 0.0f;
             applyVibrato();
             engine.setBowExpression (1.0f);
             engine.setPitchBend (0.0f);
             channelBend.fill (0.0f);
+            for (const int n : channelNote)
+                if (n >= 0)
+                    engine.setNoteBend (n, 0.0f);
+            channelTimbreSet.fill (false);
             forcedString = -1;
             break;
         case 120:
@@ -531,9 +550,13 @@ void Performer::scheduleGroove (float velocity, int64_t t0) noexcept
         float vel = velocity * params.grooveVelocity * hits[i].level;
         if (params.grooveAccent)
         {
-            // Backbeat: slaps on beats 2 and 4 of the bar, by the beat they fall in.
-            const double beats = ppqAt (s.time) * (double) transport.timeSigDenominator / 4.0;
-            const auto beat = (int64_t) std::floor (beats + 1.0e-6);
+            // Backbeat: slaps on the even beats of the bar (2 and 4 in 4/4), by the beat they
+            // fall in, counted from the bar start (from ppq 0 if the host gives none).
+            const double beatLength = 4.0 / (double) std::max (1, transport.timeSigDenominator);
+            const double barLength = beatLength * (double) std::max (1, transport.timeSigNumerator);
+            const double inBar = ppqAt (s.time) - (transport.barKnown ? transport.barStartPpq : 0.0);
+            const double pos = inBar - barLength * std::floor (inBar / barLength); // ≥ 0, also in a count-in
+            const auto beat = (int64_t) std::floor (pos / beatLength + 1.0e-6);
             if (beat % 2 == 1)
                 vel *= 1.25f;
         }
@@ -549,6 +572,7 @@ void Performer::dispatch (const Scheduled& s) noexcept
     {
         case Type::noteOn:
             engine.noteOn (s.note, s.velocity, s.options);
+            engine.setNoteBend (s.note, s.options.bend);
             if (s.vibrato >= 0.0f)
                 engine.setNoteVibrato (s.note, s.vibrato);
             break;
