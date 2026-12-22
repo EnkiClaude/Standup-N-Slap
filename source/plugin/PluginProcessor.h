@@ -22,6 +22,13 @@ public:
     void releaseResources() override {}
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    using juce::AudioProcessor::processBlockBypassed;
+    /** Bypassed: CLAP note expressions collected for the block are dropped, not kept for later. */
+    void processBlockBypassed (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) override
+    {
+        numExpressions = 0;
+        juce::AudioProcessor::processBlockBypassed (buffer, midi);
+    }
     using AudioProcessor::processBlock;
 
     juce::AudioProcessorEditor* createEditor() override;

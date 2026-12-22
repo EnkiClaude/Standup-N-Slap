@@ -532,3 +532,88 @@ TEST_CASE ("Output is independent of the host block size", "[performance][timing
         CHECK (worst == 0.0f);
     }
 }
+
+TEST_CASE ("Performer review fixes", "[performer][review]")
+{
+    using namespace ssn;
+    auto make = [] (float humanise, bool five = false) {
+        auto p = std::make_unique<Performer>();
+        p->prepare (48000.0);
+        EngineParams ep;
+        ep.fiveString = five;
+        PerformerParams pp;
+        pp.humanise = humanise;
+        p->setParams (ep, pp);
+        return p;
+    };
+    std::vector<float> buf (480);
+    auto run = [&] (Performer& p, std::initializer_list<PerformanceEvent> ev, int blocks = 1) {
+        std::vector<PerformanceEvent> v (ev);
+        p.render (buf.data(), (int) buf.size(), v.data(), (int) v.size());
+        for (int i = 1; i < blocks; ++i)
+            p.render (buf.data(), (int) buf.size(), nullptr, 0);
+    };
+
+    SECTION ("B0 held on a five-string, Five Strings switched off, then released: the note ends")
+    {
+        auto p = make (0.0f, true);
+        run (*p, { PerformanceEvent::midi (0, 0x90, 23, 100) }, 5);
+        REQUIRE (p->getEngine().stringOfNote (23) == kLowBString);
+        EngineParams ep;
+        ep.fiveString = false;
+        PerformerParams pp;
+        pp.humanise = 0.0f;
+        p->setParams (ep, pp);
+        run (*p, { PerformanceEvent::midi (0, 0x80, 23, 0) }, 5);
+        CHECK (p->getEngine().stringOfNote (23) < 0);
+    }
+    SECTION ("humanised repeated key: the old note-off does not cut the new note")
+    {
+        for (uint32_t seed = 1; seed <= 20; ++seed)
+        {
+            CAPTURE (seed);
+            auto p = std::make_unique<Performer>();
+            p->prepare (48000.0);
+            EngineParams ep;
+            PerformerParams pp;
+            pp.humanise = 1.0f;
+            pp.seed = seed;
+            p->setParams (ep, pp);
+            run (*p, { PerformanceEvent::midi (0, 0x90, 40, 100) }, 5);
+            run (*p, { PerformanceEvent::midi (0, 0x80, 40, 0), PerformanceEvent::midi (48, 0x90, 40, 100) }, 5);
+            CHECK (p->getEngine().stringOfNote (40) >= 0);
+        }
+    }
+    SECTION ("all-notes-off clears the harmonic key latch")
+    {
+        auto p = make (0.0f);
+        run (*p, { PerformanceEvent::midi (0, 0x90, midimap::kHarmonicKey, 100), PerformanceEvent::midi (10, 0xB0, 123, 0) }, 2);
+        run (*p, { PerformanceEvent::midi (0, 0x90, 52, 100) }, 5);
+        const int s = p->getEngine().stringOfNote (52);
+        REQUIRE (s >= 0);
+        CHECK_FALSE (p->getEngine().hybridString (s).isTouched());
+    }
+    SECTION ("a tuning expression arriving during the humanise delay reaches the note")
+    {
+        for (uint32_t seed = 1; seed <= 10; ++seed)
+        {
+            CAPTURE (seed);
+            auto p = std::make_unique<Performer>();
+            p->prepare (48000.0);
+            EngineParams ep;
+            PerformerParams pp;
+            pp.humanise = 1.0f;
+            pp.seed = seed;
+            p->setParams (ep, pp);
+            PerformanceEvent tune;
+            tune.kind = PerformanceEvent::Kind::expression;
+            tune.expression = PerformanceEvent::Expression::tuning;
+            tune.key = 45;
+            tune.value = 1.0f;
+            run (*p, { PerformanceEvent::midi (0, 0x90, 45, 100), tune }, 10);
+            const int s = p->getEngine().stringOfNote (45);
+            REQUIRE (s >= 0);
+            CHECK (p->getEngine().stringSemitones (s) - p->getEngine().hybridString (s).currentSemitones() == Catch::Approx (1.0f).margin (0.05f));
+        }
+    }
+}

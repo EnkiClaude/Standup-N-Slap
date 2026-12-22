@@ -298,7 +298,7 @@ void StandupNSlapProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     {
         numExpressions = 0;
         for (const auto meta : midi)
-            if (meta.getMessage().isNoteOff() || meta.getMessage().isAllNotesOff())
+            if (! meta.getMessage().isNoteOn()) // releases, the pedal, all-off: everything but new notes
             {
                 const auto& m = meta.getMessage();
                 const auto ev = ssn::PerformanceEvent::midi (0, (uint8_t) m.getRawData()[0], (uint8_t) m.getRawData()[1],

@@ -126,7 +126,10 @@ private:
         float velocity = 0.0f;
         HandPart part = HandPart::palm;
         NoteOptions options;
+        float vibrato = -1.0f; ///< note-on: per-note vibrato / pressure that arrived during the delay (−1 = none)
     };
+    /** A note-on still waiting out its humanise delay, or nullptr. */
+    Scheduled* pendingNoteOn (int note) noexcept;
 
     void handle (const PerformanceEvent& e, int64_t time) noexcept;
     void handleMidi (const PerformanceEvent& e, int64_t time) noexcept;

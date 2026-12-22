@@ -89,9 +89,22 @@ void Performer::schedule (const Scheduled& s) noexcept
             return;
         }
     }
-    // Queue full (pathological input): play it now rather than lose a note-off.
+    // Queue full (pathological input): play it now rather than lose a note-off, and drop its
+    // note-on if that is still waiting (it would start after its own note-off and hang).
     if (s.type == Type::noteOff)
+    {
+        if (auto* on = pendingNoteOn (s.note))
+            on->used = false;
         dispatch (s);
+    }
+}
+
+Performer::Scheduled* Performer::pendingNoteOn (int note) noexcept
+{
+    for (auto& q : queue)
+        if (q.used && q.type == Type::noteOn && q.note == note)
+            return &q;
+    return nullptr;
 }
 
 void Performer::render (float* out, int numSamples, const PerformanceEvent* events, int numEvents,
@@ -149,6 +162,15 @@ void Performer::handle (const PerformanceEvent& e, int64_t time) noexcept
     {
         if (e.key >= 0 && note != e.key)
             continue;
+        if (auto* on = pendingNoteOn (note))
+        {
+            // The note is still waiting out its humanise delay: it starts with the expression.
+            if (e.expression == PerformanceEvent::Expression::tuning)
+                on->options.bend = std::clamp (e.value, -24.0f, 24.0f);
+            else if (e.expression != PerformanceEvent::Expression::brightness)
+                on->vibrato = e.value;
+            continue;
+        }
         if (engine.stringOfNote (note) < 0)
             continue;
         switch (e.expression)
@@ -200,8 +222,13 @@ void Performer::handleMidi (const PerformanceEvent& e, int64_t time) noexcept
             if (member)
             {
                 channelBend[(size_t) channel] = v * params.mpeBendRange;
-                if (channelNote[(size_t) channel] >= 0)
-                    engine.setNoteBend (channelNote[(size_t) channel], channelBend[(size_t) channel]);
+                if (const int n = channelNote[(size_t) channel]; n >= 0)
+                {
+                    if (auto* on = pendingNoteOn (n))
+                        on->options.bend = channelBend[(size_t) channel];
+                    else
+                        engine.setNoteBend (n, channelBend[(size_t) channel]);
+                }
             }
             else
                 engine.setPitchBend (v * params.bendRange);
@@ -210,8 +237,13 @@ void Performer::handleMidi (const PerformanceEvent& e, int64_t time) noexcept
         case 0xD0:
             if (member)
             {
-                if (channelNote[(size_t) channel] >= 0)
-                    engine.setNoteVibrato (channelNote[(size_t) channel], (float) e.data1 / 127.0f);
+                if (const int n = channelNote[(size_t) channel]; n >= 0)
+                {
+                    if (auto* on = pendingNoteOn (n))
+                        on->vibrato = (float) e.data1 / 127.0f;
+                    else
+                        engine.setNoteVibrato (n, (float) e.data1 / 127.0f);
+                }
             }
             else
             {
@@ -220,7 +252,10 @@ void Performer::handleMidi (const PerformanceEvent& e, int64_t time) noexcept
             }
             break;
         case 0xA0:
-            engine.setNoteVibrato (e.data1 & 0x7F, (float) e.data2 / 127.0f);
+            if (auto* on = pendingNoteOn (e.data1 & 0x7F))
+                on->vibrato = (float) e.data2 / 127.0f;
+            else
+                engine.setNoteVibrato (e.data1 & 0x7F, (float) e.data2 / 127.0f);
             break;
         default:
             break;
@@ -306,7 +341,20 @@ void Performer::noteOn (int channel, int note, float velocity, int64_t time) noe
         delay = (int) std::lround (0.5f * (1.0f + random()) * h * kMaxHumaniseDelay * (float) sampleRate);
     }
 
+    // MPE: the note now belongs to this channel only (another channel's late bend must not move it).
+    for (auto& cn : channelNote)
+        if (cn == note)
+            cn = -1;
     channelNote[(size_t) channel] = note;
+    // A repeated key: the previous note-off, still waiting out its delay, ends the old note
+    // now instead of cutting the new one when it lands.
+    for (auto& q : queue)
+        if (q.used && q.type == Type::noteOff && q.note == note)
+        {
+            const auto off = q;
+            q.used = false;
+            dispatch (off);
+        }
     noteDown[(size_t) note] = true;
     sustained[(size_t) note] = false;
     noteDelay[(size_t) note] = delay;
@@ -355,10 +403,8 @@ void Performer::noteOff (int note, int64_t time) noexcept
         harmonicHeld = false;
         return;
     }
-    if (midimap::keyswitchArticulation (note, engine.getParams().fiveString) >= 0
-        || (note >= midimap::kHandSlapFirst && note <= midimap::kHandSlapLast)
-        || (note >= midimap::kKnockFirst && note <= midimap::kKnockLast))
-        return;
+    // Only a note that was started as a note is released: keyswitches, hand slaps and knocks
+    // never set noteDown. This also holds if Five Strings changed while B0 was held.
     if (! noteDown[(size_t) note])
         return;
     noteDown[(size_t) note] = false;
@@ -444,6 +490,8 @@ void Performer::allOff() noexcept
     sustained.fill (false);
     noteDown.fill (false);
     sustain = false;
+    scoopHeld = fallHeld = harmonicHeld = false; // their key-ups may never come
+    channelNote.fill (-1);
     engine.allNotesOff();
 }
 
@@ -497,7 +545,11 @@ void Performer::dispatch (const Scheduled& s) noexcept
 {
     switch (s.type)
     {
-        case Type::noteOn:  engine.noteOn (s.note, s.velocity, s.options); break;
+        case Type::noteOn:
+            engine.noteOn (s.note, s.velocity, s.options);
+            if (s.vibrato >= 0.0f)
+                engine.setNoteVibrato (s.note, s.vibrato);
+            break;
         case Type::noteOff: engine.noteOff (s.note, s.fall); break;
         case Type::slap:
             engine.handSlap (s.part, s.velocity);
