@@ -550,6 +550,7 @@ Implementation notes: [`docs/design/body-pickups.md`](design/body-pickups.md).
 - Sul ponticello / sul tasto presets.
 - Neural residual generator (RTNeural) for skin and wood noises.
 - Parameter fitting from recordings ("make it sound like this bass"), using differentiable versions of the model.
+- [x] **Body knocks** (from comparable instruments' feature lists): F6–G6 knock on the body (knuckle, palm, fingertip) with a half-sine force into the body model and band-passed contact noise.
 - [x] **Low-C extension:** the E string continues past the nut (no fingerboard there) to C1; the machine's fingers stop it like a nut (no finger damping) and clack when they move. No legato across the nut. Off by default.
 - AAX build. A 5-string bass (a low B string).
 

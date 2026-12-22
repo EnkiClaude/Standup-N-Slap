@@ -59,6 +59,8 @@ TEST_CASE ("Audio-thread engine calls never allocate", "[engine][realtime]")
             for (int i = 0; i < 80; ++i) // long enough for the grid→modal hand-off
                 engine->render (buf.data(), (int) buf.size());
             engine->noteOn (86, 0.8f); // hand slap (fingers)
+            for (int k = ssn::midimap::kKnockFirst; k <= ssn::midimap::kKnockLast; ++k)
+                engine->noteOn (k, 0.7f); // body knocks
             engine->noteOn (14, 1.0f); // keyswitch: slap
             engine->render (buf.data(), (int) buf.size());
             engine->noteOn (31, 0.7f); // on the E string (30 still held)

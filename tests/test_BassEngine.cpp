@@ -117,3 +117,34 @@ TEST_CASE ("Low-C extension: C1 to D#1 on the E string, only when switched on", 
     CHECK (e->hybridString (0).currentSemitones() == 3.0f);
     CHECK_FALSE (e->hybridString (0).isSliding());
 }
+
+TEST_CASE ("Body knocks: F6 to G6 knock on the body, no string is played", "[engine][knock]")
+{
+    constexpr double fs = 48000.0;
+    auto render = [] (int note, float velocity, ssn::EngineMode mode) {
+        auto e = std::make_unique<ssn::BassEngine>();
+        e->prepare (fs);
+        ssn::EngineParams p;
+        p.mode = mode;
+        e->setParams (p);
+        e->noteOn (note, velocity);
+        if (note >= ssn::midimap::kKnockFirst)
+            CHECK (e->stringOfNote (note) == -1); // percussion: no string holds it
+        std::vector<float> out ((size_t) (0.5 * fs));
+        e->render (out.data(), (int) out.size());
+        double s = 0.0;
+        for (size_t i = 0; i < 2400; ++i)
+            s += (double) out[i] * out[i];
+        return 10.0 * std::log10 (s / 2400.0 + 1e-30);
+    };
+    const double pizz = render (40, 0.8f, ssn::EngineMode::standard);
+    for (int note = ssn::midimap::kKnockFirst; note <= ssn::midimap::kKnockLast; ++note)
+    {
+        CAPTURE (note);
+        const double loud = render (note, 0.8f, ssn::EngineMode::standard);
+        CHECK (loud < pizz + 1.0);
+        CHECK (loud > pizz - 20.0);
+        CHECK (render (note, 0.2f, ssn::EngineMode::standard) < loud - 3.0);
+        CHECK (render (note, 0.8f, ssn::EngineMode::eco) < -120.0); // Standard engine only
+    }
+}

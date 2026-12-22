@@ -27,7 +27,8 @@ ZONES = [  # (first, last, colour, label)
     (21, 23, "#e2a93b", ""),  # Spiccato, Tremolo, Col legno
     (24, 27, "#b7cba9", "Low C extension"),
     (28, 67, "#7fa36b", "Playing range E1 – G4"),
-    (84, 88, "#b4524a", "Hand slaps"),
+    (84, 88, "#b4524a", "Hand slaps, knocks"),
+    (89, 91, "#8a5a44", ""),  # body knocks
 ]
 KEY_LABELS = {  # single keys, labelled with a callout
     28: "E1 (28)\nopen E", 33: "A1 (33)\nopen A", 38: "D2 (38)\nopen D", 43: "G2 (43)\nopen G",
@@ -38,7 +39,8 @@ GROUPS = [  # dense clusters, labelled with a bracket and an aligned list
                       ("E0  (16)", "Ghost"), ("F0  (17)", "Scoop, hold"), ("F#0 (18)", "Fall, hold"),
                       ("G0  (19)", "Arco"), ("G#0 (20)", "Harmonics, hold"),
                       ("A0  (21)", "Spiccato"), ("A#0 (22)", "Tremolo"), ("B0  (23)", "Col legno")]),
-    (84, 88, "right", [("C6, C#6 (84, 85)", "Palm"), ("D6, D#6 (86, 87)", "Fingers"), ("E6      (88)", "Heel")]),
+    (84, 91, "right", [("C6, C#6 (84, 85)", "Palm"), ("D6, D#6 (86, 87)", "Fingers"), ("E6      (88)", "Heel"),
+                       ("F6      (89)", "Knock: knuckle"), ("F#6     (90)", "Knock: palm"), ("G6      (91)", "Knock: fingertip")]),
 ]
 
 

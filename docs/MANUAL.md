@@ -229,6 +229,7 @@ Engineers usually record upright bass on two or more tracks, for example a mic a
 | **F#0 (18)** held | Fall-off: notes released while it is held slide down as they stop. |
 | **G#0 (20)** held | Harmonics: notes started while it is held are played as harmonics (§5), with any technique. |
 | **C6 / C#6 (84 / 85)** palm · **D6 / D#6 (86 / 87)** fingers · **E6 (88)** heel | Hand slaps on the strings (velocity = force). |
+| **F6 (89)** knuckle · **F#6 (90)** palm · **G6 (91)** fingertip | Body knocks: the hand knocks on the wood (top, upper bout, ribs). The body rings and the open strings answer faintly; the piezo hears it too. Standard engine. |
 | **Velocity below Ghost Below** | Pizz and thumb notes become ghost notes. |
 | **Mod wheel (CC1), aftertouch** | Vibrato amount. |
 | **CC11 (expression), CC2 (breath)** | Arco: bow speed (dynamics) while notes play. 127 = as the velocity says. |

@@ -56,6 +56,9 @@ namespace midimap
     inline constexpr int kHandSlapFirst  = 84; ///< C6/C#6 palm, D6/D#6 fingers, E6 heel
     inline constexpr int kHandSlapLast   = 88;
 
+    inline constexpr int kKnockFirst     = 89; ///< F6 knuckle on the top, F#6 palm thump, G6 fingertip on the ribs
+    inline constexpr int kKnockLast      = 91;
+
     inline HandPart handPartForNote (int note) noexcept
     {
         return note <= 85 ? HandPart::palm : (note <= 87 ? HandPart::fingers : HandPart::heel);
@@ -212,6 +215,12 @@ public:
     /** Plays a hand slap on all strings (Standard engine). */
     void handSlap (HandPart part, float velocity) noexcept;
 
+    /** Body knocks (Standard engine): 0 = knuckle on the top, 1 = palm thump on the upper
+        bout, 2 = fingertip on the ribs. A short force on the body (it rings its modes and
+        the open strings sympathetically) plus the contact noise. */
+    enum class Knock { knuckle = 0, palm, fingertip };
+    void bodyKnock (Knock kind, float velocity) noexcept;
+
     using StemOutputs = ssn::StemOutputs;
 
     /** Renders numSamples of mono output (the blend through the preamp), overwriting out,
@@ -353,6 +362,7 @@ private:
     std::array<float, kNumStrings> ecoSemis {};       ///< Eco: stopped semitones of the last note
     std::array<HybridString, kNumStrings> hybrid;
     std::array<Pulse, kNumStrings> pulses;
+    struct KnockPulse { int pos = 0, length = 0; float peak = 0.0f; } knock;
     std::array<Bow, kNumStrings> bows;
     float bowDir = -1.0f, bowExprTarget = 1.0f, bowExpr = 1.0f, bowForceCoef = 0.0f, bowLiftCoef = 0.0f;
     std::array<float, kNumStrings> muteSigma {};

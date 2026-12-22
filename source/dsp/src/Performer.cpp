@@ -259,6 +259,11 @@ void Performer::noteOn (int channel, int note, float velocity, int64_t time) noe
         harmonicHeld = true;
         return;
     }
+    if (note >= midimap::kKnockFirst && note <= midimap::kKnockLast)
+    {
+        engine.noteOn (note, velocity); // body knocks: percussion, not notes
+        return;
+    }
     if (note >= midimap::kHandSlapFirst && note <= midimap::kHandSlapLast)
     {
         // Explicit hand slaps override the generator.
@@ -351,7 +356,8 @@ void Performer::noteOff (int note, int64_t time) noexcept
         return;
     }
     if (midimap::keyswitchArticulation (note) >= 0
-        || (note >= midimap::kHandSlapFirst && note <= midimap::kHandSlapLast))
+        || (note >= midimap::kHandSlapFirst && note <= midimap::kHandSlapLast)
+        || (note >= midimap::kKnockFirst && note <= midimap::kKnockLast))
         return;
     if (! noteDown[(size_t) note])
         return;

@@ -59,6 +59,7 @@ void BassEngine::reset() noexcept
     }
     for (auto& p : pulses)
         p = {};
+    knock = {};
     for (auto& b : bows)
         b = {};
     touchHold.fill (0);
@@ -239,6 +240,11 @@ void BassEngine::noteOn (int midiNote, float velocity, const NoteOptions& option
     if (midiNote >= midimap::kHandSlapFirst && midiNote <= midimap::kHandSlapLast)
     {
         handSlap (midimap::handPartForNote (midiNote), velocity);
+        return;
+    }
+    if (midiNote >= midimap::kKnockFirst && midiNote <= midimap::kKnockLast)
+    {
+        bodyKnock ((Knock) (midiNote - midimap::kKnockFirst), velocity);
         return;
     }
 
@@ -705,6 +711,35 @@ void BassEngine::handSlap (HandPart part, float velocity) noexcept
     clack.trigger (spec, 0.3f + 0.7f * velocity);
 }
 
+namespace
+{
+    // Body knocks [est]: force on the body (half-sine: s, N at velocity 0 … 1) and the
+    // contact noise of skin and wood.
+    struct KnockSpec
+    {
+        float duration, forceMin, forceMax;
+        NoiseBursts::Spec noise;
+        float noiseLevel;
+    };
+    const KnockSpec kKnocks[3] = {
+        { 0.0012f, 1.5f, 10.0f, { 2200.0f, 1.0f, 0.004f, 0.0f, 0.0f, 0.01f }, 0.5f },     // knuckle
+        { 0.006f, 2.0f, 11.0f, { 500.0f, 0.7f, 0.01f, 90.0f, 1.0f, 0.02f }, 0.4f },       // palm
+        { 0.0006f, 1.2f, 6.0f, { 4500.0f, 1.5f, 0.002f, 0.0f, 0.0f, 0.01f }, 0.35f },     // fingertip
+    };
+}
+
+void BassEngine::bodyKnock (Knock kind, float velocity) noexcept
+{
+    if (params.mode != EngineMode::standard)
+        return;
+    velocity = std::clamp (velocity, 0.0f, 1.0f);
+    const auto& k = kKnocks[(size_t) kind];
+    knock.pos = 0;
+    knock.length = std::max (2, (int) (k.duration * sampleRate));
+    knock.peak = k.forceMin + (k.forceMax - k.forceMin) * velocity;
+    bursts.trigger (k.noise, k.noiseLevel * (0.3f + 0.7f * velocity));
+}
+
 void BassEngine::noteOff (int midiNote, bool fall) noexcept
 {
     for (size_t s = 0; s < heldNote.size(); ++s)
@@ -851,6 +886,13 @@ void BassEngine::render (float* out, int numSamples, const StemOutputs& stemOut)
             drive += str.bridgeDrive();
             contact += str.contactForce();
             velocity += str.pickupVelocity();
+        }
+        if (knock.pos < knock.length)
+        {
+            // A knock pushes on the body near the bridge: its modes ring, and through the
+            // bridge the open strings answer.
+            drive += knock.peak * std::sin (pi * (float) knock.pos / (float) knock.length);
+            ++knock.pos;
         }
         drive += sympathetic.process (drive);
         const auto y = body.process (drive, contact);

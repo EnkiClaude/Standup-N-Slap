@@ -13,6 +13,7 @@ All notable changes are listed here. Versions follow [semantic versioning](https
   - The Eco engine bows too, with a waveguide bowed string and the same friction model (rougher than the Standard engine's).
 - **Harmonics**, Standard engine. A light left-hand touch at a node damps every partial that moves there, on both polarisations of the string. Notes become natural harmonics of the open strings where one fits (partials 2, 3, 4, 5, 6 and 8), and artificial harmonics otherwise. Plucked harmonics ring on once the finger leaves; bowed harmonics keep the finger down. Hold **G#0** or switch on **Harmonics** (Instrument page, Left hand).
 - **Spiccato, Tremolo and Col legno** techniques (keyswitches A0, A#0, B0; program change 6–8). Spiccato is a short bounced stroke after which the string rings on; Tremolo changes bow direction at **Tremolo Rate**; Col legno strikes the string with the stick at the bow's contact point.
+- **Body knocks** on F6 (knuckle on the top), F#6 (palm thump) and G6 (fingertip on the ribs): a short force on the body model plus the contact noise; the open strings ring along and the piezo picks it up.
 - **Low C Extension** (Instrument page): the E string extends past the nut to C1, stopped by an extension machine whose fingers clack as they move. Notes C1–D#1 (MIDI 24–27) play only when it is on.
 - The CC32 technique bins are now nine (Pizz … Col legno).
 

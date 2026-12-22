@@ -39,6 +39,7 @@ The **Eco** engine is the Phase 0 waveguide.
 | Overlapping notes (legato) | Stay on the string. **Legato Style**: Slide (with winding squeak), Hammer / Pull (hammer-on going up, pull-off going down), or Auto (hammer/pull up to a whole tone, slide beyond). |
 | C0 (12) Pizz · C#0 (13) Thumb · D0 (14) Slap · D#0 (15) Snap · E0 (16) Ghost · G0 (19) Arco · A0 (21) Spiccato · A#0 (22) Tremolo · B0 (23) Col legno | Keyswitches: choose the technique for the following notes. Also CC32 (nine bins) and program change 0–8, and the **Technique** parameter. |
 | F0 (17) held | Scoop: the next notes start below and slide up into pitch (**Scoop Amount / Time**). |
+| F6 (89), F#6 (90), G6 (91) | Body knocks: knuckle on the top, palm thump, fingertip on the ribs. |
 | F#0 (18) held | Fall-off: notes released while it is held slide down before they stop (**Fall-Off Amount / Time**). |
 | G#0 (20) held | Harmonics: notes started while it is held are played as natural (or artificial) harmonics. Also the **Harmonics** switch. |
 | C6/C#6 (84/85) palm · D6/D#6 (86/87) fingers · E6 (88) heel | Hand slap on all strings (velocity = force). They also cancel pending Slap Groove slaps. |
