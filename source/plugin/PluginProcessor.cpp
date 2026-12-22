@@ -18,7 +18,11 @@ juce::AudioParameterFloatAttributes attributesFor (const ssn::params::Info& info
     {
         case U::seconds:
             toText = [] (float v, int) { return v < 1.0f ? String (juce::roundToInt (v * 1000.0f)) + " ms" : String (v, 2) + " s"; };
-            fromText = [=] (const String& t) { return lower (t).contains ("ms") ? number (t) / 1000.0f : number (t); };
+            // A bare number above the range is read in ms (as shown for values under 1 s).
+            fromText = [=] (const String& t) {
+                const float n = number (t);
+                return lower (t).contains ("ms") || (! lower (t).contains ("s") && n > info.max) ? n / 1000.0f : n;
+            };
             break;
         case U::milliseconds:
             toText = [] (float v, int) { return v >= 0.1f ? String (juce::roundToInt (v * 1000.0f)) + " ms" : String (v * 1000.0f, 1) + " ms"; };
@@ -54,7 +58,11 @@ juce::AudioParameterFloatAttributes attributesFor (const ssn::params::Info& info
                     return String (v / 1000.0f, 2) + " kHz";
                 return String (v, step > 0.0f && step < 1.0f ? 1 : (v < 20.0f ? 2 : 0)) + " Hz";
             };
-            fromText = [=] (const String& t) { return lower (t).contains ("k") ? number (t) * 1000.0f : number (t); };
+            // A bare number below the range is read in kHz (as shown from 1 kHz up).
+            fromText = [=] (const String& t) {
+                const float n = number (t);
+                return lower (t).contains ("k") || (! lower (t).contains ("h") && n < info.min && n * 1000.0f <= info.max) ? n * 1000.0f : n;
+            };
             break;
         case U::cents:
             toText = [] (float v, int) { return String (juce::roundToInt (v)) + " ct"; };
@@ -78,8 +86,13 @@ juce::AudioParameterFloatAttributes attributesFor (const ssn::params::Info& info
                 const auto l = lower (t);
                 if (l.contains ("bridge"))
                     return 0.0f;
-                const float x = std::abs (number (t)) / 100.0f;
-                return l.contains ("f") ? -x : x;
+                // A side named wins; otherwise the sign typed (negative = F-hole, as shown).
+                const float n = number (t) / 100.0f;
+                if (l.contains ("f"))
+                    return -std::abs (n);
+                if (l.contains ("n"))
+                    return std::abs (n);
+                return n;
             };
             break;
         case U::none:
@@ -161,6 +174,8 @@ void StandupNSlapProcessor::setCurrentProgram (int index)
 {
     const auto presets = ssn::presets::factory();
     index = juce::jlimit (0, (int) presets.size(), index);
+    if (index == currentProgram)
+        return; // e.g. a host pushing back the restored program: keep the session's values
     currentProgram = index;
     loadValues (index == 0 ? ssn::params::defaults() : ssn::presets::values (presets[(size_t) index - 1]));
 }
@@ -198,12 +213,12 @@ bool StandupNSlapProcessor::isBusesLayoutSupported (const BusesLayout& layouts) 
 
 int StandupNSlapProcessor::getLastEditorPage() const
 {
-    return juce::jlimit (0, 2, (int) state.state.getProperty ("uiPage", 0));
+    return juce::jlimit (0, 2, uiPage.load());
 }
 
 void StandupNSlapProcessor::setLastEditorPage (int page)
 {
-    state.state.setProperty ("uiPage", page, nullptr);
+    uiPage = juce::jlimit (0, 2, page); // written into the state when it is saved (any thread)
 }
 
 void StandupNSlapProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
@@ -410,7 +425,10 @@ juce::AudioProcessorEditor* StandupNSlapProcessor::createEditor()
 
 void StandupNSlapProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
-    if (auto xml = state.copyState().createXml())
+    auto tree = state.copyState();
+    tree.setProperty ("uiPage", uiPage.load(), nullptr);
+    tree.setProperty ("program", currentProgram.load(), nullptr);
+    if (auto xml = tree.createXml())
         copyXmlToBinary (*xml, destData);
 }
 
@@ -418,7 +436,12 @@ void StandupNSlapProcessor::setStateInformation (const void* data, int sizeInByt
 {
     if (auto xml = getXmlFromBinary (data, sizeInBytes))
         if (xml->hasTagName (state.state.getType()))
-            state.replaceState (juce::ValueTree::fromXml (*xml));
+        {
+            auto tree = juce::ValueTree::fromXml (*xml);
+            uiPage = juce::jlimit (0, 2, (int) tree.getProperty ("uiPage", 0));
+            currentProgram = juce::jlimit (0, (int) ssn::presets::factory().size(), (int) tree.getProperty ("program", 0));
+            state.replaceState (tree);
+        }
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()

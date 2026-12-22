@@ -96,7 +96,8 @@ private:
     /** Raw parameter values, indexed by ssn::params::Index. */
     std::array<std::atomic<float>*, ssn::params::count> raw {};
     ssn::params::Values values {};
-    int currentProgram = 0;
+    std::atomic<int> currentProgram { 0 }; ///< saved with the session
+    std::atomic<int> uiPage { 0 };         ///< the editor's last page, saved with the session
 
     Visuals visuals;
     juce::AudioProcessLoadMeasurer loadMeasurer;

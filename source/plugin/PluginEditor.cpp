@@ -72,7 +72,10 @@ StandupNSlapEditor::StandupNSlapEditor (StandupNSlapProcessor& p)
     refreshPresets();
     // SSN_UI_PAGE (0-2) picks the first page: used for automated screenshots.
     const auto envPage = juce::SystemStats::getEnvironmentVariable ("SSN_UI_PAGE", {});
-    showPage (envPage.isNotEmpty() ? juce::jlimit (0, 2, envPage.getIntValue()) : p.getLastEditorPage());
+    if (envPage.isNotEmpty())
+        showPage (juce::jlimit (0, 2, envPage.getIntValue()), false); // not saved with the session
+    else
+        showPage (p.getLastEditorPage());
 
     setResizable (true, true);
     getConstrainer()->setFixedAspectRatio ((double) kDesignWidth / kDesignHeight);
@@ -97,10 +100,11 @@ void StandupNSlapEditor::refreshPresets()
     presetBox.setSelectedItemIndex (shownProgram, juce::dontSendNotification);
 }
 
-void StandupNSlapEditor::showPage (int index)
+void StandupNSlapEditor::showPage (int index, bool remember)
 {
     page = index;
-    processor.setLastEditorPage (index);
+    if (remember)
+        processor.setLastEditorPage (index);
     for (size_t i = 0; i < pages.size(); ++i)
     {
         pages[i].setVisible ((int) i == index);

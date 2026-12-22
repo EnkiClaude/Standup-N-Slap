@@ -37,7 +37,7 @@ private:
     };
 
     void timerCallback() override;
-    void showPage (int index);
+    void showPage (int index, bool remember = true);
     void refreshPresets();
     void layoutPages();
 
