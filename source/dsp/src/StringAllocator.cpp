@@ -15,11 +15,13 @@ int StringAllocator::stringForNote (int midiNote, bool fiveString) noexcept
 
 int StringAllocator::allocate (int midiNote, AllocationPolicy policy, int forcedString,
                                const std::array<StringState, kNumStrings>& strings, int64_t now,
-                               int64_t chordWindow) noexcept
+                               int64_t chordWindow, bool restrike) noexcept
 {
     auto playable = [this] (int note, int s) { return playableOn (note, s, fiveString); };
     auto busy = [&] (int s) {
         const auto& st = strings[(size_t) s];
+        if (! restrike && st.heldNote == midiNote)
+            return true; // an artificial harmonic's stop: that string is sounding another note
         return st.heldNote >= 0 && st.heldNote != midiNote && now - st.heldSince < chordWindow;
     };
 
@@ -27,7 +29,7 @@ int StringAllocator::allocate (int midiNote, AllocationPolicy policy, int forced
     if (forcedString >= 0 && playable (midiNote, forcedString))
         chosen = forcedString;
     // A note played again while still held: its own string plays it again.
-    for (int s = 0; s < kNumStrings && chosen < 0; ++s)
+    for (int s = 0; s < kNumStrings && chosen < 0 && restrike; ++s)
         if (strings[(size_t) s].heldNote == midiNote && playable (midiNote, s))
             chosen = s;
 

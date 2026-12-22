@@ -56,8 +56,11 @@ public:
 
     /** Chooses a string. forcedString ≥ 0 (CC-selected, MPE channel) wins when playable.
         now is the sample time, chordWindow in samples. */
+    /** restrike: a note already held on a string is played again there; false (an artificial
+        harmonic's stop) treats that string as busy. */
     int allocate (int midiNote, AllocationPolicy policy, int forcedString,
-                  const std::array<StringState, kNumStrings>& strings, int64_t now, int64_t chordWindow) noexcept;
+                  const std::array<StringState, kNumStrings>& strings, int64_t now, int64_t chordWindow,
+                  bool restrike = true) noexcept;
 
     /** Left-hand position (semitones above the nut of the first finger), stay-in-position policy. */
     int getHandPosition() const noexcept { return handPosition; }

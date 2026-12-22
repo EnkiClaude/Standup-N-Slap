@@ -396,10 +396,7 @@ void Performer::noteOn (int channel, int note, float velocity, int64_t time) noe
         schedule (s);
     }
     else
-    {
         engine.noteOn (note, velocity, o);
-        engine.setNoteBend (note, o.bend); // a legato note does not take the bend from options
-    }
 }
 
 void Performer::noteOff (int note, int64_t time) noexcept
@@ -482,19 +479,36 @@ void Performer::controller (int channel, int cc, int value, int64_t time) noexce
             channelTimbre[(size_t) channel] = v;
             channelTimbreSet[(size_t) channel] = true;
             break;
-        case 121: // reset all controllers (RP-015), the sustain pedal included
+        case 121: // reset all controllers (RP-015)
+        {
+            // On an MPE member channel only that channel's note is reset; elsewhere everything,
+            // the sustain pedal included.
+            const bool member = params.mpe && channel > 0;
+            auto resetChannel = [this] (int ch) {
+                channelBend[(size_t) ch] = 0.0f;
+                channelTimbreSet[(size_t) ch] = false;
+                if (const int n = channelNote[(size_t) ch]; n >= 0)
+                {
+                    engine.setNoteBend (n, 0.0f);
+                    if (auto* on = pendingNoteOn (n))
+                        on->options.bend = 0.0f;
+                }
+            };
+            if (member)
+            {
+                resetChannel (channel);
+                break;
+            }
             controller (channel, 64, 0, time);
             modWheel = channelPressure = 0.0f;
             applyVibrato();
             engine.setBowExpression (1.0f);
             engine.setPitchBend (0.0f);
-            channelBend.fill (0.0f);
-            for (const int n : channelNote)
-                if (n >= 0)
-                    engine.setNoteBend (n, 0.0f);
-            channelTimbreSet.fill (false);
+            for (int ch = 0; ch < 16; ++ch)
+                resetChannel (ch);
             forcedString = -1;
             break;
+        }
         case 120:
         case 123:
             allOff();
@@ -554,9 +568,11 @@ void Performer::scheduleGroove (float velocity, int64_t t0) noexcept
             // fall in, counted from the bar start (from ppq 0 if the host gives none).
             const double beatLength = 4.0 / (double) std::max (1, transport.timeSigDenominator);
             const double barLength = beatLength * (double) std::max (1, transport.timeSigNumerator);
-            const double inBar = ppqAt (s.time) - (transport.barKnown ? transport.barStartPpq : 0.0);
+            // (The host's bar start only goes with the host's clock, i.e. while it plays.)
+            const double barStart = transport.valid && transport.barKnown ? transport.barStartPpq : 0.0;
+            const double inBar = ppqAt (s.time) - barStart + 1.0e-6;
             const double pos = inBar - barLength * std::floor (inBar / barLength); // ≥ 0, also in a count-in
-            const auto beat = (int64_t) std::floor (pos / beatLength + 1.0e-6);
+            const auto beat = (int64_t) std::floor (pos / beatLength) % std::max (1, transport.timeSigNumerator);
             if (beat % 2 == 1)
                 vel *= 1.25f;
         }
@@ -572,7 +588,6 @@ void Performer::dispatch (const Scheduled& s) noexcept
     {
         case Type::noteOn:
             engine.noteOn (s.note, s.velocity, s.options);
-            engine.setNoteBend (s.note, s.options.bend);
             if (s.vibrato >= 0.0f)
                 engine.setNoteVibrato (s.note, s.vibrato);
             break;

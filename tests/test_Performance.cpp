@@ -702,9 +702,35 @@ TEST_CASE ("Performer review fixes (2)", "[performer][review]")
         REQUIRE (bendOf (*p, 45) == Catch::Approx (2.0).margin (0.05));
         // ch3: note 47, no bend, lands on the same string as a legato move
         const int s45 = p->getEngine().stringOfNote (45);
-        run (*p, { PerformanceEvent::midi (0, 0x92, 47, 100) }, 20);
+        run (*p, { PerformanceEvent::midi (0, 0x92, 47, 100) }, 1); // checked 10 ms in: no glide
         REQUIRE (p->getEngine().stringOfNote (47) == s45);
         CHECK (bendOf (*p, 47) == Catch::Approx (0.0).margin (0.05));
+    }
+    SECTION ("MPE: reset all controllers on a member channel resets only that channel")
+    {
+        auto p = make (0.0f, true);
+        const int v = 8192 + (int) std::lround (2.0 / 48.0 * 8191.0);
+        run (*p, { PerformanceEvent::midi (0, 0x91, 40, 100), PerformanceEvent::midi (0, 0x92, 50, 100),
+                   PerformanceEvent::midi (1, 0xE1, (uint8_t) (v & 0x7F), (uint8_t) (v >> 7)),
+                   PerformanceEvent::midi (1, 0xE2, (uint8_t) (v & 0x7F), (uint8_t) (v >> 7)) }, 20);
+        run (*p, { PerformanceEvent::midi (0, 0xB2, 121, 0) }, 20);
+        CHECK (bendOf (*p, 40) == Catch::Approx (2.0).margin (0.05));
+        CHECK (bendOf (*p, 50) == Catch::Approx (0.0).margin (0.05));
+    }
+    SECTION ("an artificial harmonic does not take the string of a held note an octave below")
+    {
+        BassEngine e;
+        e.prepare (48000.0);
+        e.setParams (EngineParams {});
+        e.noteOn (46, 0.7f);
+        const int s46 = e.stringOfNote (46);
+        std::vector<float> out (4800);
+        e.render (out.data(), (int) out.size());
+        NoteOptions h;
+        h.harmonic = true;
+        e.noteOn (58, 0.7f, h); // A#3, not a natural harmonic: stopped at A#2, touched halfway
+        CHECK (e.stringOfNote (46) == s46);
+        CHECK (e.stringOfNote (58) >= 0);
     }
     SECTION ("reset all controllers lifts the sustain pedal")
     {

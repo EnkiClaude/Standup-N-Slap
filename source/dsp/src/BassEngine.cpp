@@ -300,7 +300,8 @@ void BassEngine::noteOn (int midiNote, float velocity, const NoteOptions& option
     // Below the open E, with the extension: the E string, stopped by the machine.
     const bool extension = params.lowExtension && ! params.fiveString && stopNote < kOpenStringMidi[0]
                            && stopNote >= kOpenStringMidi[0] - kExtensionSemitones;
-    const int s = extension ? 0 : allocator.allocate (stopNote, params.allocation, forced, states, now, window);
+    // (An artificial harmonic is stopped an octave below: a held note there is not its string.)
+    const int s = extension ? 0 : allocator.allocate (stopNote, params.allocation, forced, states, now, window, stopNote == midiNote);
     if (s < 0)
         return;
     const auto si = (size_t) s;
@@ -406,6 +407,7 @@ void BassEngine::noteOn (int midiNote, float velocity, const NoteOptions& option
         heldNote[si] = midiNote;
         heldSince[si] = now;
         e.scoop = e.scoopStep = 0.0f;
+        e.bendTarget = e.bend = options.bend; // the new note's own bend (MPE), at once
         const bool slide = params.legatoStyle == LegatoStyle::slide
                            || (params.legatoStyle == LegatoStyle::autoStyle
                                && std::abs (midiNote - from) > (int) std::lround (params.hammerMaxInterval));
@@ -428,8 +430,10 @@ void BassEngine::noteOn (int midiNote, float velocity, const NoteOptions& option
     e.falling = false;
     if (legato)
     {
-        // The left hand moves; the right hand does not pluck again.
+        // The left hand moves; the right hand does not pluck again. The new note has its own
+        // bend (MPE) from the start.
         e.scoop = e.scoopStep = 0.0f;
+        e.bendTarget = e.bend = options.bend;
         legatoMove (si, from, midiNote, velocity, setup);
         return;
     }
