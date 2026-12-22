@@ -43,11 +43,14 @@ void HybridString::prepare (double sampleRate) noexcept
 
 void HybridString::reset() noexcept
 {
+    // A slide in progress ends at its note, and every model (an idle grid included) is set
+    // to the sounding pitch.
+    setup.semitones = targetSemis;
+    glideStep = 0.0f;
+    applySetup (false);
     horiz.reset();
     vertModal.reset();
     vert.reset();
-    glideStep = 0.0f;
-    targetSemis = setup.semitones;
     drive = contact = pickup = 0.0f;
     onGrid = true;
     fadePos = -1;
@@ -74,7 +77,7 @@ void HybridString::applyOffset() noexcept
         return;
     }
     const float r = std::exp2 (d / 12.0f);
-    if (onGrid && fadePos < 0)
+    if (onGrid) // the grid is running (also while it fades out to the modal copy)
     {
         if (! vert.retune (r))
         {
@@ -132,10 +135,13 @@ void HybridString::moveToGrid() noexcept
     onGrid = true;
     if (vertStale)
     {
-        // Expression moved the pitch while the grid was idle: bring it to the sounding pitch.
+        // Expression moved the pitch while the grid was idle: bring it to the sounding pitch,
+        // from the same base as the modal models so later retunes stay relative to it.
         auto s = setup;
-        s.semitones += appliedOffset;
+        s.semitones += baseOffset;
         vert.configure (s, false);
+        if (appliedOffset != baseOffset && ! vert.retune (std::exp2 ((appliedOffset - baseOffset) / 12.0f)))
+            applySetup (false);
         vertStale = false;
     }
     if (! vertModal.isActive())

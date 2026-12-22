@@ -61,7 +61,7 @@ void ModalString::configure (const StringSetup& s, bool isVertical) noexcept
 
     const float k = 1.0f / (float) sampleRate;
     const float eaOver4T = s.axialStiffness() / (4.0f * tension);
-    float xp = kPickupX < length ? kPickupX : 0.5f * length;
+    float xp = std::min (kPickupX, 0.5f * length); // as FdtdString: the hand-offs must agree
     for (int i = 0; i < numModes; ++i)
     {
         const float m = (float) (i + 1);

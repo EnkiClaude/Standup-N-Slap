@@ -168,3 +168,66 @@ TEST_CASE ("Engine: Standard mode is in tune, sleeps, and legato slides without 
     for (float v : buf)
         REQUIRE (std::isfinite (v));
 }
+
+TEST_CASE ("Hybrid string: a bend made while modal, then a re-pluck, keeps the grid in tune", "[hybrid][lod][expression]")
+{
+    // Bend while the vertical polarisation is modal, re-pluck (back onto the grid), bend a
+    // little more: the grid must follow the same base as the modal models (not double the bend).
+    ScopedFlushDenormals ftz;
+    const double fs = 48000.0;
+    StringSetup setup;
+    setup.stringIndex = 2;
+    setup.semitones = 3.0f;
+    setup.material = &getMaterial (MaterialId::steel);
+    std::vector<float> out[2];
+    for (int lod = 0; lod < 2; ++lod)
+    {
+        HybridString h;
+        h.setStop (setup, 0.0f);
+        h.prepare (fs);
+        h.setLevelOfDetail (lod == 1);
+        PluckParams p;
+        p.verticalFraction = 0.5f;
+        h.pluck (p, 1.0f);
+        for (int i = 0; i < (int) (0.6 * fs); ++i)
+            h.tick();
+        if (lod == 1)
+            REQUIRE_FALSE (h.isVerticalOnGrid());
+        h.setPitchOffset (0.4f);
+        for (int i = 0; i < (int) (0.05 * fs); ++i)
+            h.tick();
+        h.pluck (p, 1.0f);
+        h.setPitchOffset (0.41f);
+        for (int i = 0; i < (int) (0.15 * fs); ++i)
+        {
+            h.tick();
+            out[lod].push_back (h.bridgeDrive());
+        }
+    }
+    std::vector<float> diff (out[0].size());
+    for (size_t i = 0; i < diff.size(); ++i)
+        diff[i] = out[0][i] - out[1][i];
+    const double errDb = 20.0 * std::log10 (rms (diff, 0, diff.size()) / rms (out[0], 0, diff.size()));
+    INFO ("error " << errDb << " dB");
+    CHECK (errDb < -30.0);
+}
+
+TEST_CASE ("Hybrid string: a reset during a slide leaves the string at the slide's note", "[hybrid]")
+{
+    HybridString h;
+    StringSetup setup;
+    setup.stringIndex = 1;
+    setup.material = &getMaterial (MaterialId::steel);
+    h.setStop (setup, 0.0f);
+    h.prepare (48000.0);
+    PluckParams p;
+    h.pluck (p, 1.0f);
+    setup.semitones = 5.0f;
+    h.setStop (setup, 0.5f);
+    for (int i = 0; i < 12000; ++i)
+        h.tick();
+    REQUIRE (h.isSliding());
+    h.reset();
+    CHECK (h.currentSemitones() == 5.0f);
+    CHECK_FALSE (h.isSliding());
+}
