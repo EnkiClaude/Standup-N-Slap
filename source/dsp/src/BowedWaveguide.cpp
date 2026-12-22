@@ -35,6 +35,8 @@ void BowedWaveguide::reset() noexcept
     friction.reset();
     active = false;
     contact = damped = false;
+    contactAmount = 0.0f;
+    retuneIn = 0;
 }
 
 void BowedWaveguide::setNote (float f, float z, float t60s, float bright, float b) noexcept
@@ -60,18 +62,18 @@ void BowedWaveguide::updateLoop (float t60s) noexcept
     // Corner rounding while the bow touches: cascaded with the loss filter on the bridge side,
     // after the allpass on the nut side.
     const double fc = std::min ((double) kRoundingHarmonics * frequency, 0.4 * sampleRate);
-    rPole = contact ? (float) std::exp (-2.0 * kPi * fc / sampleRate) : 0.0f;
+    rPole = contactAmount * (float) std::exp (-2.0 * kPi * fc / sampleRate);
     const double r = rPole;
     auto phase = [w] (double pole) { return std::atan2 (pole * std::sin (w), 1.0 - pole * std::cos (w)) / w; };
     auto mag = [w] (double pole) { return (1.0 - pole) / std::sqrt (1.0 - 2.0 * pole * std::cos (w) + pole * pole); };
     const double lpPhaseDelay = phase (p) + phase (r);
     const double fn = std::min ((double) kNutRoundingHarmonics * frequency, 0.4 * sampleRate);
-    nPole = contact ? (float) std::exp (-2.0 * kPi * fn / sampleRate) : 0.0f;
+    nPole = contactAmount * (float) std::exp (-2.0 * kPi * fn / sampleRate);
     const double lpMag = mag (p) * mag (r) * mag (nPole);
 
     // One period = both round trips. The bridge side takes β of it, the nut side the rest
     // with the allpass covering the fraction (0.5 … 1.5 samples).
-    const double total = sampleRate / (frequency * (contact ? std::exp2 (kBowedSharpCents / 1200.0) : 1.0));
+    const double total = sampleRate / (frequency * std::exp2 (contactAmount * kBowedSharpCents / 1200.0));
     bridgeDelay = std::clamp ((int) std::lround (beta * total - lpPhaseDelay), 1, (int) mask - 2);
     const double rest = total - bridgeDelay - lpPhaseDelay - phase (nPole);
     nutDelay = std::clamp ((int) std::floor (rest - 0.5), 1, (int) mask - 2);
@@ -90,7 +92,13 @@ void BowedWaveguide::setBow (float normalForce, float velocity, float noise) noe
     if ((bowForce > 0.0f) != contact)
     {
         contact = bowForce > 0.0f;
-        updateLoop (damped ? releaseT60 : t60);
+        if (! active)
+        {
+            contactAmount = contact ? 1.0f : 0.0f; // a silent string: no need to fade
+            updateLoop (damped ? releaseT60 : t60);
+        }
+        contactStep = (contact ? 1.0f : -1.0f) / (kContactRamp * (float) sampleRate);
+        retuneIn = 0;
     }
     bowVel = velocity;
     bowNoise = noise;
@@ -109,6 +117,13 @@ float BowedWaveguide::processSample() noexcept
 {
     if (! active)
         return 0.0f;
+    if (contactAmount != (contact ? 1.0f : 0.0f) && --retuneIn <= 0)
+    {
+        // Fade the bow's touch: the loop is retuned every 16 samples on the way.
+        contactAmount = std::clamp (contactAmount + 16.0f * contactStep, 0.0f, 1.0f);
+        updateLoop (damped ? releaseT60 : t60);
+        retuneIn = 16;
+    }
 
     // Waves arriving back at the bow: from the bridge through the loss filter, from the nut
     // through the allpass; both reflections invert.

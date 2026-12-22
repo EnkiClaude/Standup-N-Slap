@@ -67,6 +67,11 @@ private:
     double sampleRate = 48000.0;
     int bridgeDelay = 2, nutDelay = 2;
     bool contact = false, damped = false;
+    /** The bow's touch fades in and out over kContactRamp instead of switching the rounding
+        poles and the loop tuning at once, which clicked (ricochet, spiccato). */
+    static constexpr float kContactRamp = 0.01f;
+    float contactAmount = 0.0f, contactStep = 0.0f;
+    int retuneIn = 0;
     float nPole = 0.0f, nState = 0.0f;
     float releaseT60 = 0.1f;
     float frequency = 55.0f, impedance = 3.0f, brightness = 0.6f, beta = 0.1f, t60 = 3.0f;

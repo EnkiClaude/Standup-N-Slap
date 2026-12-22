@@ -223,6 +223,27 @@ TEST_CASE ("Five strings: the B rings sympathetically only when fitted", "[engin
     CHECK (ssn::test::toDb (tail (true)) > ssn::test::toDb (tail (false)) + 6.0);
 }
 
+TEST_CASE ("Five Strings switched off before a rest stroke lands", "[engine][fivestring]")
+{
+    // An E-string pizz with five strings schedules a rest stroke onto the low B; switching
+    // the B off before it lands must not touch a string that is no longer there.
+    auto e = std::make_unique<ssn::BassEngine>();
+    e->prepare (48000.0);
+    ssn::EngineParams p;
+    p.fiveString = true;
+    p.followThrough = 1.0f;
+    e->setParams (p);
+    e->noteOn (28, 1.0f);
+    REQUIRE (e->stringOfNote (28) == 0);
+    p.fiveString = false;
+    e->setParams (p);
+    std::vector<float> out (9600);
+    e->render (out.data(), (int) out.size());
+    for (float x : out)
+        REQUIRE (std::isfinite (x));
+    CHECK_FALSE (e->isStringActive (ssn::kLowBString));
+}
+
 TEST_CASE ("Four strings: nothing excites the absent low B", "[engine][fivestring]")
 {
     // Hand slaps, body knocks, every technique, rest strokes from the E, a harmonic and a

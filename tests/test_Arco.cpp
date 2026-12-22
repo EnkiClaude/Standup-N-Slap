@@ -409,6 +409,28 @@ TEST_CASE ("Spiccato, tremolo and col legno", "[arco]")
             CHECK (e->isStringActive (s)); // the string rings on after the last bounce
         }
 
+        // Released in the air between bounces: the bow is left at rest, not frozen mid-swing
+        // (the next stroke would start from a stale speed).
+        for (int engine : { 0, 1 })
+        {
+            CAPTURE (engine);
+            auto e = std::make_unique<BassEngine>();
+            e->prepare (kFs);
+            EngineParams p;
+            p.mode = (EngineMode) engine;
+            p.articulation = Articulation::spiccato;
+            p.ricochetBounces = 4;
+            e->setParams (p);
+            e->noteOn (45, 0.8f);
+            const int s = e->stringOfNote (45);
+            std::vector<float> out (2400); // 50 ms: past the first contact, in the air
+            e->render (out.data(), (int) out.size());
+            REQUIRE_FALSE (e->isStringBowed (s));
+            e->noteOff (45);
+            e->render (out.data(), 64);
+            CHECK (e->bowSpeed (s) == 0.0f);
+        }
+
         // A pizz between bounces stops the ricochet: the bow does not land again.
         for (int engine : { 0, 1 })
         {

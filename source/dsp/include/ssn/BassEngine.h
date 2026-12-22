@@ -423,6 +423,7 @@ private:
         float bounceGap = 0.0f;      ///< ricochet: the current time in the air (s)
         bool airborne() const noexcept { return bouncesLeft > 0 && bounceIn > 0; }
     };
+    void cancelBounces (Bow& b) noexcept;
 
     struct Pulse
     {

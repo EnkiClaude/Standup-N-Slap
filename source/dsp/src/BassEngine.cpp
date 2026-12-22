@@ -593,6 +593,15 @@ void BassEngine::legatoMove (size_t s, int fromNote, int toNote, float velocity,
     pickups.primeDelta (step);
 }
 
+void BassEngine::cancelBounces (Bow& b) noexcept
+{
+    // A ricochet stopped while the bow is in the air: it is off the string, so nothing will
+    // update it again; leave it at rest rather than frozen mid-swing.
+    if (b.airborne() && b.force <= 0.0f)
+        b.speed = 0.0f;
+    b.bouncesLeft = b.bounceIn = 0;
+}
+
 void BassEngine::startBow (size_t s, float velocity, Articulation art) noexcept
 {
     // A new stroke: the bow changes direction (down, up, down …). If it is still moving the
@@ -825,7 +834,7 @@ void BassEngine::noteOff (int midiNote, bool fall) noexcept
             continue;
         heldNote[s] = -1;
         bows[s].held = false;
-        bows[s].bouncesLeft = 0;
+        cancelBounces (bows[s]);
         if (touchHold[s] != 0)
         {
             touchHold[s] = 0;
@@ -863,7 +872,7 @@ void BassEngine::allNotesOff() noexcept
         handMuted[s] = true;
         heldNote[s] = -1;
         bows[s].held = false;
-        bows[s].bouncesLeft = 0;
+        cancelBounces (bows[s]);
         touchHold[s] = 0;
         hybrid[s].setTouch (0.5f, kTouchWidth, 0.0f);
         expr[s].falling = false;
@@ -934,14 +943,19 @@ void BassEngine::render (float* out, int numSamples, const StemOutputs& stemOut)
             auto& e = expr[s];
             if (e.restIn >= 0 && e.restIn-- == 0)
             {
-                // The plucking finger comes to rest on the next lower string.
-                const auto t = (size_t) lowerString ((int) s);
-                if (heldNote[t] < 0)
+                // The plucking finger comes to rest on the next lower string (if there still is
+                // one: Five Strings may have been switched off since the pluck).
+                const int lower = lowerString ((int) s);
+                if (lower >= 0)
                 {
-                    raiseMute (t, 6.9078f / 0.08f);
-                    handMuted[t] = true;
+                    const auto t = (size_t) lower;
+                    if (heldNote[t] < 0)
+                    {
+                        raiseMute (t, 6.9078f / 0.08f);
+                        handMuted[t] = true;
+                    }
+                    bursts.trigger (kRestThump, e.restLevel);
                 }
-                bursts.trigger (kRestThump, e.restLevel);
             }
             if (bows[s].held || bows[s].force > 0.0f || bows[s].airborne())
                 updateBow (s);

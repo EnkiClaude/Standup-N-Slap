@@ -150,6 +150,7 @@ The default is 0.7, near the geometric centre of the window. The measured upper 
 
   Rounding on the nut side as well was the missing piece: the corner passes the bow from both directions. The heavier rounding also brings the spectrum close to the Standard engine's bowed string (6th harmonic −35 dB re the fundamental against −36; 12th −42 against −49), where the first version was much brighter (−15, −24).
 - **Pitch:** the friction flattens the rounded loop by 3–15 cents (more at loud dynamics), so while the bow touches, the loop is tuned 9 cents sharp: the mean error over B0–G4 at velocities 0.3, 0.6 and 1 is then +0.3 cents, the worst 7.6. The first version was within 1.5 cents where it settled, but its double-slipping notes read up to an octave off.
+- **Contact changes:** the rounding poles and the sharp tuning fade in and out over 10 ms as the bow lands and leaves (retuned every 16 samples), instead of switching at once. The switch clicked on each ricochet bounce and spiccato lift: at lift-off the transient (second difference) was 92–404 × the ringing that followed, now 39–150 ×, the rest being the free string's own sharper corner.
 - **Result:** close to the Standard engine for sustained notes. Attacks are less varied, and the bow-noise character is simpler.
 - **Col legno in Eco:** a small, narrow pluck (0.2 × the amplitude, 0.3 × the contact width) with the stick's click; about 14 dB below the Eco pizz, as in the Standard engine.
 - **Not in Eco:** harmonics, pitch bends and vibrato, the low-C extension's clack.
