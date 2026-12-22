@@ -635,6 +635,8 @@ void BassEngine::startBow (size_t s, float velocity, Articulation art) noexcept
     b.flipPeriod = b.flipIn = 0;
     b.bouncesLeft = b.bounceIn = 0;
     b.ease = 1.0f;
+    b.wasStuck = true;
+    b.sinceSlip = b.steadySlips = 0;
     b.speedScale = 1.0f;
     b.quickLift = false;
     // The bow presses, then draws with constant acceleration (Guettler's attacks); harder
@@ -733,8 +735,23 @@ void BassEngine::updateBow (size_t s) noexcept
         const float pressure = b.flipPeriod > 0 ? std::min (1.0f, params.bowPressure * kTremoloPressure) : params.bowPressure;
         // Once the bow is up to speed the player lightens it a little: full weight helps
         // the attack catch, and less near the force limit keeps the sustain from going flat.
-        if (! ecoMode && b.flipPeriod == 0 && b.strokeLeft < 0 && std::abs (b.speed - target) < 0.05f * std::abs (target))
-            b.ease += easeCoef * (kSustainEase - b.ease);
+        // Only once Helmholtz motion has formed: easing off during a rough attack can keep a
+        // loud low note from catching for a second.
+        if (! ecoMode && b.flipPeriod == 0 && b.strokeLeft < 0)
+        {
+            const bool stuck = str.horizontal().bowStuck();
+            ++b.sinceSlip;
+            if (b.wasStuck && ! stuck)
+            {
+                const float f = (float) midiToHz (kOpenStringMidi[s] + str.soundingSemitones(), params.a4Hz) * (float) b.partial;
+                const float period = (float) sampleRate / f;
+                b.steadySlips = std::abs ((float) b.sinceSlip - period) < kSteadySlipTolerance * period ? b.steadySlips + 1 : 0;
+                b.sinceSlip = 0;
+            }
+            b.wasStuck = stuck;
+            if (b.steadySlips >= kSteadySlips && std::abs (b.speed - target) < 0.05f * std::abs (target))
+                b.ease += easeCoef * (kSustainEase - b.ease);
+        }
         forceTarget = pressure * b.ease * fMax;
     }
     const float forceCoef = b.held ? bowForceCoef : b.bouncesLeft > 0 ? bowBounceCoef : b.quickLift ? bowForceCoef : bowLiftCoef;

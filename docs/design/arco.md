@@ -55,7 +55,7 @@ The mode weights φ_m are sin(mπx/L), multiplied by the same Hann-window factor
 
 - **Bow speed.** kMinBowSpeed + (kMaxBowSpeed − kMinBowSpeed) · dyn · expression, from 0.04 to 0.4 m/s. dyn = 0.12 + 0.88 · velocity. Expression is CC11 or CC2, smoothed, default 1. [est: Schoonderwaldt measured 0.05–0.5 m/s for violin and viola; no bass data was found.]
 - **Bow force.** Bow Pressure × F_max (Schelleng), using the string's Z and β and the speed the stroke is heading for, so the bow presses before it moves. Because both window edges scale with v, a fixed fraction keeps every dynamic in the window. The force settles within 8 ms.
-- **Sustain easing.** Once the bow is up to speed (within 5 %), the force eases to 0.8 × over 0.25 s, as a player lightens the bow after the attack catches. Near F_max a bowed string goes flat (the flattening effect): at Bow Pressure 0.7, G4 sounded 39 cents flat and G3 7 cents flat; lower pressures fixed the pitch but slowed the attacks (at 0.4 only 52 of 81 attacks settled within 0.4 s, against 80). Measured over 81 notes (E1–G4 × 3 materials × velocities 0.3/0.6/0.9), with the sympathetic strings off:
+- **Sustain easing.** Once the bow is up to speed (within 5 %) and Helmholtz motion has formed (four slips in a row within 12 % of the period), the force eases to 0.8 × over 0.25 s, as a player lightens the bow after the attack catches. Near F_max a bowed string goes flat (the flattening effect): at Bow Pressure 0.7, G4 sounded 39 cents flat and G3 7 cents flat; lower pressures fixed the pitch but slowed the attacks (at 0.4 only 52 of 81 attacks settled within 0.4 s, against 80). Measured over 81 notes (E1–G4 × 3 materials × velocities 0.3/0.6/0.9), with the sympathetic strings off:
 
 | Sustain force | Attacks settled < 0.4 s | Clean Helmholtz | Stopped notes, mean pitch error |
 |---|---|---|---|
@@ -64,7 +64,7 @@ The mode weights φ_m are sin(mπx/L), multiplied by the same Hann-window factor
 | **0.8 ×** | 79 / 81 | 81 / 81 | 4.6 cents |
 | 0.65 × | 80 / 81 | 81 / 81 | 6.0 cents |
 
-  The sustain is about 1–2 dB less bright above 1 kHz. Not for tremolo, spiccato or the Eco engine (whose loop is tuned for its own flattening, §5).
+  Waiting for Helmholtz motion matters: easing during a rough attack kept a loud G1 on synthetic strings from catching for 1.1 s (0.22 s without easing); with the wait, the attack times are the same as with no easing. The sustain is about 1–2 dB less bright above 1 kHz. Not for tremolo, spiccato or the Eco engine (whose loop is tuned for its own flattening, §5).
 - **Contact point.** Bow Position, moved towards the bridge in high positions: x = x0 · (L / L_open)^0.75. Players do this. Without it, β on high notes grew to 0.3, those notes went quiet and some went unstable. [est]
 - **Attack.** The bow presses, then accelerates at a constant rate. It reaches its target speed after Bow Attack × (1.6 − 1.2 · velocity) seconds (0.15 s at mezzo by default). Constant acceleration was chosen by measuring how long 84 notes (3 materials × 7 notes × 4 velocities) took to settle into Helmholtz motion:
 

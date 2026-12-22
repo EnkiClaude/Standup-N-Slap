@@ -338,8 +338,11 @@ public:
     /** Sustain easing [est]: once the bow is up to speed its force eases to kSustainEase × the
         attack force over kEaseTime. Near the force limit the bowed string goes flat (G4 at
         0.7 × Fmax: −39 cents); easing halves the mean error of stopped notes (10 → 5 cents)
-        without slowing the attacks (docs/design/arco.md §2a). */
+        (docs/design/arco.md §2a). It waits for Helmholtz motion (kSteadySlips slips in a row
+        within kSteadySlipTolerance of the period), so it does not slow the attacks. */
     static constexpr float kSustainEase = 0.8f, kEaseTime = 0.25f;
+    static constexpr int kSteadySlips = 4;
+    static constexpr float kSteadySlipTolerance = 0.12f;
     static constexpr float kRicochetContact = 0.03f;
     static constexpr float kRicochetGap = 0.06f;
     static constexpr float kRicochetDecay = 0.85f;
@@ -418,6 +421,9 @@ private:
         float speedScale = 1.0f;     ///< × the sustained bow speed (tremolo strokes are shorter)
         bool quickLift = false;      ///< spiccato: the bow leaves faster than at a note-off
         float ease = 1.0f;           ///< × the bow force: 1 at the attack, easing to kSustainEase
+        bool wasStuck = true;        ///< the bow stuck to the string on the last sample
+        int sinceSlip = 0;           ///< samples since the last slip
+        int steadySlips = 0;         ///< consecutive slips one period apart (Helmholtz motion)
         int bouncesLeft = 0;         ///< ricochet: bounces still to come
         int bounceIn = 0;            ///< ricochet: samples in the air until the next bounce
         float bounceGap = 0.0f;      ///< ricochet: the current time in the air (s)

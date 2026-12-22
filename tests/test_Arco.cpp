@@ -311,6 +311,33 @@ TEST_CASE ("Bowed attacks speak promptly", "[arco]")
     }
 }
 
+TEST_CASE ("Sustain easing waits for Helmholtz motion", "[arco]")
+{
+    // Easing the bow off during a rough attack kept a loud synthetic-string G1 from catching for 1.1 s
+    // (0.22 s without easing); it now waits for steady slips.
+    EngineParams p;
+    p.articulation = Articulation::arco;
+    p.material = MaterialId::synthetic;
+    auto e = std::make_unique<BassEngine>();
+    e->prepare (kFs);
+    e->setParams (p);
+    e->noteOn (31, 0.9f);
+    const int s = e->stringOfNote (31);
+    const double start = 0.4, length = 0.2;
+    int slips = 0;
+    bool prev = true;
+    float y;
+    for (int i = 0; i < (int) ((start + length) * kFs); ++i)
+    {
+        e->render (&y, 1);
+        const bool st = e->hybridString (s).horizontal().bowStuck();
+        if (i >= (int) (start * kFs))
+            slips += prev && ! st ? 1 : 0;
+        prev = st;
+    }
+    CHECK (slips / (length * midiToHz (31, 440.0)) == Catch::Approx (1.0).margin (0.1));
+}
+
 TEST_CASE ("Spiccato, tremolo and col legno", "[arco]")
 {
     struct Run
