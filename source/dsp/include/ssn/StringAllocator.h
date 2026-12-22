@@ -8,7 +8,9 @@
 
 namespace ssn
 {
-/** How notes are placed on strings (docs/PLAN.md §4.1). */
+/** How notes are placed on strings (docs/PLAN.md §4.1). With every policy, a note that
+    overlaps a held one (after the chord window) stays on that string when it is within
+    kLegatoReach semitones: the left hand slides or hammers there instead of crossing. */
 enum class AllocationPolicy
 {
     lowestPosition = 0, ///< highest string whose open pitch is at or below the note

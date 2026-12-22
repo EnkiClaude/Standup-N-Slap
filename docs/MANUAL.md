@@ -158,7 +158,7 @@ Velocity sets the bow speed (louder and faster), and **CC11 (expression)** or **
 
 | Control | Range (default) | What it does |
 |---|---|---|
-| String Allocation | Lowest Position / Prefer Open / Stay in Position (Lowest Position) | How a note picks its string. *Stay in Position* follows your left hand up the neck, as a bassist would. CC20 can force a string. |
+| String Allocation | Lowest Position / Prefer Open / Stay in Position (Lowest Position) | How a note picks its string. *Stay in Position* follows your left hand up the neck, as a bassist would. With every setting, a note that overlaps a held one stays on that string if it is within 5 semitones (a slide or hammer-on). CC20 can force a string. |
 | String by MIDI Channel | Off / On (Off) | For guitar-style MIDI controllers: channels 1–4 (2–5 with MPE) play strings E, A, D, G, and channel 5 (6 with MPE) the low B when Five Strings is on. |
 | Pitch-Bend Range | 0–12 st (2) | Pitch bend range for ordinary pitch bend. |
 | MPE | Off / On (Off) | MPE lower zone: per-note bend, pressure (vibrato) and slide (CC74). |
