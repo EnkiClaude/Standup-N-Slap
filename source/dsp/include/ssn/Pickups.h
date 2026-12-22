@@ -92,6 +92,7 @@ public:
                 b->reset();
         for (auto* b : { &magHp, &magRes, &fbContactHp, &fbVoice, &fbNeckHp, &fbNeckPeak, &fbNeckLp })
             b->reset();
+        ranPiezo = ranMag = ranFb = false;
     }
 
     void setLevels (const PickupLevels& l) noexcept { lv = l; }
@@ -112,11 +113,27 @@ public:
     Stems processStems (const PickupInputs& in) noexcept
     {
         Stems s { in.mic, 0.0f, 0.0f, 0.0f };
-        if (lv.piezo > 0.0f || want.piezo)
+        // A chain that was idle (level 0, stem not wanted, or another piezo type) starts again
+        // from rest, not from the state it had when it stopped, which may be from a loud note.
+        const bool onPiezo = lv.piezo > 0.0f || want.piezo, onMag = lv.magnetic > 0.0f || want.magnetic,
+                   onFb = lv.fingerboard > 0.0f || want.fingerboard;
+        if (onPiezo && (! ranPiezo || lv.piezoType != ranType))
+            resetChain (lv.piezoType == PiezoType::bridgeWing ? wing : lv.piezoType == PiezoType::adjuster ? adj : foot);
+        if (onMag && ! ranMag)
+            for (auto* b : { &magHp, &magRes })
+                b->reset();
+        if (onFb && ! ranFb)
+            for (auto* b : { &fbContactHp, &fbVoice, &fbNeckHp, &fbNeckPeak, &fbNeckLp })
+                b->reset();
+        ranPiezo = onPiezo;
+        ranType = lv.piezoType;
+        ranMag = onMag;
+        ranFb = onFb;
+        if (onPiezo)
             s.piezo = piezo (in);
-        if (lv.magnetic > 0.0f || want.magnetic)
+        if (onMag)
             s.magnetic = kMagneticGain * magRes.process (magHp.process (in.stringVelocity));
-        if (lv.fingerboard > 0.0f || want.fingerboard)
+        if (onFb)
             s.fingerboard = fingerboard (in);
         return s;
     }
@@ -142,6 +159,13 @@ public:
 
 private:
     struct Voice { Biquad hp, eq1, eq2, lp; };
+    static void resetChain (Voice& v) noexcept
+    {
+        for (auto* b : { &v.hp, &v.eq1, &v.eq2, &v.lp })
+            b->reset();
+    }
+    bool ranPiezo = false, ranMag = false, ranFb = false; ///< which chains ran on the last sample
+    PiezoType ranType = PiezoType::bridgeFoot;
 
     float piezo (const PickupInputs& in) noexcept
     {

@@ -20,7 +20,9 @@ struct PreampSettings
 /** Preamp after the pickup blend: three-band EQ, a gentle RMS leveller (as most recorded
     upright is compressed), output gain and a soft ceiling that only acts within 2 dB of full
     scale. Parameter changes recompute coefficients only when a value changes; the filter
-    state is kept (the EQ is low-Q, so this does not click audibly). */
+    state is kept (the EQ is low-Q, so this does not click audibly). Every band runs even when
+    flat, and the leveller's envelope follows even at 0 compression, so neither resumes from
+    stale state when it is turned back up. */
 class Preamp
 {
 public:
@@ -54,17 +56,11 @@ public:
 
     float process (float x) noexcept
     {
-        if (std::abs (set.lowDb) > kFlatDb)
-            x = low.process (x);
-        if (std::abs (set.midDb) > kFlatDb)
-            x = mid.process (x);
-        if (std::abs (set.highDb) > kFlatDb)
-            x = high.process (x);
-
+        x = high.process (mid.process (low.process (x))); // a flat band is an identity
+        const float p = x * x;
+        env = p > env ? aAtt * env + (1.0f - aAtt) * p : aRel * env + (1.0f - aRel) * p;
         if (set.compression > 0.0f)
         {
-            const float p = x * x;
-            env = p > env ? aAtt * env + (1.0f - aAtt) * p : aRel * env + (1.0f - aRel) * p;
             const float levelDb = 10.0f * std::log10 (env + 1.0e-12f);
             const float ratio = 1.0f + 3.0f * set.compression;
             const float over = levelDb - kThresholdDb;
@@ -93,7 +89,6 @@ public:
     static constexpr float kThresholdDb = -24.0f; ///< RMS (dBFS) where levelling starts
     static constexpr float kMakeupPerAmount = 6.0f; ///< dB of make-up gain at compression = 1
     static constexpr float kKnee = 0.8f;           ///< −1.9 dBFS
-    static constexpr float kFlatDb = 0.01f;        ///< EQ bands within this are bypassed
 
 private:
     void designEq() noexcept

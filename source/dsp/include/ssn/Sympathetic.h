@@ -92,7 +92,18 @@ public:
     float process (float drive) noexcept
     {
         if (level <= 0.0f)
+        {
+            // Off: the resonators are cleared (once), so raising the level later does not bring
+            // back a tail that should long have died away.
+            if (! cleared)
+            {
+                std::fill (re.begin(), re.end(), 0.0f);
+                std::fill (im.begin(), im.end(), 0.0f);
+                cleared = true;
+            }
             return 0.0f;
+        }
+        cleared = false;
         const float x = drive * level * kCoupling;
         float* __restrict pr = re.data();
         float* __restrict pi = im.data();
@@ -140,5 +151,6 @@ private:
     std::array<bool, kNumStrings> present { true, true, true, true, false };
     double fs = 48000.0;
     float level = 1.0f;
+    bool cleared = false;
 };
 } // namespace ssn

@@ -4,6 +4,7 @@
 // (research/prototypes/ltas_fit.py, results in research/data/LTAS_phase4.txt); these tests
 // pin the properties that matter so later changes cannot drift silently.
 #include "TestUtils.h"
+#include "ssn/Sympathetic.h"
 #include "ssn/BassEngine.h"
 #include "ssn/Denormals.h"
 
@@ -323,4 +324,30 @@ TEST_CASE ("Gain staging: pizz sits in range, slaps keep headroom", "[level]")
         CHECK (sl < 0.0);
         CHECK (sn <= 0.0); // the soft ceiling holds even at full velocity
     }
+}
+
+TEST_CASE ("Sympathetic strings: switched off and on again, an old tail does not come back", "[body][sympathetic]")
+{
+    ssn::SympatheticStrings sym;
+    sym.prepare (48000.0);
+    for (int s = 0; s < ssn::kNumStrings; ++s)
+        sym.configure (s, ssn::getMaterial (ssn::MaterialId::steel), 440.0f);
+    sym.setLevel (1.0f);
+    // Drive at the open A for a while: the A string rings along.
+    double ringing = 0.0;
+    for (int i = 0; i < 24000; ++i)
+    {
+        const float y = sym.process (0.1f * std::sin (2.0f * 3.14159265f * 55.0f * (float) i / 48000.0f));
+        if (i > 23000)
+            ringing = std::max (ringing, (double) std::abs (y));
+    }
+    REQUIRE (ringing > 0.0);
+    sym.setLevel (0.0f);
+    for (int i = 0; i < 4800; ++i)
+        sym.process (0.0f);
+    sym.setLevel (1.0f);
+    double after = 0.0;
+    for (int i = 0; i < 480; ++i)
+        after = std::max (after, (double) std::abs (sym.process (0.0f)));
+    CHECK (after < 1.0e-6 * ringing);
 }
