@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/catch_approx.hpp>
 
 #include "TestUtils.h"
 #include "ssn/BassEngine.h"
@@ -314,5 +315,116 @@ TEST_CASE ("String Age: old strings lose their highs and sustain, not their atta
         CHECK (std::abs (old.attack - fresh.attack) < 1.0);
         CHECK (old.fundLate < fresh.fundLate - 4.0); // shorter sustain
         CHECK (old.highLate < fresh.highLate - 4.0); // the highs die first
+    }
+}
+
+TEST_CASE ("Review fixes: re-prepare, slides, overlapping techniques, falls", "[engine][review]")
+{
+    using namespace ssn;
+    SECTION ("a second prepare at another rate matches a fresh engine (sympathetic modes)")
+    {
+        auto a = std::make_unique<BassEngine>();
+        auto b = std::make_unique<BassEngine>();
+        a->prepare (44100.0);
+        a->prepare (96000.0);
+        b->prepare (96000.0);
+        std::vector<float> ya (9600), yb (9600);
+        a->noteOn (45, 0.8f);
+        b->noteOn (45, 0.8f);
+        a->render (ya.data(), (int) ya.size());
+        b->render (yb.data(), (int) yb.size());
+        double diff = 0.0, ref = 0.0;
+        for (size_t i = 0; i < ya.size(); ++i)
+        {
+            diff += std::abs (ya[i] - yb[i]);
+            ref += std::abs (yb[i]);
+        }
+        CHECK (diff < 1.0e-3 * ref);
+    }
+    SECTION ("a string setting changed during a slide: the slide still reaches its note")
+    {
+        auto e = std::make_unique<BassEngine>();
+        e->prepare (48000.0);
+        EngineParams p;
+        p.legatoStyle = LegatoStyle::slide;
+        p.glideTime = 0.08f;
+        e->setParams (p);
+        NoteOptions on;
+        on.forcedString = 3;
+        e->noteOn (45, 0.8f, on);           // A2 on the G string (+2)
+        std::vector<float> out (4800);
+        e->render (out.data(), (int) out.size());
+        e->noteOn (50, 0.8f, on);           // D3 (+7), overlapping: a slide
+        e->render (out.data(), 960);        // 20 ms into the slide
+        p.stringAge = 0.4f;                 // automation during the slide
+        e->setParams (p);
+        e->render (out.data(), (int) out.size());
+        CHECK (e->hybridString (3).currentSemitones() == Catch::Approx (7.0f).margin (0.01f));
+    }
+    SECTION ("a pizz on a string the bow is drawing stops the bow, even overlapping")
+    {
+        auto e = std::make_unique<BassEngine>();
+        e->prepare (48000.0);
+        EngineParams p;
+        p.articulation = Articulation::arco;
+        e->setParams (p);
+        NoteOptions on;
+        on.forcedString = 1;
+        e->noteOn (35, 0.7f, on);
+        std::vector<float> out (24000);
+        e->render (out.data(), (int) out.size());
+        REQUIRE (e->isStringBowed (1));
+        NoteOptions pizz = on;
+        pizz.articulation = (int) Articulation::pizz;
+        e->noteOn (37, 0.7f, pizz); // overlapping, 2 semitones up
+        e->render (out.data(), 4800);
+        CHECK_FALSE (e->isStringBowed (1));
+    }
+    SECTION ("tremolo slurred into an arco note sustains (no more bow changes)")
+    {
+        auto e = std::make_unique<BassEngine>();
+        e->prepare (48000.0);
+        EngineParams p;
+        e->setParams (p);
+        NoteOptions trem, arco;
+        trem.forcedString = arco.forcedString = 2;
+        trem.articulation = (int) Articulation::tremolo;
+        arco.articulation = (int) Articulation::arco;
+        e->noteOn (40, 0.7f, trem);
+        std::vector<float> out (12000);
+        e->render (out.data(), (int) out.size());
+        e->noteOn (42, 0.7f, arco); // overlapping
+        int flips = 0;
+        float last = 0.0f, y = 0.0f;
+        for (int i = 0; i < 24000; ++i)
+        {
+            e->render (&y, 1);
+            const float v = e->bowSpeed (2);
+            if (i > 14400 && v * last < 0.0f) // after the new stroke's own direction change
+                ++flips;
+            if (v != 0.0f)
+                last = v;
+        }
+        CHECK (flips == 0);
+    }
+    SECTION ("no fall below an open string")
+    {
+        auto e = std::make_unique<BassEngine>();
+        e->prepare (48000.0);
+        EngineParams p;
+        p.fallSemitones = 5.0f;
+        e->setParams (p);
+        e->noteOn (33, 0.8f); // open A
+        const int s = e->stringOfNote (33);
+        std::vector<float> out (4800);
+        e->render (out.data(), (int) out.size());
+        e->noteOff (33, true);
+        float lowest = 0.0f, y = 0.0f;
+        for (int i = 0; i < 24000; ++i)
+        {
+            e->render (&y, 1);
+            lowest = std::min (lowest, e->stringSemitones (s));
+        }
+        CHECK (lowest > -0.5f);
     }
 }

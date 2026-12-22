@@ -424,6 +424,13 @@ private:
         bool airborne() const noexcept { return bouncesLeft > 0 && bounceIn > 0; }
     };
     void cancelBounces (Bow& b) noexcept;
+    float stringImpedance (size_t s) const noexcept;
+    /** A slur keeps the stroke going: only into the same bowing (arco to arco, tremolo to
+        tremolo), and not out of a spiccato or ricochet stroke. */
+    static bool slurFits (const Bow& b, Articulation art) noexcept
+    {
+        return (art == Articulation::tremolo) == (b.flipPeriod > 0) && b.strokeLeft < 0 && b.bouncesLeft == 0;
+    }
 
     struct Pulse
     {
@@ -445,6 +452,7 @@ private:
     /** Where the extension machine stops the E string (semitones, ≤ 0; 0 = its E gate). */
     int gateStop = 0;
     /** Samples until the harmonic touch lifts (> 0), −1 while the note is held (bowed), 0 none. */
+    std::array<float, kNumStrings> noteStiffness { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f }; ///< the note's contact-stiffness variation
     std::array<int, kNumStrings> touchHold {};
     /** A hand rests on the string (hand slap, all notes off): no sympathetic ringing until the next pluck. */
     std::array<bool, kNumStrings> handMuted {};

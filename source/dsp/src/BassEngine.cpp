@@ -44,6 +44,7 @@ void BassEngine::prepare (double fs)
     bowBounceCoef = 1.0f - (float) std::exp (-1.0 / (0.0015 * fs)); // a ricochet bounce leaves at once
     easeCoef = 1.0f - (float) std::exp (-1.0 / (kEaseTime * fs));
     reset();
+    sympatheticConfigured = false; // its modes depend on the sample rate
     setParams (params);
 }
 
@@ -132,8 +133,20 @@ void BassEngine::setParams (const EngineParams& p) noexcept
         for (int s = 0; s < kNumStrings; ++s)
         {
             auto setup = makeSetup (s, kOpenStringMidi[(size_t) s]);
-            setup.semitones = hybrid[(size_t) s].currentSemitones();
-            hybrid[(size_t) s].setStop (setup, 0.0f);
+            setup.contactStiffnessScale *= noteStiffness[(size_t) s];
+            hybrid[(size_t) s].restring (setup); // a slide in progress carries on to its note
+            // A bow already drawing follows the new tension / tuning, and so does a held
+            // Eco bowed note.
+            auto& b = bows[(size_t) s];
+            if (b.held || b.force > 0.0f)
+                b.impedance = stringImpedance ((size_t) s);
+            if (params.mode == EngineMode::eco && heldNote[(size_t) s] >= 0 && ecoBowed[(size_t) s].isActive())
+            {
+                const float lengthRatio = std::exp2 (-ecoSemis[(size_t) s] / 12.0f);
+                const float contact = std::max (0.015f, params.bowPosition * std::pow (lengthRatio, kBowFollow));
+                ecoBowed[(size_t) s].setNote ((float) midiToHz (heldNote[(size_t) s], params.a4Hz), stringImpedance ((size_t) s),
+                                              ecoString.t60Seconds, ecoString.brightness, contact / (kScaleLength * lengthRatio));
+            }
         }
     }
 }
@@ -314,7 +327,7 @@ void BassEngine::noteOn (int midiNote, float velocity, const NoteOptions& option
             // Bowed (the waveguide bowed string): a slur keeps the bow, else a new stroke.
             const int from = heldNote[si];
             const bool slur = (ecoArt == Articulation::arco || ecoArt == Articulation::tremolo) && bows[si].held
-                              && from >= 0 && from != midiNote;
+                              && slurFits (bows[si], ecoArt) && from >= 0 && from != midiNote;
             ecoSemis[si] = (float) (midiNote - kOpenStringMidi[si]);
             const float lengthRatio = std::exp2 (-ecoSemis[si] / 12.0f);
             const float contact = std::max (0.015f, params.bowPosition * std::pow (lengthRatio, kBowFollow));
@@ -361,6 +374,9 @@ void BassEngine::noteOn (int midiNote, float velocity, const NoteOptions& option
     auto& e = expr[si];
     auto setup = makeSetup (s, stopNote);
     setup.contactStiffnessScale *= options.variation.stiffness;
+    noteStiffness[si] = options.variation.stiffness;
+    // A note after a harmonic is a fresh note: the finger only touched, it stopped nothing.
+    const bool afterHarmonic = touchHold[si] != 0;
     if (! harmonic && touchHold[si] != 0)
     {
         touchHold[si] = 0;
@@ -372,9 +388,9 @@ void BassEngine::noteOn (int midiNote, float velocity, const NoteOptions& option
                            : articulation;
     const int from = heldNote[si];
     // A harmonic is always a fresh note: the touching finger cannot slide or hammer.
-    const bool held = ! harmonic && ! extension && ! gateMoves && touchHold[si] == 0 && from >= 0 && from != midiNote && str.isActive()
+    const bool held = ! harmonic && ! afterHarmonic && ! extension && ! gateMoves && from >= 0 && from != midiNote && str.isActive()
                       && muteSigma[si] == 0.0f;
-    if ((art == Articulation::arco || art == Articulation::tremolo) && held && bows[si].held)
+    if ((art == Articulation::arco || art == Articulation::tremolo) && held && bows[si].held && slurFits (bows[si], art))
     {
         // Slur: the bow keeps going, only the left hand moves.
         heldNote[si] = midiNote;
@@ -392,7 +408,10 @@ void BassEngine::noteOn (int midiNote, float velocity, const NoteOptions& option
     if (style == LegatoStyle::autoStyle)
         style = std::abs (midiNote - from) <= (int) std::lround (params.hammerMaxInterval) ? LegatoStyle::hammer
                                                                                             : LegatoStyle::slide;
-    const bool legato = held && (style == LegatoStyle::hammer || params.glideTime > 0.0f);
+    // Hammer-ons and slides are left-hand moves under a plucked note; a bowed, spiccato or
+    // col legno note (or a pluck on a string the bow is drawing) is a new right-hand note.
+    const bool plucked = ! isBowed (art) && art != Articulation::colLegno && ! bows[si].held;
+    const bool legato = held && plucked && (style == LegatoStyle::hammer || params.glideTime > 0.0f);
     heldNote[si] = midiNote;
     heldSince[si] = now;
     e.fall = e.fallStep = 0.0f;
@@ -647,9 +666,14 @@ void BassEngine::startBow (size_t s, float velocity, Articulation art) noexcept
         b.flipIn = b.flipPeriod;
     }
     b.accel = 1.0f / (attack * fs);
+    b.impedance = stringImpedance (s);
+}
+
+float BassEngine::stringImpedance (size_t s) const noexcept
+{
+    // Z = T / c, with c = 2 L f of the open string.
     const auto& m = getMaterial (params.material);
-    const float c = 2.0f * kScaleLength * (float) midiToHz (kOpenStringMidi[s], params.a4Hz);
-    b.impedance = m.tension[s] / c;
+    return m.tension[s] / (2.0f * kScaleLength * (float) midiToHz (kOpenStringMidi[s], params.a4Hz));
 }
 
 void BassEngine::updateBow (size_t s) noexcept
@@ -848,11 +872,12 @@ void BassEngine::noteOff (int midiNote, bool fall) noexcept
         }
         auto& e = expr[s];
         const bool stopped = hybrid[s].currentSemitones() > 0.5f;
-        if (fall && params.fallSemitones > 0.0f && hybrid[s].isActive() && muteSigma[s] == 0.0f)
+        if (fall && stopped && params.fallSemitones > 0.0f && hybrid[s].isActive() && muteSigma[s] == 0.0f)
         {
-            // Fall-off: the finger slides down, then lets go (updateExpression mutes at the end).
+            // Fall-off: the finger slides down (no further than the nut), then lets go
+            // (updateExpression mutes at the end). An open string has no finger to slide.
             e.falling = true;
-            e.fallTarget = std::min (params.fallSemitones, hybrid[s].currentSemitones() + 12.0f);
+            e.fallTarget = std::min (params.fallSemitones, hybrid[s].currentSemitones());
             e.fallStep = params.fallSemitones / std::max (1.0f, params.fallTime * (float) sampleRate);
             continue;
         }
@@ -877,7 +902,13 @@ void BassEngine::allNotesOff() noexcept
         hybrid[s].setTouch (0.5f, kTouchWidth, 0.0f);
         expr[s].falling = false;
         expr[s].restIn = -1;
+        if (pulses[s].active) // a strike or hand slap under way stops pushing
+        {
+            pulses[s] = {};
+            hybrid[s].setExternalForce (0.3f, 0.08f, 0.0f);
+        }
     }
+    knock = {};
 }
 
 void BassEngine::render (float* out, int numSamples, const StemOutputs& stemOut) noexcept

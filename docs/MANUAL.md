@@ -148,7 +148,7 @@ Velocity sets the bow speed (louder and faster), and **CC11 (expression)** or **
 | Legato Style | Slide / Hammer / Pull / Auto (Auto) | What happens when notes overlap on one string. *Auto* hammers on (going up) or pulls off (going down) up to a whole tone, and slides for wider intervals. |
 | Legato Slide | 0–300 ms (60 ms) | Slide time. |
 | Scoop Amount / Time | 0.5–5 st (2), 30–300 ms (100 ms) | Depth and time of the scoop when F0 is held. |
-| Fall-Off Amount / Time | 1–12 st (5), 0.1–1 s (0.3 s) | Depth and time of the fall-off when F#0 is held. |
+| Fall-Off Amount / Time | 1–12 st (5), 0.1–1 s (0.3 s) | Depth and time of the fall-off when F#0 is held. Only stopped notes fall, and no further than the open string. |
 | Slide Noise | Off, −40 to +12 dB (0 dB) | Winding squeak of the finger sliding along the string. It is loudest with steel and nearly silent with gut. |
 | Hammer Noise | Off, −40 to +12 dB (0 dB) | The finger tap of hammer-ons and pull-offs. |
 | Release Noise | Off, −40 to +12 dB (0 dB) | The small click when a finger leaves a stopped string. |

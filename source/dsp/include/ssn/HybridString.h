@@ -75,6 +75,14 @@ public:
     bool isActive() const noexcept { return vert.isActive() || vertModal.isActive() || horiz.isActive(); }
     bool isVerticalOnGrid() const noexcept { return onGrid; }
     float currentSemitones() const noexcept { return setup.semitones; }
+    /** New string settings (material, action, tuning …) at the current stop; a slide in
+        progress carries on to its target. */
+    void restring (StringSetup s) noexcept
+    {
+        s.semitones = setup.semitones;
+        setup = s;
+        applySetup (isSliding());
+    }
 
     /** Disables the grid→modal hand-off (for tests and HQ renders). */
     void setLevelOfDetail (bool enabled) noexcept { lodEnabled = enabled; }
