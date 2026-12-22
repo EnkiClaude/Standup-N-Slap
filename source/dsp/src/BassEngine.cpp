@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 namespace ssn
 {
@@ -56,6 +57,9 @@ void BassEngine::reset() noexcept
         p = {};
     for (auto& b : bows)
         b = {};
+    touchHold.fill (0);
+    for (auto& s : hybrid)
+        s.setTouch (0.5f, kTouchWidth, 0.0f);
     bowDir = -1.0f;
     bowExpr = bowExprTarget;
     muteSigma.fill (0.0f);
@@ -226,11 +230,20 @@ void BassEngine::noteOn (int midiNote, float velocity, const NoteOptions& option
         return;
     }
 
+    // Harmonics (Standard engine): a natural harmonic of an open string where one fits the
+    // note, else an artificial one (stopped an octave lower, touched halfway).
+    HarmonicPlan hp;
+    if ((options.harmonic || params.harmonics) && params.mode == EngineMode::standard)
+        hp = planHarmonic (midiNote, options.forcedString);
+    const bool harmonic = hp.partial > 0;
+    const int stopNote = harmonic ? hp.stopNote : midiNote;
+
     std::array<StringState, kNumStrings> states;
     for (size_t i = 0; i < states.size(); ++i)
         states[i] = { heldNote[i], heldSince[i] };
     const auto window = (int64_t) (params.chordWindow * sampleRate);
-    const int s = allocator.allocate (midiNote, params.allocation, options.forcedString, states, now, window);
+    const int forced = harmonic && hp.string >= 0 ? hp.string : options.forcedString;
+    const int s = allocator.allocate (stopNote, params.allocation, forced, states, now, window);
     if (s < 0)
         return;
     const auto si = (size_t) s;
@@ -248,14 +261,21 @@ void BassEngine::noteOn (int midiNote, float velocity, const NoteOptions& option
 
     auto& str = hybrid[si];
     auto& e = expr[si];
-    auto setup = makeSetup (s, midiNote);
+    auto setup = makeSetup (s, stopNote);
     setup.contactStiffnessScale *= options.variation.stiffness;
+    if (! harmonic && touchHold[si] != 0)
+    {
+        touchHold[si] = 0;
+        str.setTouch (0.5f, kTouchWidth, 0.0f);
+    }
 
     Articulation art = options.articulation >= 0 && options.articulation < (int) Articulation::count
                            ? (Articulation) options.articulation
                            : articulation;
     const int from = heldNote[si];
-    const bool held = from >= 0 && from != midiNote && str.isActive() && muteSigma[si] == 0.0f;
+    // A harmonic is always a fresh note: the touching finger cannot slide or hammer.
+    const bool held = ! harmonic && touchHold[si] == 0 && from >= 0 && from != midiNote && str.isActive()
+                      && muteSigma[si] == 0.0f;
     if (art == Articulation::arco && held && bows[si].held)
     {
         // Slur: the bow keeps going, only the left hand moves.
@@ -305,6 +325,18 @@ void BassEngine::noteOn (int midiNote, float velocity, const NoteOptions& option
     e.slidePos = stopFromNut (str.soundingSemitones());
     e.slideSpeed = 0.0f;
 
+    // The touch: a node of the partial, nearest the nut, on the stopped length.
+    const float stopped = kScaleLength * std::exp2 (-(float) (stopNote - kOpenStringMidi[si]) / 12.0f);
+    if (harmonic)
+    {
+        const auto& m = getMaterial (params.material);
+        const float c = 2.0f * kScaleLength * (float) midiToHz (kOpenStringMidi[si], params.a4Hz);
+        const float x = stopped * (1.0f - 1.0f / (float) hp.partial);
+        const float r = art == Articulation::arco ? kTouchResistanceBowed : kTouchResistance;
+        str.setTouch (x, kTouchWidth, r * m.tension[si] / c);
+        touchHold[si] = art == Articulation::arco ? -1 : std::max (1, (int) (kTouchHold * sampleRate));
+    }
+
     if (art == Articulation::arco)
     {
         muteSigma[si] = 0.0f;
@@ -312,6 +344,7 @@ void BassEngine::noteOn (int midiNote, float velocity, const NoteOptions& option
         str.setMute (0.0f);
         e.restIn = -1;
         startBow (si, velocity);
+        bows[si].partial = harmonic ? hp.partial : 1;
         return;
     }
     if ((art == Articulation::pizz || art == Articulation::thumb) && velocity < params.ghostThreshold)
@@ -323,6 +356,13 @@ void BassEngine::noteOn (int midiNote, float velocity, const NoteOptions& option
     ex.fingerWidth *= options.variation.width;
     ex.releaseTime *= options.variation.release;
     ex.pullHeight *= options.variation.pull;
+    if (harmonic)
+    {
+        // Pluck at the antinode of the partial nearest the usual place, where it speaks best.
+        const float seg = stopped / (float) hp.partial;
+        const float k = std::clamp (std::floor (ex.pluckPosition / seg), 0.0f, (float) hp.partial - 1.0f);
+        ex.pluckPosition = (k + 0.5f) * seg;
+    }
     const auto exc = makeExcitation (art, std::max (velocity, 0.05f), ex);
 
     // A pizz on a bowed string: the bow leaves it at once.
@@ -352,6 +392,40 @@ void BassEngine::noteOn (int midiNote, float velocity, const NoteOptions& option
     }
     else
         e.restIn = -1;
+}
+
+BassEngine::HarmonicPlan BassEngine::planHarmonic (int midiNote, int forcedString) const noexcept
+{
+    HarmonicPlan best;
+    int bestScore = 1 << 20;
+    for (int s = 0; s < kNumStrings; ++s)
+    {
+        if (forcedString >= 0 && s != forcedString)
+            continue;
+        for (int rank = 0; rank < (int) std::size (kHarmonicPartials); ++rank)
+        {
+            const int n = kHarmonicPartials[rank];
+            const float pitch = (float) kOpenStringMidi[(size_t) s] + 12.0f * std::log2 ((float) n);
+            if (std::abs (pitch - (float) midiNote) > kHarmonicTolerance)
+                continue;
+            // Low partials speak best; a free string beats one that is sounding another note.
+            const bool busy = heldNote[(size_t) s] >= 0 && heldNote[(size_t) s] != midiNote;
+            const int score = rank + (busy ? 10 : 0);
+            if (score < bestScore)
+            {
+                bestScore = score;
+                best = { s, kOpenStringMidi[(size_t) s], n };
+            }
+        }
+    }
+    if (best.partial > 0)
+        return best;
+    // Artificial: stop an octave below and touch halfway along the stopped length.
+    const int stop = midiNote - 12;
+    for (int s = 0; s < kNumStrings; ++s)
+        if ((forcedString < 0 || s == forcedString) && StringAllocator::playableOn (stop, s))
+            return { -1, stop, 2 };
+    return {};
 }
 
 void BassEngine::legatoMove (size_t s, int fromNote, int toNote, float velocity, const StringSetup& setup) noexcept
@@ -444,7 +518,7 @@ void BassEngine::updateBow (size_t s) noexcept
         // Schelleng's maximum bow force for Helmholtz motion, F = 2 Z v / (β (μs − μd)), at
         // the speed the stroke is heading for: the bow presses before it moves. With the
         // constant acceleration this settled fastest of the attacks tried (docs/design/arco.md).
-        b.beta = std::clamp (contact / (kScaleLength * lengthRatio), 0.02f, 0.5f);
+        b.beta = std::clamp (contact * (float) b.partial / (kScaleLength * lengthRatio), 0.02f, 0.5f);
         const float fMax = 2.0f * b.impedance * std::abs (target)
                            / (b.beta * (BowFriction::kMuStatic - BowFriction::kMuDynamic));
         forceTarget = params.bowPressure * fMax;
@@ -530,6 +604,11 @@ void BassEngine::noteOff (int midiNote, bool fall) noexcept
             continue;
         heldNote[s] = -1;
         bows[s].held = false;
+        if (touchHold[s] != 0)
+        {
+            touchHold[s] = 0;
+            hybrid[s].setTouch (0.5f, kTouchWidth, 0.0f);
+        }
         if (params.mode == EngineMode::eco)
         {
             eco[s].release();
@@ -560,6 +639,8 @@ void BassEngine::allNotesOff() noexcept
         handMuted[s] = true;
         heldNote[s] = -1;
         bows[s].held = false;
+        touchHold[s] = 0;
+        hybrid[s].setTouch (0.5f, kTouchWidth, 0.0f);
         expr[s].falling = false;
         expr[s].restIn = -1;
     }
@@ -632,6 +713,8 @@ void BassEngine::render (float* out, int numSamples, const StemOutputs& stemOut)
             }
             if (bows[s].held || bows[s].force > 0.0f)
                 updateBow (s);
+            if (touchHold[s] > 0 && --touchHold[s] == 0)
+                str.setTouch (0.5f, kTouchWidth, 0.0f); // the finger leaves; the harmonic rings on
             // Silent strings resonate sympathetically; a sounding one is the physical model's job.
             const bool active = str.isActive();
             sympathetic.setEnabled ((int) s, ! active && ! handMuted[s]);

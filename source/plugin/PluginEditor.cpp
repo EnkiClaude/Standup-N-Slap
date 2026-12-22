@@ -54,7 +54,7 @@ StandupNSlapEditor::StandupNSlapEditor (StandupNSlapProcessor& p)
     add (instrumentSections, pages[1], "Instrument", { "strings", "body", "action", "stoppedDamping", "releaseDecay",
                                                        "sympathetic", "floorCoupling", "tuningA4" });
     add (instrumentSections, pages[1], "Left hand", { "legatoStyle", "glideTime", "scoopAmount", "scoopTime", "fallAmount",
-                                                      "fallTime", "slideNoise", "hammerNoise", "releaseNoise" });
+                                                      "fallTime", "slideNoise", "hammerNoise", "releaseNoise", "harmonics" });
     add (instrumentSections, pages[1], "MIDI", { "stringAllocation", "stringByChannel", "bendRange", "mpe", "mpeBendRange" });
     add (instrumentSections, pages[1], "Eco engine", { "sustain", "brightness" });
 

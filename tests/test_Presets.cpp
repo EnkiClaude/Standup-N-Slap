@@ -194,7 +194,7 @@ TEST_CASE ("Parameter table: IDs, order, ranges", "[params]")
         CHECK (p.def <= p.max);
         CHECK (params::sanitise (i, p.def) == p.def);
         CHECK (p.version >= 1);
-        CHECK (p.version <= 7);
+        CHECK (p.version <= 8);
         if (p.kind == params::Kind::choice)
             CHECK (p.numChoices == (int) p.max + 1);
         // Normalised round trip

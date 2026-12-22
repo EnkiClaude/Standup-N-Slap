@@ -102,6 +102,7 @@ void FdtdString::configure (const StringSetup& s, bool glide) noexcept
     computeCoefficients();
     computeBarrier();
     updateExternalRange();
+    updateTouchRange();
     pickIdx = std::clamp ((int) std::lround (std::min (kPickupX, 0.5f * length) / h), 1, N - 1);
     baseH = h;
     baseLength = length;
@@ -127,6 +128,7 @@ bool FdtdString::retune (float ratio) noexcept
     mu2 = baseMu2 * r2 * r2;
     computeCoefficients();
     updateExternalRange();
+    updateTouchRange();
     pickIdx = std::clamp ((int) std::lround (std::min (kPickupX, 0.5f * length) / h), 1, N - 1);
     return true;
 }
@@ -233,6 +235,34 @@ void FdtdString::updateExternalRange() noexcept
     extEnd = std::clamp ((int) std::floor (b / h), extStart, N - 1);
 }
 
+void FdtdString::setTouch (float position, float width, float resistance) noexcept
+{
+    resistance = std::max (resistance, 0.0f);
+    if (resistance == touchR && position == touchPos && width == touchWidth)
+        return;
+    touchR = resistance;
+    touchPos = position;
+    touchWidth = std::max (width, 1.0e-4f);
+    updateTouchRange();
+}
+
+void FdtdString::updateTouchRange() noexcept
+{
+    if (N <= 0 || touchR <= 0.0f)
+    {
+        touchEnd = -1;
+        return;
+    }
+    const float a = std::clamp (touchPos - 0.5f * touchWidth, 0.0f, length);
+    const float b = std::clamp (touchPos + 0.5f * touchWidth, 0.0f, length);
+    touchStart = std::clamp ((int) std::ceil (a / h), 1, N - 1);
+    touchEnd = std::clamp ((int) std::floor (b / h), touchStart, N - 1);
+    // r = R / (covered length) per unit length; the scheme's loss term is 2ρAσ u_t, so
+    // σ_loc = r / (2ρA) and the centred update adds σ_loc k on each touched point.
+    const float covered = (float) (touchEnd - touchStart + 1) * h;
+    touchBg = k * (touchR / covered) / (2.0f * rhoA);
+}
+
 float FdtdString::staticBridgeForce() const noexcept
 {
     return bridgeScale * u[1];
@@ -322,6 +352,15 @@ void FdtdString::step (float tf) noexcept
         const float add = forceScale * fl * iv;
         for (int i = extStart; i <= extEnd; ++i)
             vnp[i] += add;
+    }
+
+    // Left-hand touch: centred point damping, (1+σ0k+σt k) Δ = (1+σ0k) Δfree − σt k v.
+    if (touchEnd >= touchStart)
+    {
+        const float onePlusT = 1.0f / iv;
+        const float inv = 1.0f / (onePlusT + touchBg);
+        for (int i = touchStart; i <= touchEnd; ++i)
+            vnp[i] = (onePlusT * vnp[i] - touchBg * vp[i]) * inv;
     }
 
     // Fingerboard: pointwise IEQ barrier, only where in contact or still carrying ψ.

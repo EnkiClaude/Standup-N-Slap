@@ -143,6 +143,7 @@ Velocity sets the bow speed (louder and faster), and **CC11 (expression)** or **
 | Slide Noise | Off, −40 to +12 dB (0 dB) | Winding squeak of the finger sliding along the string. It is loudest with steel and nearly silent with gut. |
 | Hammer Noise | Off, −40 to +12 dB (0 dB) | The finger tap of hammer-ons and pull-offs. |
 | Release Noise | Off, −40 to +12 dB (0 dB) | The small click when a finger leaves a stopped string. |
+| Harmonics | Off / On (Off) | Every note is played as a harmonic (§5). Holding G#0 does the same for the notes played while it is held. |
 
 **MIDI**
 
@@ -224,6 +225,7 @@ Engineers usually record upright bass on two or more tracks, for example a mic a
 | **C0 (12)** Pizz · **C#0 (13)** Thumb · **D0 (14)** Slap · **D#0 (15)** Snap · **E0 (16)** Ghost · **G0 (19)** Arco | Keyswitches for the technique of the following notes. CC32 (six equal bins: Pizz, Thumb, Slap, Snap, Ghost, Arco) and program change 0–5 do the same. |
 | **F0 (17)** held | Scoop: notes started while it is held slide up into pitch. |
 | **F#0 (18)** held | Fall-off: notes released while it is held slide down as they stop. |
+| **G#0 (20)** held | Harmonics: notes started while it is held are played as harmonics (§5), with any technique. |
 | **C6 / C#6 (84 / 85)** palm · **D6 / D#6 (86 / 87)** fingers · **E6 (88)** heel | Hand slaps on the strings (velocity = force). |
 | **Velocity below Ghost Below** | Pizz and thumb notes become ghost notes. |
 | **Mod wheel (CC1), aftertouch** | Vibrato amount. |
@@ -249,6 +251,7 @@ Engineers usually record upright bass on two or more tracks, for example a mic a
 | **Ghost** | Left hand lightly touching the string. | A pitch-less, percussive thud. |
 | **Hand slap** (C6–E6 or Slap Groove) | The palm or fingers hit the strings against the fingerboard. | The "chuck" between notes. It mutes the strings (Slap Mute). |
 | **Arco** | Bowed. The bow grips and releases the string once per cycle (Helmholtz motion), simulated from the rosin friction. | A sustained, singing tone that lasts as long as the note is held. Its colour follows Bow Position and Bow Pressure. Standard engine only: Eco plucks these notes. |
+| **Harmonics** (G#0 held, or the Harmonics switch) | A left-hand finger touches the string lightly at a node instead of stopping it. Every partial that moves at that point dies away; those with a node there ring on. | Bell-like, pure and high. Each note becomes a natural harmonic of an open string where one fits (octave, fifth, two octaves, major third, …; for example E2 is the E string's octave harmonic, E3 the A string's 3rd partial). Other notes become artificial harmonics: stopped an octave lower and touched halfway. Notes below F#2 have no harmonic and play normally. Plucked harmonics ring after the finger leaves; bowed ones (flageolet) keep the finger down while the note is held. |
 
 **Rockabilly slap in two ways:**
 1. *Groove:* choose Slap and a Slap Groove (Double for the classic sound), then play only the notes. The groove follows the host tempo, even when transport is stopped.
@@ -276,7 +279,8 @@ Engineers usually record upright bass on two or more tracks, for example a mic a
 ## 7. Known limitations
 
 - Arco is new. Low-string attacks at loud dynamics take up to about 0.7 s to settle into a clean tone (a real bass takes 0.05–0.2 s). There is no col legno, spiccato, tremolo or bowing in the Eco engine yet.
-- No natural harmonics, and no dedicated "hand slap only" articulation (use the C6–E6 keys).
+- Harmonics use the octave, 3rd, 4th, 5th, 6th and 8th partials (the 5th is 14 cents flat, as on a real string); the 7th is left out. A bowed 6th or 8th partial is quieter than the lower ones.
+- No dedicated "hand slap only" articulation (use the C6–E6 keys).
 - Scoops are triggered by a held key (F0), not by the mod wheel.
 - The Slap Groove follows tempo changes at each note, not inside a beat.
 - The body variants and mic model are based on published acoustics and careful estimates. They are not measured from specific instruments.

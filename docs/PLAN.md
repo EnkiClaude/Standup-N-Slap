@@ -544,7 +544,8 @@ Implementation notes: [`docs/design/body-pickups.md`](design/body-pickups.md).
   - Down/up strokes, slurs under one bow, bow changes, CC11/CC2 bow speed, keyswitch G0, a Bow panel and the bow drawn on the bass, and the *Arco Section* preset.
   - Measured: Helmholtz motion for Bow Pressure 0.5–1.0 on every string and material; attacks settle in 0.25 s typically and 0.75 s at worst (the open E and A at ff). Four bowed strings take 2.3 % of one core.
   - Not done: Eco-engine bowing, torsional modes and a thermal friction model, col legno, sul ponticello / sul tasto presets, spiccato, tremolo.
-- Col legno, sul ponticello, natural harmonics.
+- [x] **Harmonics** (`docs/design/harmonics.md`): a light left-hand touch as a point damper on both polarisations (modal: σ_m from the mode shape under the finger; FDTD: centred local loss). Natural harmonics of the open strings (partials 2–6 and 8), artificial harmonics an octave above a stopped note, plucked (the finger leaves after 0.3 s) and bowed (the finger stays). G#0 held or the Harmonics switch.
+- Col legno, sul ponticello.
 - Neural residual generator (RTNeural) for skin and wood noises.
 - Parameter fitting from recordings ("make it sound like this bass"), using differentiable versions of the model.
 - AAX build. A 5-string with a low-C extension machine (mechanical "clack" of the extension gate).

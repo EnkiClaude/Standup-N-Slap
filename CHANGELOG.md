@@ -11,6 +11,7 @@ All notable changes are listed here. Versions follow [semantic versioning](https
   - The bass picture shows the bow at its contact point, moving with each stroke.
   - New preset: **Arco Section**.
   - The Eco engine plucks arco notes.
+- **Harmonics**, Standard engine. A light left-hand touch at a node damps every partial that moves there, on both polarisations of the string. Notes become natural harmonics of the open strings where one fits (partials 2, 3, 4, 5, 6 and 8), and artificial harmonics otherwise. Plucked harmonics ring on once the finger leaves; bowed harmonics keep the finger down. Hold **G#0** or switch on **Harmonics** (Instrument page, Left hand).
 - The CC32 technique bins are now six (Pizz … Arco).
 
 ## [0.9.0-beta.1] — first public beta

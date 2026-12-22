@@ -42,6 +42,13 @@ public:
     /** Adds damping on all modes (1/s); 0 = none. Used for left-hand release and mutes. */
     void setMuteDamping (float sigma) noexcept;
 
+    /** A light left-hand touch (natural / artificial harmonics): a point damper of
+        resistance R (kg/s) spread over `width` around positionFromBridge (m). Mode m gains
+        σ_m = R · mean(sin²(mπx/L)) / (ρL) over the touch, so modes with a node under the
+        finger survive and the rest die away. R = 0 lifts the finger. */
+    void setTouch (float positionFromBridge, float width, float resistance) noexcept;
+    bool isTouched() const noexcept { return touchR > 0.0f; }
+
     /** Scales existing vibration by p.retain and adds a pluck of p.amplitude × gainScale. */
     void pluck (const PluckParams& p, float gainScale) noexcept;
 
@@ -90,6 +97,7 @@ public:
 private:
     void updateCoefficients() noexcept;
     void updateBowWeights() noexcept;
+    void updateTouch() noexcept;
     void tickBowed (float tensionFactor) noexcept;
 
     alignas (32) std::array<float, kMaxModes> q {}, v {}, ca {}, cb {}, tmLin {}, tmW {},
@@ -112,6 +120,10 @@ private:
     float admittance = 0.0f, weightsPos = -1.0f;
     bool bowContact = false;
     uint32_t noiseState = 0x1234567u;
+
+    // Left-hand touch (harmonics)
+    alignas (32) std::array<float, kMaxModes> touchSigma {};
+    float touchPos = 0.5f, touchWidth = 0.01f, touchR = 0.0f;
 
     struct Outputs { float bridge = 0.0f, pickup = 0.0f, tension = 0.0f, bowVelocity = 0.0f; } out;
 };

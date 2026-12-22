@@ -41,6 +41,7 @@ namespace midimap
     {
         return a == Articulation::arco ? kArcoKey : kKeyswitchFirst + (int) a;
     }
+    inline constexpr int kHarmonicKey    = 20; ///< G#0 held: notes play as harmonics (Performer)
     inline constexpr int kHandSlapFirst  = 84; ///< C6/C#6 palm, D6/D#6 fingers, E6 heel
     inline constexpr int kHandSlapLast   = 88;
 
@@ -73,6 +74,7 @@ struct NoteOptions
     bool scoop = false;       ///< start below the note and slide up into it
     float position = -1.0f;   ///< m from the bridge, overrides the pluck position (MPE timbre); < 0 = off
     float bend = 0.0f;        ///< initial per-note bend, semitones (MPE / note expression)
+    bool harmonic = false;    ///< play the note as a harmonic (light left-hand touch)
     NoteVariation variation;
 };
 
@@ -116,6 +118,9 @@ struct EngineParams
     float bowPressure     = 0.7f;    ///< bow force as a fraction of Schelleng's maximum for the stroke
     float bowAttack       = 0.15f;   ///< s, time for the bow to reach its speed at mezzo velocity
     float rosinNoise      = 0.075f;   ///< relative fluctuation of the friction while sliding
+
+    // Harmonics (Phase 7)
+    bool harmonics        = false;   ///< every note is played as a harmonic (as NoteOptions::harmonic)
 
     // Body, pickups and preamp (Phase 4)
     float floorDb         = 0.0f;   ///< end-pin / floor coupling, low shelf at 120 Hz
@@ -241,6 +246,28 @@ public:
     static constexpr float kBowWidth = 0.004f;
     /** The contact point follows the stopped length as (L / L_open)^kBowFollow [est]. */
     static constexpr float kBowFollow = 0.75f;
+    /** Harmonics: resistance of the light touch as a multiple of the string's impedance
+        T / c, its width (m), and how long a plucked harmonic keeps the finger on the
+        string (s; a bowed one keeps it while the note is held) [est]. */
+    static constexpr float kTouchResistance = 1.5f;
+    static constexpr float kTouchResistanceBowed = 6.0f; ///< a bowed harmonic needs a firmer touch [est]
+    static constexpr float kTouchWidth = 0.008f;
+    static constexpr float kTouchHold = 0.3f;
+    /** Natural harmonics used (partial numbers, best first) and how far one may be from
+        the note asked for (semitones): the 7th, 31 cents flat, is left out. */
+    static constexpr int kHarmonicPartials[6] = { 2, 3, 4, 5, 6, 8 };
+    static constexpr float kHarmonicTolerance = 0.15f;
+
+    /** How a note is played as a harmonic: on which string (−1 = the allocator picks, for
+        an artificial harmonic), the stopped note, the partial number and the touch point
+        (m from the bridge). partial = 0: no harmonic is possible (the note is too low). */
+    struct HarmonicPlan
+    {
+        int string = -1, stopNote = 0, partial = 0;
+    };
+    HarmonicPlan planHarmonic (int midiNote, int forcedString) const noexcept;
+    /** Whether a string is being touched for a harmonic. */
+    bool isStringTouched (int stringIndex) const noexcept { return hybrid[(size_t) stringIndex].isTouched(); }
 
 private:
     StringSetup makeSetup (int stringIndex, int midiNote) const noexcept;
@@ -276,6 +303,7 @@ private:
         float accel = 0.0f;          ///< per-sample speed step, as a share of the target speed
         float impedance = 3.0f;      ///< string Z = T / c (kg/s)
         float beta = 0.1f;           ///< bow position / sounding length
+        int partial = 1;             ///< harmonic played (the touch leaves 1/partial of the length bowed)
     };
 
     struct Pulse
@@ -291,6 +319,8 @@ private:
     std::array<Bow, kNumStrings> bows;
     float bowDir = -1.0f, bowExprTarget = 1.0f, bowExpr = 1.0f, bowForceCoef = 0.0f, bowLiftCoef = 0.0f;
     std::array<float, kNumStrings> muteSigma {};
+    /** Samples until the harmonic touch lifts (> 0), −1 while the note is held (bowed), 0 none. */
+    std::array<int, kNumStrings> touchHold {};
     /** A hand rests on the string (hand slap, all notes off): no sympathetic ringing until the next pluck. */
     std::array<bool, kNumStrings> handMuted {};
     BodyModel body;

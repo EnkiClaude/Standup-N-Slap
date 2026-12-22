@@ -82,8 +82,44 @@ void ModalString::configure (const StringSetup& s, bool isVertical) noexcept
         baseCos[(size_t) i] = std::cos (th);
         baseSin[(size_t) i] = std::sin (th);
     }
+    updateTouch();
     updateCoefficients();
     updateBowWeights();
+}
+
+void ModalString::setTouch (float position, float width, float resistance) noexcept
+{
+    resistance = std::max (resistance, 0.0f);
+    if (resistance == touchR && position == touchPos && width == touchWidth)
+        return;
+    const bool was = touchR > 0.0f;
+    touchPos = position;
+    touchWidth = std::max (width, 1.0e-4f);
+    touchR = resistance;
+    if (was || touchR > 0.0f)
+    {
+        updateTouch();
+        updateCoefficients();
+    }
+}
+
+void ModalString::updateTouch() noexcept
+{
+    if (touchR <= 0.0f)
+    {
+        std::fill (touchSigma.begin(), touchSigma.end(), 0.0f);
+        return;
+    }
+    // Mean of sin²(κx) over the finger: ½ − ½ cos(2κx) sin(κw) / (κw).
+    const float scale = touchR / (setup.linearDensity() * length);
+    const float x = std::clamp (touchPos, 0.0f, length);
+    for (int i = 0; i < numModes; ++i)
+    {
+        const float kn = (float) (i + 1) * (float) kPi / length;
+        const float z = kn * touchWidth;
+        const float sinc = z > 1.0e-6f ? std::sin (z) / z : 1.0f;
+        touchSigma[(size_t) i] = scale * (0.5f - 0.5f * std::cos (2.0f * kn * x) * sinc);
+    }
 }
 
 void ModalString::setBowContact (float position, float width) noexcept
@@ -185,7 +221,7 @@ void ModalString::updateCoefficients() noexcept
     const double k = 1.0 / sampleRate;
     for (int i = 0; i < numModes; ++i)
     {
-        double sig = (double) sigma[(size_t) i] + muteSigma;
+        double sig = (double) sigma[(size_t) i] + muteSigma + touchSigma[(size_t) i];
         if (bowContact)
             sig += kBowLoss * std::pow (modeFreq[(size_t) i] / 1000.0, (double) kBowLossExponent);
         const double w = 2.0 * kPi * modeFreq[(size_t) i];
@@ -200,7 +236,7 @@ void ModalString::updateCoefficients() noexcept
 float ModalString::getModeT60 (int m) const noexcept
 {
     const float bow = bowContact ? kBowLoss * std::pow (modeFreq[(size_t) m] / 1000.0f, kBowLossExponent) : 0.0f;
-    return 6.9078f / (sigma[(size_t) m] + muteSigma + bow);
+    return 6.9078f / (sigma[(size_t) m] + muteSigma + touchSigma[(size_t) m] + bow);
 }
 
 void ModalString::pluck (const PluckParams& p, float gainScale) noexcept

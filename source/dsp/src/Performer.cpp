@@ -20,7 +20,7 @@ void Performer::reset() noexcept
         q.used = false;
     orderCounter = 0;
     rng = params.seed != 0 ? params.seed : 1u;
-    scoopHeld = fallHeld = sustain = false;
+    scoopHeld = fallHeld = harmonicHeld = sustain = false;
     forcedString = -1;
     modWheel = channelPressure = 0.0f;
     channelBend.fill (0.0f);
@@ -254,6 +254,11 @@ void Performer::noteOn (int channel, int note, float velocity, int64_t time) noe
         fallHeld = true;
         return;
     }
+    if (note == midimap::kHarmonicKey)
+    {
+        harmonicHeld = true;
+        return;
+    }
     if (note >= midimap::kHandSlapFirst && note <= midimap::kHandSlapLast)
     {
         // Explicit hand slaps override the generator.
@@ -266,6 +271,7 @@ void Performer::noteOn (int channel, int note, float velocity, int64_t time) noe
 
     NoteOptions o;
     o.scoop = scoopHeld;
+    o.harmonic = harmonicHeld;
     if (params.stringSelect == StringSelect::channel)
     {
         // Channels 1–4 (or 2–5 with MPE, channel 1 being the master) = E, A, D, G.
@@ -337,6 +343,11 @@ void Performer::noteOff (int note, int64_t time) noexcept
     if (note == kFallKey)
     {
         fallHeld = false;
+        return;
+    }
+    if (note == midimap::kHarmonicKey)
+    {
+        harmonicHeld = false;
         return;
     }
     if (midimap::keyswitchArticulation (note) >= 0

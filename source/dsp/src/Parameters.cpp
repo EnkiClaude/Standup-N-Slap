@@ -19,7 +19,7 @@ namespace
     }
 
     constexpr Info choice (std::string_view id, int version, std::string_view name, int def,
-                           std::array<std::string_view, 6> names, int n)
+                           std::array<std::string_view, 8> names, int n)
     {
         Info i { id, version, name, Kind::choice, 0.0f, (float) (n - 1), (float) def };
         i.step = 1.0f;
@@ -88,6 +88,7 @@ namespace
         real ("bowPressure", 7, "Bow Pressure", 0.1f, 1.5f, 0.7f, Unit::percent, 0.6f),
         real ("bowAttack", 7, "Bow Attack", 0.02f, 0.5f, 0.15f, Unit::milliseconds, 0.5f),
         real ("rosinNoise", 7, "Rosin Noise", 0.0f, 1.0f, 0.25f, Unit::percent),
+        toggle ("harmonics", 8, "Harmonics", false),
         choice ("slapGroove", 5, "Slap Groove", 0, { "Off", "Single", "Double", "Triplet", "Swing" }, 5),
         choice ("grooveRate", 5, "Groove Rate", 1, { "1/2", "1/4", "1/8" }, 3),
         real ("grooveSwing", 5, "Groove Swing", 0.5f, 0.75f, 0.5f, Unit::percent),
@@ -224,6 +225,7 @@ void apply (const Values& v, EngineParams& p, PerformerParams& pp) noexcept
     p.bowPressure    = at (bowPressure);
     p.bowAttack      = at (bowAttack);
     p.rosinNoise     = 0.3f * at (rosinNoise);
+    p.harmonics      = at (harmonics) > 0.5f;
 
     pp.groove        = (GrooveMode) index (at (slapGroove), (int) GrooveMode::count);
     static constexpr float kRates[] = { 2.0f, 1.0f, 0.5f };

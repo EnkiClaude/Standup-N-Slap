@@ -21,8 +21,9 @@ BLACK = {1, 3, 6, 8, 10}
 INK = "#2b211b"
 ZONES = [  # (first, last, colour, label)
     (12, 16, "#e2a93b", "Technique keyswitches"),
-    (17, 18, "#c4733a", "Scoop / Fall"),
-    (19, 19, "#e2a93b", "Arco keyswitch"),
+    (17, 18, "#c4733a", "Held: scoop / fall / harmonics"),
+    (19, 19, "#e2a93b", ""),  # Arco keyswitch (same colour as the technique keys)
+    (20, 20, "#c4733a", ""),  # Harmonics, held
     (28, 67, "#7fa36b", "Playing range E1 – G4"),
     (84, 88, "#b4524a", "Hand slaps"),
 ]
@@ -31,9 +32,9 @@ KEY_LABELS = {  # single keys, labelled with a callout
     67: "G4 (67)\ntop note",
 }
 GROUPS = [  # dense clusters, labelled with a bracket and an aligned list
-    (12, 19, "left", [("C0  (12)", "Pizz"), ("C#0 (13)", "Thumb"), ("D0  (14)", "Slap"), ("D#0 (15)", "Snap"),
+    (12, 20, "left", [("C0  (12)", "Pizz"), ("C#0 (13)", "Thumb"), ("D0  (14)", "Slap"), ("D#0 (15)", "Snap"),
                       ("E0  (16)", "Ghost"), ("F0  (17)", "Scoop, hold"), ("F#0 (18)", "Fall, hold"),
-                      ("G0  (19)", "Arco")]),
+                      ("G0  (19)", "Arco"), ("G#0 (20)", "Harmonics, hold")]),
     (84, 88, "right", [("C6, C#6 (84, 85)", "Palm"), ("D6, D#6 (86, 87)", "Fingers"), ("E6      (88)", "Heel")]),
 ]
 
@@ -82,8 +83,8 @@ def draw_keyboard(ax):
     ax.set_xlim(-0.5, len(whites) + 0.5)
     ax.set_ylim(-1.2, 8.6)
     ax.axis("off")
-    for k, (a, b, c, label) in enumerate(ZONES):
-        x = 1 + k * 11.5
+    for k, (a, b, c, label) in enumerate([z for z in ZONES if z[3]]):
+        x = 1 + k * 13.5
         ax.add_patch(Rectangle((x, -1.05), 0.9, 0.6, facecolor=c, edgecolor=INK, lw=0.5))
         ax.text(x + 1.2, -0.75, label, va="center", fontsize=8, color=INK)
 
@@ -123,6 +124,7 @@ def main(out):
         ("Together", "double stop on separate strings"),
         ("Scoop (hold)", "next notes slide up into pitch"),
         ("Fall (hold)", "notes released now slide down"),
+        ("Harmonics (hold)", "next notes: natural / artificial harmonics"),
     ], 0.31)
 
     table(fig.add_axes([0.36, 0.05, 0.29, 0.46]), "Controllers", [

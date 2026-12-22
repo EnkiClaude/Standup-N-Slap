@@ -44,6 +44,11 @@ public:
         the bridge). Used for the palm of a hand slap. Held until changed. */
     void setExternalForce (float position, float width, float newtons) noexcept;
 
+    /** Light left-hand touch (harmonics): a point damper of resistance R (kg/s) spread over
+        [position ± width/2] (m from the bridge), centred in time (unconditionally stable).
+        R = 0 lifts the finger. */
+    void setTouch (float position, float width, float resistance) noexcept;
+
     /** Bridge force implied by the current displacement (for filter priming). */
     float staticBridgeForce() const noexcept;
 
@@ -85,6 +90,7 @@ private:
     void computeBarrier() noexcept;
     void regrid (int oldN) noexcept;
     void updateExternalRange() noexcept;
+    void updateTouchRange() noexcept;
 
     alignas (32) std::array<float, kMaxPoints + 2 * G + 1> bufA {}, bufB {}, bufC {}, barrier {}, psi {}, tmp {};
     float* u = nullptr;  // displacement at time n
@@ -100,6 +106,7 @@ private:
     float tensionTerm = 0.0f, alpha = 1.5f, kContact = 0.0f, gammaContact = 0.0f, gScale = 0.0f, gExp = 0.25f;
     float c1 = 1.0f, inv0 = 1.0f, s1c = 0.0f, forceScale = 0.0f, tmScale = 0.0f, bridgeScale = 0.0f;
     float extForce = 0.0f; int extStart = 0, extEnd = -1; float extPos = 0.0f, extWidth = 0.0f;
+    float touchR = 0.0f, touchPos = 0.5f, touchWidth = 0.01f, touchBg = 0.0f; int touchStart = 0, touchEnd = -1;
     float outBridge = 0.0f, outContact = 0.0f, outPickup = 0.0f, maxPenetration = 0.0f;
     bool active = false, psiActive = false;
     int quietSamples = 0, sampleCounter = 0;

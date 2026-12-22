@@ -34,6 +34,7 @@ Rate each item from 1 (unconvincing) to 5 (could fool a bassist), and say *what*
 
 **Arco** — preset *Arco Section* (or keyswitch G0)
 - [ ] Long bowed notes, slurs (overlap notes on one string) and bow changes (separate notes).
+- [ ] Harmonics: hold G#0 and play E2, B2, E3 and G#3, plucked and bowed. Do they ring like real harmonics?
 - [ ] Swells with CC11 (expression). Does the attack speak naturally? Try Bow Pressure and Bow Position: does the tone change the way a real bow's does?
 
 **Recording chain** — Mix page

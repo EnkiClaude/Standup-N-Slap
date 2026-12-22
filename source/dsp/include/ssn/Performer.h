@@ -107,6 +107,7 @@ public:
     /** MIDI controllers (docs/design/performance.md, README). */
     static constexpr int kScoopKey = 17;  ///< F0 held: scoop into the next notes
     static constexpr int kFallKey  = 18;  ///< F#0 held: notes released fall off
+    static constexpr int kHarmonicKey = midimap::kHarmonicKey; ///< G#0 held: harmonics
     static constexpr int kCcStringSelect = 20;
     static constexpr int kCcArticulation = 32;
     static constexpr int kCcTimbre = 74;
@@ -155,7 +156,7 @@ private:
     uint32_t rng = 1;
 
     // Controller state
-    bool scoopHeld = false, fallHeld = false, sustain = false;
+    bool scoopHeld = false, fallHeld = false, harmonicHeld = false, sustain = false;
     int forcedString = -1;
     float modWheel = 0.0f, channelPressure = 0.0f;
     std::array<float, 16> channelBend {}, channelTimbre {};

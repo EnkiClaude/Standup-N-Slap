@@ -46,6 +46,16 @@ public:
     }
     bool isBowed() const noexcept { return horiz.isBowed(); }
 
+    /** Light left-hand touch for harmonics (ModalString::setTouch) on both polarisations:
+        position (m from the bridge), finger width (m), resistance (kg/s; 0 = lifted). */
+    void setTouch (float position, float width, float resistance) noexcept
+    {
+        horiz.setTouch (position, width, resistance);
+        vertModal.setTouch (position, width, resistance);
+        vert.setTouch (position, width, resistance);
+    }
+    bool isTouched() const noexcept { return horiz.isTouched(); }
+
     /** Left hand lifts / damps: adds decay of rate sigma (1/s); 0 removes it. */
     void setMute (float sigma) noexcept;
 

@@ -86,6 +86,26 @@ TEST_CASE ("Audio-thread engine calls never allocate", "[engine][realtime]")
             for (int i = 0; i < 10; ++i)
                 engine->render (buf.data(), (int) buf.size());
             engine->noteOn (ssn::midimap::kKeyswitchFirst, 1.0f); // back to pizz
+
+            // Harmonics: natural and artificial, plucked and bowed, the touch lifting.
+            ssn::NoteOptions harm;
+            harm.harmonic = true;
+            for (int note : { 40, 52, 41 })
+            {
+                engine->noteOn (note, 0.8f, harm);
+                engine->render (buf.data(), (int) buf.size());
+            }
+            for (int i = 0; i < 40; ++i) // past the touch hold
+                engine->render (buf.data(), (int) buf.size());
+            engine->noteOn (ssn::midimap::kArcoKey, 1.0f);
+            engine->noteOn (47, 0.8f, harm);
+            engine->render (buf.data(), (int) buf.size());
+            engine->noteOn (31, 0.8f); // an ordinary note lifts the touch on the E string
+            engine->render (buf.data(), (int) buf.size());
+            for (int note : { 31, 40, 41, 47, 52 })
+                engine->noteOff (note);
+            engine->render (buf.data(), (int) buf.size());
+            engine->noteOn (ssn::midimap::kKeyswitchFirst, 1.0f);
         }
     }
     engine->allNotesOff();
