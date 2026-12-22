@@ -191,3 +191,42 @@ TEST_CASE ("Harmonics: G#0 held, the parameter, and the touch lifting", "[harmon
     eng.noteOn (31, 0.8f, NoteOptions { 0 });
     CHECK_FALSE (eng.isStringTouched (0));
 }
+
+TEST_CASE ("Eco engine: harmonics are pure, quieter plucks at the harmonic's pitch", "[harmonics][eco]")
+{
+    constexpr double fs = 48000.0;
+    struct Tone { double rms, h2, h3; int string; };
+    auto play = [] (int note, bool harmonic) {
+        auto e = std::make_unique<ssn::BassEngine>();
+        e->prepare (fs);
+        ssn::EngineParams p;
+        p.mode = ssn::EngineMode::eco;
+        p.harmonics = harmonic;
+        e->setParams (p);
+        e->noteOn (note, 0.8f);
+        Tone t;
+        t.string = e->stringOfNote (note);
+        std::vector<float> out (24000);
+        e->render (out.data(), (int) out.size());
+        double s = 0.0;
+        for (size_t i = 0; i < 4800; ++i)
+            s += (double) out[i] * out[i];
+        const double f = ssn::midiToHz (note, 440.0);
+        const double a1 = ssn::test::toneAmplitude (out, 4800, 9600, f, fs);
+        t.rms = 10.0 * std::log10 (s / 4800.0);
+        t.h2 = ssn::test::toDb (ssn::test::toneAmplitude (out, 4800, 9600, 2.0 * f, fs) / a1);
+        t.h3 = ssn::test::toDb (ssn::test::toneAmplitude (out, 4800, 9600, 3.0 * f, fs) / a1);
+        return t;
+    };
+    for (int note : { 40, 52, 57 })
+    {
+        CAPTURE (note);
+        const auto pizz = play (note, false), harm = play (note, true);
+        CHECK (harm.string != pizz.string);    // the natural harmonic's string (E2 on E, …)
+        CHECK (harm.h2 < pizz.h2 - 10.0);      // purer
+        CHECK (harm.h3 < pizz.h3 - 10.0);
+        CHECK (harm.rms < pizz.rms - 2.0);     // quieter
+        CHECK (harm.rms > pizz.rms - 12.0);
+    }
+    CHECK (play (69, true).string >= 0);       // above the stopped range: still playable as a harmonic
+}

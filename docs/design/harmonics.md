@@ -58,6 +58,10 @@ hand-off) get the same touch.
 | Ring after the finger leaves | −16 to −22 dB over 1.25 s (open strings) | — |
 | G#3 (5th partial of E) | −11 cents | 0 cents |
 
+## Eco engine
+
+The Eco waveguide string has no touching finger. A harmonic there is planned the same way (the same string and partial), then plucked at the harmonic's pitch with half the amplitude and a contact 9 × as wide as a pizz (a strong spatial low-pass on the pluck shape): the 2nd and 3rd harmonics sit about 26 and 40 dB below the fundamental (a pizz: 10 and 24 dB), about 5 dB quieter than the pizz. Bowed harmonics in Eco bow the waveguide at the harmonic's pitch.
+
 ## Not done
 
 - The harmonic's node is exact: a real finger is not quite at the node, which adds a little

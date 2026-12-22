@@ -267,10 +267,10 @@ void BassEngine::noteOn (int midiNote, float velocity, const NoteOptions& option
         return;
     }
 
-    // Harmonics (Standard engine): a natural harmonic of an open string where one fits the
+    // Harmonics: a natural harmonic of an open string where one fits the
     // note, else an artificial one (stopped an octave lower, touched halfway).
     HarmonicPlan hp;
-    if ((options.harmonic || params.harmonics) && params.mode == EngineMode::standard)
+    if (options.harmonic || params.harmonics)
         hp = planHarmonic (midiNote, options.forcedString);
     const bool harmonic = hp.partial > 0;
     const int stopNote = harmonic ? hp.stopNote : midiNote;
@@ -336,7 +336,14 @@ void BassEngine::noteOn (int midiNote, float velocity, const NoteOptions& option
         // Harder plucks: louder, and a narrower effective contact (brighter attack).
         float amplitude = 0.1f + 0.9f * std::pow (velocity, 1.5f);
         float widthScale = 1.4f - 0.8f * velocity;
-        if (ecoArt == Articulation::colLegno)
+        if (harmonic)
+        {
+            // Harmonic (Eco): no touching finger in this string model; a soft, pure pluck at
+            // the harmonic's pitch, on the string the Standard engine would use.
+            amplitude *= kEcoHarmonicAmplitude;
+            widthScale = kEcoHarmonicWidth;
+        }
+        else if (ecoArt == Articulation::colLegno)
         {
             // Col legno: the stick strikes the string, a small, narrow kick, and its click.
             amplitude *= kEcoStickAmplitude;

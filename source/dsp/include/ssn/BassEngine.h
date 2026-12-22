@@ -289,6 +289,10 @@ public:
     static constexpr float kClackGain = 0.25f;
     /** Left-hand noise scales at level 1 [est; set by ear against the note, docs/design/performance.md]. */
     static constexpr float kSqueakGain = 0.005f;
+    /** Eco harmonics [est]: the pluck × this amplitude, with a wide (soft) contact for a
+        nearly pure tone. */
+    static constexpr float kEcoHarmonicAmplitude = 0.5f;
+    static constexpr float kEcoHarmonicWidth = 9.0f;
     /** Eco col legno [est]: the pluck × this amplitude with a narrow contact, and the stick's
         click at this gain (the Eco output runs hotter than the Standard engine's body). */
     static constexpr float kEcoStickAmplitude = 0.2f;
