@@ -115,3 +115,29 @@ TEST_CASE ("String output stays bounded and finite for extreme parameters", "[st
                     }
                 }
 }
+
+TEST_CASE ("Changing brightness on a ringing note keeps it in tune", "[string][tuning]")
+{
+    // The ringing note keeps its integer delay where the allpass can cover the change (a jump
+    // of the read tap would click); the loop must stay exactly tuned either way.
+    const double fs = 48000.0;
+    const float f0 = GENERATE (41.2034f, 55.0f, 73.4162f, 97.9989f, 196.0f);
+    WaveguideString s;
+    s.prepare (fs, 30.0f);
+    StringParams p;
+    p.brightness = 0.6f;
+    p.t60Seconds = 6.0f;
+    s.setParams (p);
+    s.pluck (f0, 1.0f);
+    for (int i = 0; i < 4800; ++i)
+        s.processSample();
+    for (float b : { 0.0f, 0.3f, 1.0f, 0.55f })
+    {
+        p.brightness = b;
+        s.setParams (p);
+        for (int i = 0; i < 480; ++i)
+            s.processSample();
+        CAPTURE (f0, b);
+        CHECK (std::abs (s.getLoopDelaySamples() - fs / f0) < 1e-6);
+    }
+}

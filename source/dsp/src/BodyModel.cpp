@@ -20,8 +20,10 @@ void BodyModel::prepare (double fs) noexcept
     neckHp2.design (Biquad::Type::highPass, fs, 1600.0, 1.3066);
     for (size_t i = 0; i < kNeckModes.size(); ++i)
     {
+        // As the tail modes: a mode that does not fit below fMax is dropped, not folded down.
+        const bool fits = kNeckModes[i].f < fMax;
         q.design (Biquad::Type::bandPass, fs, std::min ((double) kNeckModes[i].f, fMax), kNeckModes[i].q);
-        neckModes.set ((int) i, q, kNeckModes[i].gain);
+        neckModes.set ((int) i, q, fits ? kNeckModes[i].gain : 0.0f);
     }
     reset();
 }

@@ -48,7 +48,7 @@ public:
     double getLoopDelaySamples() const noexcept { return loopDelay; }
 
 private:
-    void updateLoop() noexcept;
+    void updateLoop (bool keepDelay = false) noexcept;
 
     std::vector<float> buffer, scratch, scratch2;
     uint32_t mask = 0, writeIndex = 0;

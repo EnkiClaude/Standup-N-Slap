@@ -39,15 +39,18 @@ void WaveguideString::reset() noexcept
 
 void WaveguideString::setParams (const StringParams& p) noexcept
 {
+    const auto old = params;
     params = p;
     params.pluckPosition = std::clamp (params.pluckPosition, 0.02f, 0.98f);
     params.brightness    = std::clamp (params.brightness, 0.0f, 1.0f);
     params.t60Seconds    = std::max (params.t60Seconds, 0.01f);
     params.releaseT60    = std::max (params.releaseT60, 0.005f);
-    updateLoop();
+    // Only what shapes the loop retunes it; a ringing note keeps its delay line length.
+    if (params.brightness != old.brightness || params.t60Seconds != old.t60Seconds || params.releaseT60 != old.releaseT60)
+        updateLoop (active);
 }
 
-void WaveguideString::updateLoop() noexcept
+void WaveguideString::updateLoop (bool keepDelay) noexcept
 {
     if (buffer.empty())
         return;
@@ -63,7 +66,10 @@ void WaveguideString::updateLoop() noexcept
     // Delay budget: integer line + first-order allpass covering the fractional part (0.5..1.5).
     const double total = sampleRate / frequency;
     const double remaining = total - lpPhaseDelay;
-    delayInt = std::clamp ((int) std::floor (remaining - 0.5), 1, (int) mask - 2);
+    // A ringing note keeps its integer delay while the allpass can cover the change (a jump
+    // of the read tap would click); otherwise the fraction stays within 0.5 … 1.5.
+    if (! keepDelay || remaining - delayInt < 0.1 || remaining - delayInt > 1.9)
+        delayInt = std::clamp ((int) std::floor (remaining - 0.5), 1, (int) mask - 2);
     const double d = remaining - delayInt;
 
     // Exact phase delay of the allpass at w is solved by a short Newton iteration
