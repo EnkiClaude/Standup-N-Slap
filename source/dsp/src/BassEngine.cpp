@@ -58,6 +58,7 @@ void BassEngine::reset() noexcept
     for (auto& b : bows)
         b = {};
     touchHold.fill (0);
+    gateStop = 0;
     for (auto& s : hybrid)
         s.setTouch (0.5f, kTouchWidth, 0.0f);
     bowDir = -1.0f;
@@ -187,6 +188,9 @@ namespace
     // Col legno: the wood of the stick on the string, a short bright knock [est].
     const NoiseBursts::Spec kStickClick { 3200.0f, 1.3f, 0.0025f, 700.0f, 0.4f, 0.004f };
     constexpr float kStickLevel = 0.5f;
+    // The extension machine's fingers (metal on the string, the lever) [est].
+    const NoiseBursts::Spec kGateClack { 1100.0f, 1.1f, 0.006f, 140.0f, 0.8f, 0.012f };
+    constexpr float kGateLevel = 0.5f;
 }
 
 int BassEngine::stringOfNote (int midiNote) const noexcept
@@ -246,10 +250,26 @@ void BassEngine::noteOn (int midiNote, float velocity, const NoteOptions& option
         states[i] = { heldNote[i], heldSince[i] };
     const auto window = (int64_t) (params.chordWindow * sampleRate);
     const int forced = harmonic && hp.string >= 0 ? hp.string : options.forcedString;
-    const int s = allocator.allocate (stopNote, params.allocation, forced, states, now, window);
+    // Below the open E, with the extension: the E string, stopped by the machine.
+    const bool extension = params.lowExtension && stopNote < kOpenStringMidi[0]
+                           && stopNote >= kOpenStringMidi[0] - kExtensionSemitones;
+    const int s = extension ? 0 : allocator.allocate (stopNote, params.allocation, forced, states, now, window);
     if (s < 0)
         return;
     const auto si = (size_t) s;
+    // The machine's fingers move when the E string goes to another extension note or back:
+    // a mechanical clack, and no slide or hammer across the nut.
+    bool gateMoves = false;
+    if (s == 0 && params.lowExtension)
+    {
+        const int stop = extension ? stopNote - kOpenStringMidi[0] : 0;
+        gateMoves = stop != gateStop;
+        if (gateMoves)
+        {
+            bursts.trigger (kGateClack, kGateLevel * params.hammerNoise);
+            gateStop = stop;
+        }
+    }
 
     if (params.mode == EngineMode::eco)
     {
@@ -277,7 +297,7 @@ void BassEngine::noteOn (int midiNote, float velocity, const NoteOptions& option
                            : articulation;
     const int from = heldNote[si];
     // A harmonic is always a fresh note: the touching finger cannot slide or hammer.
-    const bool held = ! harmonic && touchHold[si] == 0 && from >= 0 && from != midiNote && str.isActive()
+    const bool held = ! harmonic && ! extension && ! gateMoves && touchHold[si] == 0 && from >= 0 && from != midiNote && str.isActive()
                       && muteSigma[si] == 0.0f;
     if ((art == Articulation::arco || art == Articulation::tremolo) && held && bows[si].held)
     {

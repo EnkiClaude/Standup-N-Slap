@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include <catch2/catch_test_macros.hpp>
 
+#include "TestUtils.h"
 #include "ssn/BassEngine.h"
 
 #include <cmath>
+#include <memory>
 #include <vector>
 
 using namespace ssn;
@@ -60,4 +62,58 @@ TEST_CASE ("All-notes-off silences the instrument", "[engine]")
 
     for (int s = 0; s < kNumStrings; ++s)
         CHECK_FALSE (e.isStringActive (s));
+}
+
+TEST_CASE ("Low-C extension: C1–D#1 on the E string, only when switched on", "[engine][extension]")
+{
+    constexpr double fs = 48000.0;
+    for (int mode = 0; mode < 2; ++mode)
+    {
+        CAPTURE (mode);
+        auto e = std::make_unique<ssn::BassEngine>();
+        e->prepare (fs);
+        ssn::EngineParams p;
+        p.mode = (ssn::EngineMode) mode;
+        e->setParams (p);
+        e->noteOn (24, 0.8f);
+        CHECK (e->stringOfNote (24) == -1); // no extension: C1 is out of range
+        p.lowExtension = true;
+        e->setParams (p);
+        for (int note : { 24, 26, 27 })
+        {
+            CAPTURE (note);
+            e->noteOn (note, 0.8f);
+            REQUIRE (e->stringOfNote (note) == 0);
+            std::vector<float> out ((size_t) (1.2 * fs)), drive (out.size());
+            for (size_t i = 0; i < out.size(); ++i)
+            {
+                e->render (&out[i], 1);
+                drive[i] = mode == 1 ? e->hybridString (0).bridgeDrive() : out[i];
+            }
+            const double f = ssn::midiToHz (note, 440.0);
+            const double period = ssn::test::estimatePeriod (drive, 24000, 9600, fs / f);
+            CHECK (std::abs (1200.0 * std::log2 ((fs / period) / f)) < 8.0);
+            e->noteOff (note);
+        }
+        // B0 is still out of range, and notes from E1 up use the strings as before.
+        e->noteOn (23, 0.8f);
+        CHECK (e->stringOfNote (23) == -1);
+        e->noteOn (33, 0.8f);
+        CHECK (e->stringOfNote (33) == 1);
+        e->noteOff (33);
+    }
+    // No slide across the nut: from C1 to G1 (overlapping) the E string is re-stopped, not glided.
+    auto e = std::make_unique<ssn::BassEngine>();
+    e->prepare (fs);
+    ssn::EngineParams p;
+    p.lowExtension = true;
+    p.legatoStyle = ssn::LegatoStyle::slide;
+    p.chordWindow = 0.0f;
+    e->setParams (p);
+    std::vector<float> out (4800);
+    e->noteOn (24, 0.8f);
+    e->render (out.data(), (int) out.size());
+    e->noteOn (31, 0.8f, ssn::NoteOptions { 0 });
+    CHECK (e->hybridString (0).currentSemitones() == 3.0f);
+    CHECK_FALSE (e->hybridString (0).isSliding());
 }

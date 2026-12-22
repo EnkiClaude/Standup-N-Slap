@@ -49,8 +49,9 @@ TEST_CASE ("Audio-thread engine calls never allocate", "[engine][realtime]")
             p.preamp = { 3.0f * (float) mat, -2.0f, 300.0f + 400.0f * (float) mat, 4.0f, 0.5f * (float) mat };
             p.floorDb = 2.0f * (float) mat;
             p.sympathetic = 0.5f + (float) mat;
+            p.lowExtension = mat == 1;
             engine->setParams (p);
-            for (int note : { 28, 30, 33, 40, 45, 52 })
+            for (int note : { 25, 28, 30, 33, 40, 45, 52 })
             {
                 engine->noteOn (note, 0.9f);
                 engine->render (buf.data(), (int) buf.size());
@@ -62,7 +63,7 @@ TEST_CASE ("Audio-thread engine calls never allocate", "[engine][realtime]")
             engine->render (buf.data(), (int) buf.size());
             engine->noteOn (31, 0.7f); // on the E string (30 still held)
             engine->render (buf.data(), (int) buf.size());
-            for (int note : { 28, 30, 31, 33, 40, 45, 52 })
+            for (int note : { 25, 28, 30, 31, 33, 40, 45, 52 })
                 engine->noteOff (note);
             engine->render (buf.data(), (int) buf.size());
 

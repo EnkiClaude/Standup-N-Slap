@@ -132,6 +132,7 @@ Velocity sets the bow speed (louder and faster), and **CC11 (expression)** or **
 | Sympathetic | 0–400 % (100 %) | How strongly the open strings you are not playing ring along. |
 | Floor Coupling | −6 to +9 dB (0 dB) | Low-end lift from the end pin resting on the floor (a wooden stage gives more). |
 | Tuning | 415–466 Hz (440 Hz) | Reference pitch of A4. |
+| Low C Extension | Off / On (Off) | A C extension on the E string, as on many orchestral basses: the string continues past the nut over the scroll, and a machine with metal fingers stops it at C1–D#1 (MIDI 24–27). The fingers clack as they move (level: Hammer Noise). Notes there cannot slide or hammer, and nothing on the extension touches the fingerboard. |
 
 **Left hand**
 
@@ -221,7 +222,7 @@ Engineers usually record upright bass on two or more tracks, for example a mic a
 
 | Input | What it does |
 |---|---|
-| **E1 (28) … G4 (67)** | Notes. Notes started together become double stops on separate strings. |
+| **E1 (28) … G4 (67)** | Notes. Notes started together become double stops on separate strings. With **Low C Extension**, C1 (24) … D#1 (27) too, on the E string. |
 | **Overlapping notes** | Legato on one string: slide, hammer-on or pull-off (**Legato Style**). With Arco, a slur under one bow. |
 | **C0 (12)** Pizz · **C#0 (13)** Thumb · **D0 (14)** Slap · **D#0 (15)** Snap · **E0 (16)** Ghost · **G0 (19)** Arco · **A0 (21)** Spiccato · **A#0 (22)** Tremolo · **B0 (23)** Col legno | Keyswitches for the technique of the following notes. CC32 (nine equal bins, Pizz … Col legno, in this order) and program change 0–8 do the same. |
 | **F0 (17)** held | Scoop: notes started while it is held slide up into pitch. |

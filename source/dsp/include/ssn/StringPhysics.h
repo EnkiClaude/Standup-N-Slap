@@ -111,9 +111,14 @@ struct StringSetup
     {
         if (x < kFingerboardEnd)
             return -1.0f;
+        // On an extension (semitones < 0) the board ends at the nut; past it, over the scroll,
+        // there is nothing to hit.
+        const float end = std::fmin (length(), kScaleLength);
+        if (x > end + 1.0e-4f)
+            return -1.0f;
         const float gEnd = kActionMedium[(size_t) stringIndex] * actionScale;
         const float gFar = semitones < 0.5f ? kNutGap : 0.0f;
-        const float span = std::fmax (length() - kFingerboardEnd, 1.0e-4f);
+        const float span = std::fmax (end - kFingerboardEnd, 1.0e-4f);
         const float frac = std::fmin (std::fmax ((x - kFingerboardEnd) / span, 0.0f), 1.0f);
         return gEnd + (gFar - gEnd) * frac;
     }

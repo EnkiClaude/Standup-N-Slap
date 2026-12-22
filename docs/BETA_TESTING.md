@@ -34,6 +34,7 @@ Rate each item from 1 (unconvincing) to 5 (could fool a bassist), and say *what*
 
 **Arco** — preset *Arco Section* (or keyswitch G0)
 - [ ] Long bowed notes, slurs (overlap notes on one string) and bow changes (separate notes).
+- [ ] Low C Extension (Instrument page): play C1–D#1. Do the low notes and the machine's clack sound right?
 - [ ] Spiccato (A0), tremolo (A#0) and col legno (B0): do they sound like the real techniques?
 - [ ] Harmonics: hold G#0 and play E2, B2, E3 and G#3, plucked and bowed. Do they ring like real harmonics?
 - [ ] Swells with CC11 (expression). Does the attack speak naturally? Try Bow Pressure and Bow Position: does the tone change the way a real bow's does?

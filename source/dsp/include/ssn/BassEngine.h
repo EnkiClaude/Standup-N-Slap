@@ -130,6 +130,9 @@ struct EngineParams
     float rosinNoise      = 0.075f;   ///< relative fluctuation of the friction while sliding
     float tremoloRate     = 10.0f;   ///< bow changes per second (tremolo)
 
+    // Low-C extension (Phase 7): notes C1–D#1 play on the E string, stopped by the machine.
+    bool lowExtension     = false;
+
     // Harmonics (Phase 7)
     bool harmonics        = false;   ///< every note is played as a harmonic (as NoteOptions::harmonic)
 
@@ -346,6 +349,8 @@ private:
     std::array<Bow, kNumStrings> bows;
     float bowDir = -1.0f, bowExprTarget = 1.0f, bowExpr = 1.0f, bowForceCoef = 0.0f, bowLiftCoef = 0.0f;
     std::array<float, kNumStrings> muteSigma {};
+    /** Where the extension machine stops the E string (semitones, ≤ 0; 0 = its E gate). */
+    int gateStop = 0;
     /** Samples until the harmonic touch lifts (> 0), −1 while the note is held (bowed), 0 none. */
     std::array<int, kNumStrings> touchHold {};
     /** A hand rests on the string (hand slap, all notes off): no sympathetic ringing until the next pluck. */

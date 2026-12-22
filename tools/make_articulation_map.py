@@ -20,11 +20,12 @@ BLACK = {1, 3, 6, 8, 10}
 
 INK = "#2b211b"
 ZONES = [  # (first, last, colour, label)
-    (12, 16, "#e2a93b", "Technique keyswitches"),
-    (17, 18, "#c4733a", "Held: scoop / fall / harmonics"),
+    (12, 16, "#e2a93b", "Keyswitches"),
+    (17, 18, "#c4733a", "Held: scoop, fall, harmonics"),
     (19, 19, "#e2a93b", ""),  # Arco keyswitch (same colour as the technique keys)
     (20, 20, "#c4733a", ""),  # Harmonics, held
     (21, 23, "#e2a93b", ""),  # Spiccato, Tremolo, Col legno
+    (24, 27, "#b7cba9", "Low C extension"),
     (28, 67, "#7fa36b", "Playing range E1 – G4"),
     (84, 88, "#b4524a", "Hand slaps"),
 ]
@@ -88,7 +89,7 @@ def draw_keyboard(ax):
     ax.set_ylim(-1.2, 8.6)
     ax.axis("off")
     for k, (a, b, c, label) in enumerate([z for z in ZONES if z[3]]):
-        x = 1 + k * 13.5
+        x = 1 + k * 9.6
         ax.add_patch(Rectangle((x, -1.05), 0.9, 0.6, facecolor=c, edgecolor=INK, lw=0.5))
         ax.text(x + 1.2, -0.75, label, va="center", fontsize=8, color=INK)
 

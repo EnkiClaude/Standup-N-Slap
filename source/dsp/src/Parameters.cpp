@@ -90,6 +90,7 @@ namespace
         real ("rosinNoise", 7, "Rosin Noise", 0.0f, 1.0f, 0.25f, Unit::percent),
         real ("tremoloRate", 8, "Tremolo Rate", 4.0f, 20.0f, 10.0f, Unit::perSecond),
         toggle ("harmonics", 8, "Harmonics", false),
+        toggle ("lowExtension", 8, "Low C Extension", false),
         choice ("slapGroove", 5, "Slap Groove", 0, { "Off", "Single", "Double", "Triplet", "Swing" }, 5),
         choice ("grooveRate", 5, "Groove Rate", 1, { "1/2", "1/4", "1/8" }, 3),
         real ("grooveSwing", 5, "Groove Swing", 0.5f, 0.75f, 0.5f, Unit::percent),
@@ -228,6 +229,7 @@ void apply (const Values& v, EngineParams& p, PerformerParams& pp) noexcept
     p.rosinNoise     = 0.3f * at (rosinNoise);
     p.tremoloRate    = at (tremoloRate);
     p.harmonics      = at (harmonics) > 0.5f;
+    p.lowExtension   = at (lowExtension) > 0.5f;
 
     pp.groove        = (GrooveMode) index (at (slapGroove), (int) GrooveMode::count);
     static constexpr float kRates[] = { 2.0f, 1.0f, 0.5f };

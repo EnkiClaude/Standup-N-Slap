@@ -52,7 +52,7 @@ StandupNSlapEditor::StandupNSlapEditor (StandupNSlapProcessor& p)
     add (playSections, pages[0], "Bow", { "bowPositionM", "bowPressure", "bowAttack", "rosinNoise", "tremoloRate" });
 
     add (instrumentSections, pages[1], "Instrument", { "strings", "body", "action", "stoppedDamping", "releaseDecay",
-                                                       "sympathetic", "floorCoupling", "tuningA4" });
+                                                       "sympathetic", "floorCoupling", "tuningA4", "lowExtension" });
     add (instrumentSections, pages[1], "Left hand", { "legatoStyle", "glideTime", "scoopAmount", "scoopTime", "fallAmount",
                                                       "fallTime", "slideNoise", "hammerNoise", "releaseNoise", "harmonics" });
     add (instrumentSections, pages[1], "MIDI", { "stringAllocation", "stringByChannel", "bendRange", "mpe", "mpeBendRange" });
