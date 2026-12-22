@@ -232,7 +232,7 @@ TEST_CASE ("Parameter table: IDs, order, ranges", "[params]")
 TEST_CASE ("Factory presets: valid settings, distinct sounds, golden renders", "[presets][golden]")
 {
     const auto bank = presets::factory();
-    REQUIRE (bank.size() == 12);
+    REQUIRE (bank.size() == 13);
     std::set<std::string_view> names;
     for (const auto& p : bank)
     {

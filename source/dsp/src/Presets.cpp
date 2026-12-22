@@ -89,6 +89,13 @@ namespace
         { "eqLow", 1.0f }, { "eqHigh", -4.0f }, { "compression", 0.15f }, { "outputGain", 6.5f },
     };
 
+    constexpr Setting kThrownBow[] {
+        { "strings", 0 }, { "body", 0 }, { "technique", 6 }, { "ricochet", 4 },
+        { "bowPositionM", 0.11f }, { "bowPressure", 0.7f }, { "releaseDecay", 0.6f },
+        { "micPosition", 0.4f }, { "micDistance", 1.0f },
+        { "eqLow", 0.0f }, { "eqHigh", -2.0f }, { "compression", 0.2f }, { "outputGain", 6.0f },
+    };
+
     constexpr Setting kDeadGut[] {
         { "strings", 2 }, { "stringAge", 0.85f }, { "body", 2 }, { "technique", 2 },
         { "action", 1.2f }, { "pullHeight", 1.0f }, { "clickBrightness", 1.1f },
@@ -105,7 +112,7 @@ namespace
         { "eqMid", -1.5f }, { "eqMidFreq", 350.0f }, { "compression", 0.25f }, { "outputGain", 9.0f },
     };
 
-    constexpr std::array<Preset, 12> kFactory { {
+    constexpr std::array<Preset, 13> kFactory { {
         { "Memphis Slap '54", "Gut strings on a plywood bass, double slap groove: 1950s rockabilly.", Phrase::slap, kRockabilly },
         { "Psychobilly Steel", "Steel strings, high action, triplet slaps, slap pickup blended with a close mic.", Phrase::slap, kPsychobilly },
         { "Swing Slap Gut", "Carved bass with gut strings, swung grace slaps: 1930s swing.", Phrase::slap, kSwingSlap },
@@ -118,6 +125,7 @@ namespace
         { "Orchestral Low C", "Bowed synthetic strings with a low-C extension, bow towards the fingerboard, mic further back.", Phrase::lowArco, kLowC },
         { "Dead Gut Slap", "Old gut strings on a plywood bass: a dull, woody thump with single slaps.", Phrase::slap, kDeadGut },
         { "Five-String Walking", "Steel five-string on a carved bass: walking lines that go down to the low B.", Phrase::lowWalking, kFiveJazz },
+        { "Thrown Bow", "Ricochet: each spiccato stroke is thrown and bounces four times. Steel strings, carved bass.", Phrase::arco, kThrownBow },
     } };
 } // namespace
 

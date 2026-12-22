@@ -23,7 +23,7 @@ All notable changes are listed here. Versions follow [semantic versioning](https
 - Arco tremolo: faster reversals, full stroke speed and a little more pressure; about twice as much clean tone as before (42 % of the time instead of 24 %).
 - Fixed: hand slaps struck the low B string even when it was not fitted.
 - **Five Strings:** an optional fifth string tuned to B0, below the E. The usual strings keep their notes, MIDI channels and CC20 values; the B is string 5 (channel 5, CC20 = 5). Col legno is also on B-1 (11), the only col legno key with five strings, since B0 is then a note.
-- New presets: **Orchestral Low C** (bowed, with the extension), **Dead Gut Slap** (old gut strings) and **Five-String Walking**.
+- New presets: **Orchestral Low C** (bowed, with the extension), **Dead Gut Slap** (old gut strings), **Five-String Walking** and **Thrown Bow** (ricochet).
 - **Body knocks** on F6 (knuckle on the top), F#6 (palm thump) and G6 (fingertip on the ribs): a short force on the body model plus the contact noise; the open strings ring along and the piezo picks it up.
 - **Low C Extension** (Instrument page): the E string extends past the nut to C1, stopped by an extension machine whose fingers clack as they move. Notes C1–D#1 (MIDI 24–27) play only when it is on.
 - The CC32 technique bins are now nine (Pizz … Col legno).

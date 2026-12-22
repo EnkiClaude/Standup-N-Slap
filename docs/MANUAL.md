@@ -37,6 +37,7 @@ Notes in this manual use scientific pitch, where middle C = C4 = MIDI 60. Some D
 | 10 | Orchestral Low C | Bowed synthetic strings with the Low C Extension on (play down to C1), the bow a little towards the fingerboard for a darker tone, the mic further back. |
 | 11 | Dead Gut Slap | Old gut strings (String Age 85 %) on a plywood bass, single slaps: a dull, woody thump. |
 | 12 | Five-String Walking | Steel five-string on a carved bass, mic plus piezo: walking lines that can go down to the low B. |
+| 13 | Thrown Bow | Ricochet: each spiccato stroke is thrown and bounces four times. Steel strings, carved bass. |
 
 The presets are level-matched, so switching between them does not jump in volume. Presets are host programs: program change messages are *not* used for preset selection, because program change 0–5 selects the technique (see §4). Pick presets from the editor or from your host's program list.
 
