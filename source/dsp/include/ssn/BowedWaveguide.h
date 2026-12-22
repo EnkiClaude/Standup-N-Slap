@@ -40,14 +40,18 @@ public:
     float processSample() noexcept;
 
     bool isActive() const noexcept { return active; }
-    /** While the bow touches the string, a one-pole low-pass at this many harmonics of the
-        note rounds the Helmholtz corner, standing in for the hair's width and torsion (the
-        contact loss of ModalString). Measured over 99 notes, pressures and velocities
-        (docs/design/arco.md §5): about half settle into one slip per period with it, one in
-        six without; the Standard engine's frequency-law contact loss did worse here (it
-        raises the minimum bow force). The others settle into two or three slips per period:
-        in tune, but rougher. */
-    static constexpr float kRoundingHarmonics = 35.0f;
+    /** While the bow touches the string, a one-pole low-pass in each loop rounds the
+        Helmholtz corner, standing in for the hair's width and torsion (the contact loss of
+        ModalString): at kRoundingHarmonics × f0 on the bridge side, kNutRoundingHarmonics × f0
+        on the nut side. Over 99 notes, pressures and velocities (docs/design/arco.md §5),
+        97 settle into one slip per period (48 with the bridge side alone at 35 × f0, 16 with
+        none), and the spectrum falls off much as the Standard engine's bowed string does. */
+    static constexpr float kRoundingHarmonics = 10.0f;
+    static constexpr float kNutRoundingHarmonics = 6.0f;
+    /** The friction flattens the rounded loop by 3–15 cents (more at loud dynamics): while the
+        bow touches, the loop is tuned this much sharp (mean error then +0.3 cents, worst 7.6
+        over B0–G4 at velocities 0.3–1). */
+    static constexpr float kBowedSharpCents = 9.0f;
     bool isStuck() const noexcept { return friction.stuck; }
     float getFrequency() const noexcept { return frequency; }
 
@@ -63,6 +67,7 @@ private:
     double sampleRate = 48000.0;
     int bridgeDelay = 2, nutDelay = 2;
     bool contact = false, damped = false;
+    float nPole = 0.0f, nState = 0.0f;
     float releaseT60 = 0.1f;
     float frequency = 55.0f, impedance = 3.0f, brightness = 0.6f, beta = 0.1f, t60 = 3.0f;
     float lossGain = 0.99f, lpPole = 0.3f, lpState = 0.0f, rPole = 0.0f, rState = 0.0f;

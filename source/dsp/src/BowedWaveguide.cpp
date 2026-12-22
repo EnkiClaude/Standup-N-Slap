@@ -30,7 +30,7 @@ void BowedWaveguide::reset() noexcept
     std::fill (bridgeLine.begin(), bridgeLine.end(), 0.0f);
     std::fill (nutLine.begin(), nutLine.end(), 0.0f);
     writeIndex = 0;
-    lpState = rState = apX1 = apY1 = envelope = 0.0f;
+    lpState = rState = apX1 = apY1 = envelope = nState = 0.0f;
     bowForce = bowVel = 0.0f;
     friction.reset();
     active = false;
@@ -57,20 +57,23 @@ void BowedWaveguide::updateLoop (float t60s) noexcept
     // Bridge loss filter, as the plucked Eco string: H(z) = (1 − p) / (1 − p z⁻¹).
     lpPole = (float) (0.02 + (1.0 - brightness) * 0.55);
     const double p = lpPole;
-    // Corner rounding (cascaded with the loss filter) while the bow touches.
+    // Corner rounding while the bow touches: cascaded with the loss filter on the bridge side,
+    // after the allpass on the nut side.
     const double fc = std::min ((double) kRoundingHarmonics * frequency, 0.4 * sampleRate);
     rPole = contact ? (float) std::exp (-2.0 * kPi * fc / sampleRate) : 0.0f;
     const double r = rPole;
     auto phase = [w] (double pole) { return std::atan2 (pole * std::sin (w), 1.0 - pole * std::cos (w)) / w; };
     auto mag = [w] (double pole) { return (1.0 - pole) / std::sqrt (1.0 - 2.0 * pole * std::cos (w) + pole * pole); };
     const double lpPhaseDelay = phase (p) + phase (r);
-    const double lpMag = mag (p) * mag (r);
+    const double fn = std::min ((double) kNutRoundingHarmonics * frequency, 0.4 * sampleRate);
+    nPole = contact ? (float) std::exp (-2.0 * kPi * fn / sampleRate) : 0.0f;
+    const double lpMag = mag (p) * mag (r) * mag (nPole);
 
     // One period = both round trips. The bridge side takes β of it, the nut side the rest
     // with the allpass covering the fraction (0.5 … 1.5 samples).
-    const double total = sampleRate / frequency;
+    const double total = sampleRate / (frequency * (contact ? std::exp2 (kBowedSharpCents / 1200.0) : 1.0));
     bridgeDelay = std::clamp ((int) std::lround (beta * total - lpPhaseDelay), 1, (int) mask - 2);
-    const double rest = total - bridgeDelay - lpPhaseDelay;
+    const double rest = total - bridgeDelay - lpPhaseDelay - phase (nPole);
     nutDelay = std::clamp ((int) std::floor (rest - 0.5), 1, (int) mask - 2);
     const double d = rest - nutDelay;
     apCoef = (float) std::clamp ((1.0 - d) / (1.0 + d), -0.999, 0.999);
@@ -117,7 +120,8 @@ float BowedWaveguide::processSample() noexcept
     const float ap = apCoef * fromNut + apX1 - apCoef * apY1;
     apX1 = fromNut;
     apY1 = ap;
-    const float inNut = -ap;
+    nState = (1.0f - nPole) * ap + nPole * nState;
+    const float inNut = -nState;
 
     float force = 0.0f;
     if (bowForce > 0.0f)

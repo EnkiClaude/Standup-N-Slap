@@ -396,9 +396,8 @@ TEST_CASE ("Spiccato, tremolo and col legno", "[arco]")
 
 TEST_CASE ("Eco engine: the waveguide bowed string", "[arco][eco]")
 {
-    // Helmholtz motion where it settles (the open A, and A2 / D3 at mf: regression guards;
-    // about half of all notes do, the rest settle into two or three slips per period,
-    // docs/design/arco.md §5). Every note sticks for most of the period.
+    // Helmholtz motion: one slip per period on every string (97 of 99 notes, pressures and
+    // velocities settle, docs/design/arco.md §5), sticking for most of the period.
     for (int note : { 28, 33, 40, 45, 50, 62 })
     {
         CAPTURE (note);
@@ -426,12 +425,8 @@ TEST_CASE ("Eco engine: the waveguide bowed string", "[arco][eco]")
             prev = st;
         }
         const double perPeriod = slips / (n * midiToHz (note, 440.0) / kFs);
-        if (note == 33 || note == 40 || note == 50)
-        {
-            CHECK (perPeriod > 0.9);
-            CHECK (perPeriod < 1.15);
-        }
-        CHECK (perPeriod < 4.0);
+        CHECK (perPeriod > 0.9);
+        CHECK (perPeriod < 1.1);
         CHECK ((double) stuck / n > 0.6);
     }
 

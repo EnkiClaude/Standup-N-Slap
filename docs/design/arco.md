@@ -125,7 +125,19 @@ The default is 0.7, near the geometric centre of the window. The measured upper 
 
 `BowedWaveguide` is the classic digital-waveguide bowed string (McIntyre, Schumacher & Woodhouse 1983; Smith 1986), with the same `BowFriction` solver and the same bow driver (`BassEngine::updateBow`: speed, Schelleng force, strokes, spiccato and tremolo).
 
-- **Loops:** bow → bridge → bow (bridge loss filter, as the plucked Eco string's, plus a corner-rounding pole while the bow touches) and bow → nut → bow (first-order allpass for the fraction of a sample), both inverting. With no bow force the string's velocity at the bow is the sum of the two incoming waves; the friction force adds F/(2Z) to both outgoing waves (Y = 1/(2Z)). The output is the bridge force, 2Z × the wave at the bridge, scaled by `kEcoBowGain` to sit within ±6 dB of the Eco pluck.
-- **Corner rounding:** without it, one note in six settled into one slip per period (99 cases: 11 notes E1–D4, pressures 0.5/0.7/1.0, velocities 0.3/0.6/0.9). A one-pole at 35 harmonics of the note gives about half; 12–70 harmonics give 20–33 %, without a trend (the regime reached depends on the attack). The Standard engine's contact loss law (fitted at 10 harmonics) gave 10–15 %: it raises the minimum bow force. Higher pressures made things worse, lower (×0.6) slightly better (54 / 99).
-- **Result:** every note is in tune (within 1.5 cents); the others settle into two or three slips per period, which sounds rougher and more "surface"-like. Good enough for a low-CPU fallback, not for exposed bowed parts.
+- **Loops:** bow → bridge → bow (bridge loss filter, as the plucked Eco string's, plus a corner-rounding pole while the bow touches) and bow → nut → bow (first-order allpass for the fraction of a sample, plus its own corner-rounding pole while the bow touches), both inverting. With no bow force the string's velocity at the bow is the sum of the two incoming waves; the friction force adds F/(2Z) to both outgoing waves (Y = 1/(2Z)). The output is the bridge force, 2Z × the wave at the bridge, scaled by `kEcoBowGain` to sit within ±6 dB of the Eco pluck.
+- **Corner rounding:** measured over 99 cases (11 notes E1–D4, pressures 0.5/0.7/1.0, velocities 0.3/0.6/0.9), counting the notes that settle into one slip per period:
+
+| Rounding (one-pole corner, × f0) | Clean |
+|---|---|
+| none | 16 / 99 |
+| bridge side 35 (first version) | 48 / 99 |
+| bridge side, Standard engine's contact-loss law | 10–15 / 99 |
+| both sides 35 / 35, 20 / 20, 12 / 12 | 68, 70, 78 / 99 |
+| 35 / 12, 20 / 8, 12 / 8 | 76, 87, 95 / 99 |
+| **10 / 6 (now)** | **97 / 99** |
+
+  Rounding on the nut side as well was the missing piece: the corner passes the bow from both directions. The heavier rounding also brings the spectrum close to the Standard engine's bowed string (6th harmonic −35 dB re the fundamental against −36; 12th −42 against −49), where the first version was much brighter (−15, −24).
+- **Pitch:** the friction flattens the rounded loop by 3–15 cents (more at loud dynamics), so while the bow touches, the loop is tuned 9 cents sharp: the mean error over B0–G4 at velocities 0.3, 0.6 and 1 is then +0.3 cents, the worst 7.6. The first version was within 1.5 cents where it settled, but its double-slipping notes read up to an octave off.
+- **Result:** close to the Standard engine for sustained notes. Attacks are less varied, and the bow-noise character is simpler.
 - **Not in Eco:** harmonics, col legno (plucked), pitch bends and vibrato, the low-C extension's clack.

@@ -660,5 +660,4 @@ Phases 1–6 and most of Phase 7 are done (see the run notes in `docs/design/run
 1. Owner tasks: merge the branch to `main`, tag v0.9.x, publish the beta (the release workflow builds the installers from a tag). Check the AU with `auval` and the CLAP in Bitwig and Reaper on a Mac.
 2. Listening feedback from beta testers on arco, harmonics and the body knocks (BETA_TESTING.md).
 3. Five-string: listening checks on the low B (tension and inharmonicity are estimates).
-4. Eco bowing: a cleaner Helmholtz regime on the notes that double-slip (a bow-width model, or friction on a few waveguide taps).
-5. AAX (needs the AAX SDK and a PACE signing account: owner decision).
+4. AAX (needs the AAX SDK and a PACE signing account: owner decision).
