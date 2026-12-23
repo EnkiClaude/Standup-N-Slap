@@ -63,7 +63,9 @@ namespace
 juce::Image wood (int width, int height, juce::Colour light, juce::Colour dark, float linesPerPixel, bool vertical,
                   juce::uint32 seed, float waviness)
 {
-    juce::Image img (juce::Image::RGB, width, height, false);
+    // A software image: its RGB format really is 3 bytes a pixel (the native macOS and Direct2D
+    // images store RGB as ARGB, and PixelRGB writes would leave their alpha unset).
+    juce::Image img (juce::Image::RGB, width, height, false, juce::SoftwareImageType());
     const Noise n (seed), fibre (seed * 7919u + 13u);
     juce::Image::BitmapData data (img, juce::Image::BitmapData::writeOnly);
     for (int y = 0; y < height; ++y)
@@ -85,7 +87,9 @@ juce::Image wood (int width, int height, juce::Colour light, juce::Colour dark, 
 
 juce::Image brushedMetal (int width, int height, juce::Colour base, juce::uint32 seed)
 {
-    juce::Image img (juce::Image::RGB, width, height, false);
+    // A software image: its RGB format really is 3 bytes a pixel (the native macOS and Direct2D
+    // images store RGB as ARGB, and PixelRGB writes would leave their alpha unset).
+    juce::Image img (juce::Image::RGB, width, height, false, juce::SoftwareImageType());
     const Noise n (seed);
     juce::Image::BitmapData data (img, juce::Image::BitmapData::writeOnly);
     for (int y = 0; y < height; ++y)
@@ -104,7 +108,9 @@ juce::Image brushedMetal (int width, int height, juce::Colour base, juce::uint32
 
 juce::Image leather (int width, int height, juce::Colour base, juce::uint32 seed)
 {
-    juce::Image img (juce::Image::RGB, width, height, false);
+    // A software image: its RGB format really is 3 bytes a pixel (the native macOS and Direct2D
+    // images store RGB as ARGB, and PixelRGB writes would leave their alpha unset).
+    juce::Image img (juce::Image::RGB, width, height, false, juce::SoftwareImageType());
     const Noise n (seed);
     juce::Image::BitmapData data (img, juce::Image::BitmapData::writeOnly);
     for (int y = 0; y < height; ++y)

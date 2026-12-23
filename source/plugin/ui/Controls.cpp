@@ -80,6 +80,15 @@ ParamControl::ParamControl (juce::AudioProcessorValueTreeState& state, const juc
             break;
         }
     }
+    // The tooltip (the full parameter name) on the control itself too: the tooltip window
+    // asks the component under the mouse, which is usually the knob, menu or switch.
+    const auto tip = param->getName (80);
+    if (knob != nullptr)
+        knob->setTooltip (tip);
+    if (menu != nullptr)
+        menu->setTooltip (tip);
+    if (toggle != nullptr)
+        toggle->setTooltip (tip);
     param->addListener (this);
     handleAsyncUpdate();
 }
