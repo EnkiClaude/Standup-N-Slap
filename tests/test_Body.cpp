@@ -375,3 +375,19 @@ TEST_CASE ("Pickup levels glide when changed during a note", "[body][pickups]")
     INFO ("largest step before " << before << ", just after the change " << at);
     CHECK (at < 1.5f * before);
 }
+
+TEST_CASE ("A low pickup level turned up still fades in", "[body][pickups]")
+{
+    ssn::Pickups pk;
+    pk.prepare (192000.0);
+    ssn::PickupLevels l;
+    l.piezo = 0.0f;
+    pk.setLevels (l);
+    pk.snapLevels();
+    l.piezo = 0.003f; // about −50 dB
+    pk.setLevels (l);
+    ssn::PickupInputs in;
+    for (int i = 0; i < 19200; ++i)
+        pk.processStems (in);
+    CHECK (std::abs (pk.mixLevels().piezo - 0.003f) < 3.0e-5f);
+}

@@ -1015,9 +1015,9 @@ void BassEngine::render (float* out, int numSamples, const StemOutputs& stemOut)
                 bowed += ecoBowed[s].processSample();
             }
             sum = sum * 0.5f + bowed * kEcoBowGain + kEcoBurstGain * bursts.process();
-            out[i] = Preamp::ceiling (preamp.process (sum) * g);
+            out[i] = limitOutput (preamp.process (sum) * g);
             if (stemOut.mic != nullptr)
-                stemOut.mic[i] = Preamp::ceiling (sum * g);
+                stemOut.mic[i] = limitOutput (sum * g);
             for (float* p : { stemOut.piezo, stemOut.magnetic, stemOut.fingerboard })
                 if (p != nullptr)
                     p[i] = 0.0f;
@@ -1121,17 +1121,17 @@ void BassEngine::render (float* out, int numSamples, const StemOutputs& stemOut)
         const auto& lv = pickups.mixLevels();
         const float mix = lv.mic * stems.mic + lv.piezo * stems.piezo + lv.magnetic * stems.magnetic
                           + lv.fingerboard * stems.fingerboard;
-        out[i] = Preamp::ceiling (preamp.process (mix) * g);
+        out[i] = limitOutput (preamp.process (mix) * g);
         if (stemOut.any())
         {
             if (stemOut.mic != nullptr)
-                stemOut.mic[i] = Preamp::ceiling (stems.mic * g);
+                stemOut.mic[i] = limitOutput (stems.mic * g);
             if (stemOut.piezo != nullptr)
-                stemOut.piezo[i] = Preamp::ceiling (stems.piezo * g);
+                stemOut.piezo[i] = limitOutput (stems.piezo * g);
             if (stemOut.magnetic != nullptr)
-                stemOut.magnetic[i] = Preamp::ceiling (stems.magnetic * gMag);
+                stemOut.magnetic[i] = limitOutput (stems.magnetic * gMag);
             if (stemOut.fingerboard != nullptr)
-                stemOut.fingerboard[i] = Preamp::ceiling (stems.fingerboard * g);
+                stemOut.fingerboard[i] = limitOutput (stems.fingerboard * g);
         }
     }
 }

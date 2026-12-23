@@ -127,9 +127,13 @@ public:
         cur.fingerboard += levelCoef * (lv.fingerboard - cur.fingerboard);
         cur.piezoType = lv.piezoType;
         constexpr float kSilent = 1.0e-5f;
-        for (float* v : { &cur.piezo, &cur.magnetic, &cur.fingerboard })
-            if (*v < kSilent)
-                *v = 0.0f; // faded out: the chain can stop
+        // Faded out: the chain can stop (only when fading out: a low level must still rise).
+        if (lv.piezo <= 0.0f && cur.piezo < kSilent)
+            cur.piezo = 0.0f;
+        if (lv.magnetic <= 0.0f && cur.magnetic < kSilent)
+            cur.magnetic = 0.0f;
+        if (lv.fingerboard <= 0.0f && cur.fingerboard < kSilent)
+            cur.fingerboard = 0.0f;
         // A chain that was idle (level 0, stem not wanted, or another piezo type) starts again
         // from rest, not from the state it had when it stopped, which may be from a loud note.
         const bool onPiezo = lv.piezo > 0.0f || cur.piezo > 0.0f || want.piezo,

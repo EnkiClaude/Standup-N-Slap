@@ -244,6 +244,7 @@ void StandupNSlapProcessor::updateEngineParams() noexcept
     ssn::EngineParams p;
     ssn::PerformerParams pp;
     ssn::params::apply (values, p, pp);
+    p.softCeiling = false; // applied once, after the Output gain (processBlock)
     performer.setParams (p, pp);
 }
 

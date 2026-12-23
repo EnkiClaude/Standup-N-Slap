@@ -171,6 +171,7 @@ struct EngineParams
 
     float a4Hz       = 440.0f;
     float outputGain = 1.0f; ///< linear
+    bool softCeiling = true; ///< the soft ceiling at the output; off when the host applies its own after its gain
 };
 
 /** Optional per-pickup outputs (separate outputs). Each non-null buffer receives that
@@ -431,6 +432,7 @@ private:
         bool airborne() const noexcept { return bouncesLeft > 0 && bounceIn > 0; }
     };
     void cancelBounces (Bow& b) noexcept;
+    float limitOutput (float x) const noexcept { return params.softCeiling ? Preamp::ceiling (x) : x; }
     float stringImpedance (size_t s) const noexcept;
     /** A slur keeps the stroke going: only into the same bowing (arco to arco, tremolo to
         tremolo), and not out of a spiccato or ricochet stroke. */
