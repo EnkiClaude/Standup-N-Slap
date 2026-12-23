@@ -120,6 +120,15 @@ void BassEngine::setParams (const EngineParams& p) noexcept
     auto levels = params.pickups;
     levels.magnetic *= kMagneticSensitivity[(size_t) params.material];
     pickups.setLevels (levels);
+    // Levels glide while something sounds (no zipper noise); on a silent bass they apply at once.
+    bool sounding = false;
+    for (size_t s = 0; s < hybrid.size(); ++s)
+        sounding = sounding || hybrid[s].isActive() || eco[s].isActive() || ecoBowed[s].isActive();
+    if (! sounding)
+    {
+        pickups.snapLevels();
+        body.snapLevels();
+    }
     preamp.setSettings (params.preamp);
     if (stringChanged || modeChanged || ! sympatheticConfigured)
     {
@@ -1109,7 +1118,7 @@ void BassEngine::render (float* out, int numSamples, const StemOutputs& stemOut)
         in.stringVelocity = velocity;
         in.clack = slap;
         const auto stems = pickups.processStems (in);
-        const auto& lv = pickups.levels();
+        const auto& lv = pickups.mixLevels();
         const float mix = lv.mic * stems.mic + lv.piezo * stems.piezo + lv.magnetic * stems.magnetic
                           + lv.fingerboard * stems.fingerboard;
         out[i] = Preamp::ceiling (preamp.process (mix) * g);

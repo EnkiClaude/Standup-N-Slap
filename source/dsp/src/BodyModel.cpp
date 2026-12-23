@@ -9,6 +9,7 @@ namespace ssn
 void BodyModel::prepare (double fs) noexcept
 {
     sampleRate = fs;
+    neckCoef = 1.0f - std::exp (-1.0f / (0.01f * (float) fs));
     const double fMax = 0.45 * fs;
     designModes();
     Biquad q;
@@ -80,6 +81,7 @@ void BodyModel::reset() noexcept
 {
     modes.reset();
     neckModes.reset();
+    neckCur = neckLevel;
     for (auto* b : { &hp1, &hp2, &floorShelf, &neckHp1, &neckHp2 })
         b->reset();
 }
@@ -91,7 +93,8 @@ BodyModel::Output BodyModel::process (float drive, float contact) noexcept
 
     const float c = neckHp2.process (neckHp1.process (contact));
     const float neck = neckModes.process (c);
-    return { y, kNeckGain * neckLevel * neck };
+    neckCur += neckCoef * (neckLevel - neckCur); // glides (automation without zipper noise)
+    return { y, kNeckGain * neckCur * neck };
 }
 
 void BodyModel::primeDelta (float delta) noexcept

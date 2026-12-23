@@ -33,6 +33,7 @@ public:
     void primeDelta (float delta) noexcept;
 
     void setNeckLevel (float linear) noexcept { neckLevel = linear; }
+    void snapLevels() noexcept { neckCur = neckLevel; } ///< no glide (nothing is sounding)
     /** Floor coupling through the end pin: a low shelf at 120 Hz, dB (0 = as fitted). */
     void setFloorDb (float db) noexcept;
 
@@ -101,6 +102,6 @@ private:
     void designModes() noexcept;
 
     double sampleRate = 48000.0;
-    float neckLevel = 1.0f, floorDb = 0.0f, construction = 0.0f;
+    float neckLevel = 1.0f, neckCur = 1.0f, neckCoef = 1.0f, floorDb = 0.0f, construction = 0.0f;
 };
 } // namespace ssn

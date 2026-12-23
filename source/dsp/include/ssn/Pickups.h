@@ -82,6 +82,7 @@ public:
         fbNeckHp.design (Biquad::Type::highPass, fs, 70.0, 0.7071);
         fbNeckPeak.design (Biquad::Type::peak, fs, 1000.0, 1.0, 6.0);
         fbNeckLp.design (Biquad::Type::lowPass, fs, lim (3000.0), 0.7071);
+        levelCoef = 1.0f - std::exp (-1.0f / (kLevelSmoothing * (float) fs));
         reset();
     }
 
@@ -93,10 +94,17 @@ public:
         for (auto* b : { &magHp, &magRes, &fbContactHp, &fbVoice, &fbNeckHp, &fbNeckPeak, &fbNeckLp })
             b->reset();
         ranPiezo = ranMag = ranFb = false;
+        cur = lv;
     }
 
+    /** The levels glide to new values over about kLevelSmoothing (no zipper noise when
+        automated); the piezo type switches at once. */
     void setLevels (const PickupLevels& l) noexcept { lv = l; }
     const PickupLevels& levels() const noexcept { return lv; }
+    /** The smoothed levels the mix uses on this sample (advanced by processStems). */
+    const PickupLevels& mixLevels() const noexcept { return cur; }
+    void snapLevels() noexcept { cur = lv; } ///< no glide (nothing is sounding)
+    static constexpr float kLevelSmoothing = 0.01f; ///< s
 
     /** A quasi-static step in the bridge force (see BodyModel::primeDelta): the high-passes
         at the head of each bridge-force chain absorb it so it does not thump. */
@@ -113,10 +121,20 @@ public:
     Stems processStems (const PickupInputs& in) noexcept
     {
         Stems s { in.mic, 0.0f, 0.0f, 0.0f };
+        cur.mic += levelCoef * (lv.mic - cur.mic);
+        cur.piezo += levelCoef * (lv.piezo - cur.piezo);
+        cur.magnetic += levelCoef * (lv.magnetic - cur.magnetic);
+        cur.fingerboard += levelCoef * (lv.fingerboard - cur.fingerboard);
+        cur.piezoType = lv.piezoType;
+        constexpr float kSilent = 1.0e-5f;
+        for (float* v : { &cur.piezo, &cur.magnetic, &cur.fingerboard })
+            if (*v < kSilent)
+                *v = 0.0f; // faded out: the chain can stop
         // A chain that was idle (level 0, stem not wanted, or another piezo type) starts again
         // from rest, not from the state it had when it stopped, which may be from a loud note.
-        const bool onPiezo = lv.piezo > 0.0f || want.piezo, onMag = lv.magnetic > 0.0f || want.magnetic,
-                   onFb = lv.fingerboard > 0.0f || want.fingerboard;
+        const bool onPiezo = lv.piezo > 0.0f || cur.piezo > 0.0f || want.piezo,
+                   onMag = lv.magnetic > 0.0f || cur.magnetic > 0.0f || want.magnetic,
+                   onFb = lv.fingerboard > 0.0f || cur.fingerboard > 0.0f || want.fingerboard;
         if (onPiezo && (! ranPiezo || lv.piezoType != ranType))
             resetChain (lv.piezoType == PiezoType::bridgeWing ? wing : lv.piezoType == PiezoType::adjuster ? adj : foot);
         if (onMag && ! ranMag)
@@ -141,8 +159,8 @@ public:
     float process (const PickupInputs& in) noexcept
     {
         const auto s = processStems (in);
-        return lv.mic * s.mic + lv.piezo * s.piezo + lv.magnetic * s.magnetic
-               + lv.fingerboard * s.fingerboard;
+        return cur.mic * s.mic + cur.piezo * s.piezo + cur.magnetic * s.magnetic
+               + cur.fingerboard * s.fingerboard;
     }
 
     /** Which stems are needed whatever their level (for separate outputs). */
@@ -164,6 +182,8 @@ private:
         for (auto* b : { &v.hp, &v.eq1, &v.eq2, &v.lp })
             b->reset();
     }
+    PickupLevels cur;          ///< smoothed levels
+    float levelCoef = 1.0f;
     bool ranPiezo = false, ranMag = false, ranFb = false; ///< which chains ran on the last sample
     PiezoType ranType = PiezoType::bridgeFoot;
 

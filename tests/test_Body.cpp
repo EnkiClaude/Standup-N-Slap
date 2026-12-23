@@ -351,3 +351,27 @@ TEST_CASE ("Sympathetic strings: switched off and on again, an old tail does not
         after = std::max (after, (double) std::abs (sym.process (0.0f)));
     CHECK (after < 1.0e-6 * ringing);
 }
+
+TEST_CASE ("Pickup levels glide when changed during a note", "[body][pickups]")
+{
+    ssn::BassEngine e;
+    e.prepare (48000.0);
+    ssn::EngineParams p;
+    p.pickups.mic = 0.2f;
+    p.pickups.piezo = 0.0f;
+    e.setParams (p);
+    e.noteOn (33, 0.8f);
+    std::vector<float> a (24000), b (480);
+    e.render (a.data(), (int) a.size());
+    p.pickups.piezo = 2.0f; // a big jump, as an automation step or a switch-on
+    e.setParams (p);
+    e.render (b.data(), (int) b.size());
+    float before = 0.0f, at = 0.0f;
+    for (size_t i = a.size() - 480; i < a.size(); ++i)
+        before = std::max (before, std::abs (a[i] - a[i - 1]));
+    at = std::abs (b[0] - a.back());
+    for (size_t i = 1; i < 32; ++i)
+        at = std::max (at, std::abs (b[i] - b[i - 1]));
+    INFO ("largest step before " << before << ", just after the change " << at);
+    CHECK (at < 1.5f * before);
+}

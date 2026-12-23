@@ -392,11 +392,12 @@ void StandupNSlapProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     // Output applies to the main mix and to every separate output alike.
     for (int i = 0; i < numSamples; ++i)
     {
+        // The soft ceiling after the gain, so a boost cannot go over full scale.
         const float g = outputGain.getNextValue();
-        mono[i] *= g;
+        mono[i] = ssn::Preamp::ceiling (mono[i] * g);
         for (int b = 0; b < kNumStemBuses; ++b)
             if (stemOn[(size_t) b])
-                stems[(size_t) b][i] *= g;
+                stems[(size_t) b][i] = ssn::Preamp::ceiling (stems[(size_t) b][i] * g);
     }
 
     auto main = getBusBuffer (buffer, false, 0);
