@@ -58,7 +58,15 @@ public:
 
     float process (float x) noexcept
     {
-        x = high.process (mid.process (low.process (x))); // a flat band is an identity
+        // Every band runs so its state stays current, but a flat one passes its input on
+        // unchanged (a flat biquad is not bit-exact on every platform).
+        auto band = [] (Biquad& f, float in, float db) {
+            const float y = f.process (in);
+            return std::abs (db) > kFlatDb ? y : in;
+        };
+        x = band (low, x, set.lowDb);
+        x = band (mid, x, set.midDb);
+        x = band (high, x, set.highDb);
         const float p = x * x;
         env = p > env ? aAtt * env + (1.0f - aAtt) * p : aRel * env + (1.0f - aRel) * p;
         // The amount glides (10 ms), so automating it neither clicks nor zips.
@@ -95,6 +103,7 @@ public:
     static constexpr float kThresholdDb = -24.0f; ///< RMS (dBFS) where levelling starts
     static constexpr float kMakeupPerAmount = 6.0f; ///< dB of make-up gain at compression = 1
     static constexpr float kKnee = 0.8f;           ///< −1.9 dBFS
+    static constexpr float kFlatDb = 0.01f;        ///< EQ bands within this pass their input on
 
 private:
     void designEq() noexcept
