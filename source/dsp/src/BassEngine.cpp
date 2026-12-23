@@ -71,6 +71,7 @@ void BassEngine::reset() noexcept
     strokeStartedAt = -1;
     strokeStrings = 0;
     gateStop = 0;
+    sympatheticConfigured = false; // the E string's bank was tuned to the machine's old stop
     for (auto& s : hybrid)
         s.setTouch (0.5f, kTouchWidth, 0.0f);
     bowDir = -1.0f;
