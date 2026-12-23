@@ -25,8 +25,10 @@ Work on `claude/modest-darwin-bapp91` while the owner was away. Nothing merged t
 | a2b03c1 | **Arco sustain:** the bow lightens to 80 % of the attack pressure once it is up to speed, so stopped bowed notes no longer sit flat (Standard engine). |
 | 4c1752b | **Editor:** the bass picture and technique label follow keyswitched techniques. |
 | fa9fbc0 … f01e619 | **Code review of the whole code base**, area by area, with a regression test for each bug where one could be written: overlapping techniques, slides and falls; MIDI timing with the humaniser and MPE; string-model retuning; bypassed filters resuming from stale state (sympathetic, preamp, pickups); a body mode folded to Nyquist at low sample rates; Eco clicks on a Brightness change; presets not saved with the session; typed values read in the wrong unit. Then a review of the fixes themselves (two follow-ups). |
+| 4246e89 | **Arco:** the bow lightens only once Helmholtz motion has formed (easing during a rough attack kept some loud low notes from catching for a second). |
+| … HEAD | **Second, deeper review** of the engine, the MIDI performer and the string models, each followed by a review of its own fixes: bowed double stops share one bow direction; slaps no longer mute a note plucked just after them; harmonics (legato after one, the end of a bowed one, their attack speed); MPE bends on legato notes and Reset All Controllers; humanised notes keep their articulation; groove accents in any time signature; a smooth modal-to-grid hand-off; a joint touch-and-board update in the string grid. |
 
-Every commit passed the full suite (83 cases at the end), a parameter soak (100–150 random sets, 0 failures) and pluginval at strictness 10 before it was pushed.
+Every commit passed the full suite (88 cases at the end), a parameter soak (100–150 random sets, 0 failures) and pluginval at strictness 10 before it was pushed.
 
 ## Things to know
 
@@ -39,5 +41,8 @@ Every commit passed the full suite (83 cases at the end), a parameter soak (100�
 - **The benchmark is noisy on this container** (±25 % between runs). Nothing pointed to a regression.
 
 ## Not done
+
+- **Eco bowed string:** its 10 ms contact ramp still moves the integer delay taps in one-sample steps (found in review). A clean fix needs interpolated delay reads, which would change the Eco string's tuning and tone, so it waits for a listening check.
+
 
 AAX (needs the SDK and a signing account), col legno tratto, torsional modes, and listening checks with beta testers. See PLAN §11.
