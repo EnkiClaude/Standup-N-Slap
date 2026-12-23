@@ -27,15 +27,18 @@ Work on `claude/modest-darwin-bapp91` while the owner was away. Nothing merged t
 | fa9fbc0 … f01e619 | **Code review of the whole code base**, area by area, with a regression test for each bug where one could be written: overlapping techniques, slides and falls; MIDI timing with the humaniser and MPE; string-model retuning; bypassed filters resuming from stale state (sympathetic, preamp, pickups); a body mode folded to Nyquist at low sample rates; Eco clicks on a Brightness change; presets not saved with the session; typed values read in the wrong unit. Then a review of the fixes themselves (two follow-ups). |
 | 4246e89 | **Arco:** the bow lightens only once Helmholtz motion has formed (easing during a rough attack kept some loud low notes from catching for a second). |
 | … HEAD | **Second, deeper review** of the engine, the MIDI performer and the string models, each followed by a review of its own fixes: bowed double stops share one bow direction; slaps no longer mute a note plucked just after them; harmonics (legato after one, the end of a bowed one, their attack speed); MPE bends on legato notes and Reset All Controllers; humanised notes keep their articulation; groove accents in any time signature; a smooth modal-to-grid hand-off; a joint touch-and-board update in the string grid. |
+| … 5a6ec97 | **Third pass** over the body, pickups, plugin, editor and small DSP parts: pickup, click and compression levels glide (no zipper noise); one soft ceiling, after the Output gain; editor textures built as software images (they would have drawn without proper alpha on macOS and Windows); tooltips over the controls; the sympathetic E follows the Low C machine; slapped harmonics strike at an antinode. 5a6ec97 also fixes a macOS-only CI failure from an earlier preamp change (a flat EQ band was not bit-exact there). |
 
-Every commit passed the full suite (88 cases at the end), a parameter soak (100–150 random sets, 0 failures) and pluginval at strictness 10 before it was pushed.
+Every commit passed the full suite (91 cases at the end), a parameter soak (100–150 random sets, 0 failures) and pluginval at strictness 10 before it was pushed.
 
 ## Things to know
 
-- **CI:** 544a0fa and 2694d44 show failure or cancelled because no macOS runner picked them up (GitHub capacity), not because of the code. 5893dc0 failed on Windows only because of the test-name encoding, fixed in b1b85ce, which passed on all three platforms.
+- **CI:** 5a6ec97 passed on Linux, macOS and Windows. Two earlier runs this session (ca3936d, a153cdf) failed on macOS only, from the preamp issue fixed in 5a6ec97.
+- **Earlier CI:** 544a0fa and 2694d44 show failure or cancelled because no macOS runner picked them up (GitHub capacity), not because of the code. 5893dc0 failed on Windows only because of the test-name encoding, fixed in b1b85ce, which passed on all three platforms.
 - **Eco bowing** is now close to Standard for sustained notes (`arco.md` §5); its attacks are simpler and loud notes can sit a few cents off.
 - **Low-string arco attacks** in the Standard engine settle faster now (mean 0.14 s), but a few loud attacks on the open E and A still take up to about 0.9 s. Tremolo is cleaner but still rougher than sustained bowing on E and A.
 - **CI on this branch:** quick successive pushes cancel the previous run (concurrency), and the macOS job often waits a long time for a runner. Linux and Windows have passed whenever a run completed.
+- **Check on a Mac:** the editor textures (leather, brushed metal, wood) now use software images. Linux snapshots look the same as before, but nobody has looked at them on macOS or Windows yet.
 - **Estimates to check by ear:** the low B's tension and inharmonicity, the ricochet timing, String Age amounts (all marked [est] in the code).
 - **Open strings bowed loudly go sharp** (E: +18/+36/+60 cents at bow velocity 0.3/0.6/0.9), from tension modulation. This is physical but stronger than on many real basses: worth a listen.
 - **The benchmark is noisy on this container** (±25 % between runs). Nothing pointed to a regression.
