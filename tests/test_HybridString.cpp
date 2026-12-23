@@ -62,6 +62,62 @@ TEST_CASE ("Hybrid string: grid-to-modal hand-off is inaudible", "[hybrid][lod]"
     CHECK (errDb < -45.0);
 }
 
+TEST_CASE ("Hybrid string: modal-to-grid hand-off carries on without a jump", "[hybrid][lod]")
+{
+    // A ringing modal string goes back to the grid (a palm force or a re-pluck does this):
+    // the output must carry on as if it had stayed on the grid.
+    ScopedFlushDenormals ftz;
+    const double fs = GENERATE (44100.0, 48000.0, 96000.0);
+    const int string = GENERATE (0, 1, 2, 3);
+    StringSetup setup;
+    setup.stringIndex = string;
+    setup.semitones = 5.0f;
+    setup.material = &getMaterial (MaterialId::synthetic);
+
+    std::vector<float> out[2];
+    int back = -1;
+    for (int lod = 0; lod < 2; ++lod)
+    {
+        HybridString h;
+        h.setStop (setup, 0.0f);
+        h.prepare (fs);
+        h.setLevelOfDetail (lod == 1);
+        PluckParams p;
+        p.verticalFraction = 0.5f;
+        h.pluck (p, 1.0f);
+        int handoff = -1;
+        for (int i = 0; i < (int) (0.8 * fs); ++i)
+        {
+            if (lod == 1 && handoff < 0 && ! h.isVerticalOnGrid())
+                handoff = i;
+            if (lod == 1 && handoff > 0 && back < 0 && i == handoff + (int) (0.1 * fs))
+            {
+                back = i;
+                h.setExternalForce (0.3f, 0.08f, 1.0e-9f); // wakes the grid; the force is negligible
+                REQUIRE (h.isVerticalOnGrid());
+            }
+            h.tick();
+            out[lod].push_back (h.bridgeDrive());
+        }
+    }
+    REQUIRE (back > 0);
+    const auto a = (size_t) back, b = (size_t) back + (size_t) (0.02 * fs);
+    std::vector<float> diff (out[0].size());
+    for (size_t i = 0; i < diff.size(); ++i)
+        diff[i] = out[0][i] - out[1][i];
+    const double errDb = 20.0 * std::log10 (rms (diff, a, b) / rms (out[0], a, b));
+    // The first samples after the switch, where a stale decimator history shows (peak error
+    // against the signal's level).
+    double peak = 0.0;
+    for (size_t i = a; i < a + 32; ++i)
+        peak = std::max (peak, (double) std::abs (diff[i]));
+    const double peakDb = 20.0 * std::log10 (peak / rms (out[0], a, b));
+    INFO ("fs=" << fs << " string=" << string << " back to the grid at " << back / fs << " s, error " << errDb
+                << " dB, first samples " << peakDb << " dB");
+    CHECK (errDb < -40.0);
+    CHECK (peakDb < -40.0);
+}
+
 TEST_CASE ("Hybrid string: vibrato does not shorten the decay", "[hybrid][expression]")
 {
     // Phase 6 regression: the cheap retune once fell back to resampling the grid on every

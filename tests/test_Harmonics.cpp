@@ -234,3 +234,29 @@ TEST_CASE ("Eco engine: harmonics are pure, quieter plucks at the harmonic's pit
     }
     CHECK (play (69, true).string >= 0);       // above the stopped range: still playable as a harmonic
 }
+
+TEST_CASE ("A slapped harmonic (touch over the fingerboard contact) stays stable and decays", "[harmonics]")
+{
+    for (int note : { 40, 47, 45 })
+    {
+        CAPTURE (note);
+        BassEngine eng;
+        eng.prepare (kFs);
+        EngineParams p;
+        p.harmonics = true;
+        p.articulation = Articulation::slap;
+        eng.setParams (p);
+        eng.noteOn (note, 1.0f);
+        std::vector<float> out ((size_t) (2.0 * kFs));
+        eng.render (out.data(), (int) out.size());
+        double early = 0.0, late = 0.0;
+        bool finite = true;
+        for (size_t i = 0; i < out.size(); ++i)
+        {
+            finite = finite && std::isfinite (out[i]);
+            (i < (size_t) (0.5 * kFs) ? early : late) += (double) out[i] * out[i];
+        }
+        CHECK (finite);
+        CHECK (late / 3.0 < early / 4.0); // per-second energy falls
+    }
+}

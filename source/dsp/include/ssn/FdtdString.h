@@ -71,8 +71,12 @@ public:
         modes 1..M; returns the number of modes written (≤ N − 1). */
     int projectToModes (float* qNow, float* qPrev, int maxModes) const noexcept;
 
-    /** Sets the state from modal coefficients (as projectToModes) and wakes the string. */
-    void loadFromModes (const float* qNow, const float* qPrev, int numModes) noexcept;
+    /** Sets the state from modal coefficients (as projectToModes) and wakes the string.
+        With stepA / stepB (per mode), the decimator's history is filled with the modes' past,
+        q(t − k) = stepA q(t) − stepB q(t + k), so the output carries on without a jump;
+        without them it holds the current output. */
+    void loadFromModes (const float* qNow, const float* qPrev, int numModes, const float* stepA = nullptr,
+                        const float* stepB = nullptr) noexcept;
 
     double getSimulationRate() const noexcept { return simRate; }
     /** Group delay of the outputs in simulation steps (the decimation filter). */

@@ -150,7 +150,7 @@ void HybridString::moveToGrid() noexcept
     // Modal state (what is heard now) → grid state D later (the grid output lags by the
     // decimator's group delay D) and one simulation step before that.
     const int M = vertModal.getNumModes();
-    std::array<float, ModalString::kMaxModes> qn {}, qp {};
+    std::array<float, ModalString::kMaxModes> qn {}, qp {}, stepA {}, stepB {};
     const double kh = 1.0 / fs, ks = 1.0 / vert.getSimulationRate(), D = vert.getOutputDelay() * ks;
     for (int m = 0; m < M; ++m)
     {
@@ -159,8 +159,12 @@ void HybridString::moveToGrid() noexcept
         const double w = 2.0 * kPi * vertModal.getModeFrequency (m), sg = 6.9078 / vertModal.getModeT60 (m);
         qn[(size_t) m] = (float) modeAt (q0, qh, kh, w, sg, D);
         qp[(size_t) m] = (float) modeAt (q0, qh, kh, w, sg, D - ks);
+        // A damped mode one step back: q(t − k) = 2 cos(wk) e^{σk} q(t) − e^{2σk} q(t + k).
+        stepA[(size_t) m] = (float) (2.0 * std::cos (w * ks) * std::exp (sg * ks));
+        stepB[(size_t) m] = (float) std::exp (2.0 * sg * ks);
     }
-    vert.loadFromModes (qn.data(), qp.data(), M);
+    // The decimator's history gets the modes' real past, so the output carries on smoothly.
+    vert.loadFromModes (qn.data(), qp.data(), M, stepA.data(), stepB.data());
     vertModal.reset();
 }
 

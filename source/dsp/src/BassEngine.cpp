@@ -528,7 +528,9 @@ void BassEngine::noteOn (int midiNote, float velocity, const NoteOptions& option
         e.restIn = -1;
         return;
     }
-    // The pulled string pushes on the bridge before it is let go: pre-charge the body.
+    // The pulled string pushes on the bridge before it is let go: pre-charge the body. (On the
+    // grid first: a modal string moved there is D steps on, which is not part of the step.)
+    str.prepareExcitation();
     const float before = str.staticBridgeDrive();
     str.pluck (exc.pluck, 1.0f);
     const float step = str.staticBridgeDrive() - before;
@@ -625,6 +627,7 @@ void BassEngine::legatoMove (size_t s, int fromNote, int toNote, float velocity,
         p.verticalFraction = 0.1f;
         bursts.trigger (kPullFlick, kTapLevel * params.hammerNoise * 0.5f * (0.3f + 0.7f * velocity));
     }
+    str.prepareExcitation();
     const float before = str.staticBridgeDrive();
     str.pluck (p, 1.0f);
     const float step = str.staticBridgeDrive() - before;

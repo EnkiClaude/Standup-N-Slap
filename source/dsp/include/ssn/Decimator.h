@@ -13,6 +13,7 @@ template <int Channels, int Taps = 31>
 class Decimator
 {
 public:
+    static constexpr int kTaps = Taps;
     void prepare (int factor) noexcept
     {
         ratio = factor < 1 ? 1 : factor;

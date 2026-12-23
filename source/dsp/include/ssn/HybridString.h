@@ -71,6 +71,9 @@ public:
     float pickupVelocity() const noexcept { return pickup; }
     /** Bridge drive implied by the current static displacement (for filter priming). */
     float staticBridgeDrive() const noexcept;
+    /** Brings the vertical polarisation onto the grid (as pluck() does), so the static drive
+        read before a pluck is on the same footing as the one read after it. */
+    void prepareExcitation() noexcept { moveToGrid(); }
 
     bool isActive() const noexcept { return vert.isActive() || vertModal.isActive() || horiz.isActive(); }
     bool isVerticalOnGrid() const noexcept { return onGrid; }

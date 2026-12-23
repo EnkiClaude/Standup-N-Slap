@@ -393,7 +393,12 @@ void FdtdString::step (float tf) noexcept
         // γ: centred contact damping −r u_t while touching (dissipative, so still stable).
         const float beta = forceScale * g * g * 0.25f;
         const float bg = beta + gammaContact;
-        const float dNew = (onePlus * vnp[i] + forceScale * g * ps[i] - bg * vp[i]) / (onePlus + bg);
+        // Under the left-hand touch both act at once: undo the touch's own solve (recover
+        // (1+σ0k) Δfree) and solve the two together, so the IEQ energy balance holds.
+        const bool touched = i >= touchStart && i <= touchEnd;
+        const float tbg = touched ? touchBg : 0.0f;
+        const float numerFree = touched ? vnp[i] * (onePlus + tbg) + tbg * vp[i] : onePlus * vnp[i];
+        const float dNew = (numerFree + forceScale * g * ps[i] - (bg + tbg) * vp[i]) / (onePlus + bg + tbg);
         const float du = dNew + vp[i]; // u^{n+1} − u^{n−1}
         const float f = g * ps[i] - 0.25f * g * g * du - (gammaContact / forceScale) * du;
         // ψ = √(2V) ≥ 0: a negative value would make the next touch attractive (sticky).
@@ -505,7 +510,8 @@ int FdtdString::projectToModes (float* qNow, float* qPrev, int maxModes) const n
     return M;
 }
 
-void FdtdString::loadFromModes (const float* qNow, const float* qPrev, int numModes) noexcept
+void FdtdString::loadFromModes (const float* qNow, const float* qPrev, int numModes, const float* stepA,
+                                const float* stepB) noexcept
 {
     const int M = std::min (numModes, N - 1);
     for (int i = 1; i < N; ++i)
@@ -530,10 +536,39 @@ void FdtdString::loadFromModes (const float* qNow, const float* qPrev, int numMo
     v[N + 1] = -v[N - 1];
     psi.fill (0.0f);
     psiActive = false;
-    // The decimator history is stale: fill it with the current output.
     decim.reset();
-    for (int t = 0; t < 64; ++t)
-        decim.push ({ bridgeScale * u[1], 0.0f, v[pickIdx] / k });
+    if (stepA == nullptr || stepB == nullptr)
+    {
+        // The decimator history is stale: fill it with the current output.
+        for (int t = 0; t < 64; ++t)
+            decim.push ({ bridgeScale * u[1], 0.0f, v[pickIdx] / k });
+    }
+    else
+    {
+        // The past the decimator would have seen: each mode run backwards, the bridge
+        // displacement and the pickup velocity summed over the mode shapes at their points.
+        constexpr int T = decltype (decim)::kTaps;
+        std::array<double, T + 1> bridge {}, pick {};
+        const double s1 = kPi / N, sp = kPi * pickIdx / N;
+        for (int m = 0; m < M; ++m)
+        {
+            const double a1 = std::sin ((m + 1) * s1), ap = std::sin ((m + 1) * sp);
+            double qn = qNow[m], qp = qPrev[m]; // at steps 0 and −1
+            bridge[0] += qn * a1;
+            pick[0] += qn * ap;
+            for (int j = 1; j <= T; ++j)
+            {
+                bridge[(size_t) j] += qp * a1;
+                pick[(size_t) j] += qp * ap;
+                const double older = stepA[m] * qp - stepB[m] * qn;
+                qn = qp;
+                qp = older;
+            }
+        }
+        for (int j = T - 1; j >= 0; --j) // oldest first
+            decim.push ({ bridgeScale * (float) bridge[(size_t) j], 0.0f,
+                          (float) ((pick[(size_t) j] - pick[(size_t) j + 1]) / k) });
+    }
     active = true;
     quietSamples = 0;
 }
