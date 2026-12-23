@@ -34,6 +34,7 @@ public:
         // Leveller: 10 ms attack, 120 ms release on the squared signal.
         aAtt = std::exp (-1.0f / (0.010f * (float) fs));
         aRel = std::exp (-1.0f / (0.120f * (float) fs));
+        compCoef = 1.0f - std::exp (-1.0f / (0.010f * (float) fs));
     }
 
     void reset() noexcept
@@ -42,6 +43,7 @@ public:
         mid.reset();
         high.reset();
         env = 0.0f;
+        comp = set.compression;
     }
 
     void setSettings (const PreampSettings& s) noexcept
@@ -59,10 +61,14 @@ public:
         x = high.process (mid.process (low.process (x))); // a flat band is an identity
         const float p = x * x;
         env = p > env ? aAtt * env + (1.0f - aAtt) * p : aRel * env + (1.0f - aRel) * p;
-        if (set.compression > 0.0f)
+        // The amount glides (10 ms), so automating it neither clicks nor zips.
+        comp += compCoef * (set.compression - comp);
+        if (set.compression <= 0.0f && comp < 1.0e-4f)
+            comp = 0.0f;
+        if (comp > 0.0f)
         {
             const float levelDb = 10.0f * std::log10 (env + 1.0e-12f);
-            const float ratio = 1.0f + 3.0f * set.compression;
+            const float ratio = 1.0f + 3.0f * comp;
             const float over = levelDb - kThresholdDb;
             // Soft knee of 6 dB.
             float gr = 0.0f;
@@ -70,7 +76,7 @@ public:
                 gr = over * (1.0f - 1.0f / ratio);
             else if (over > -3.0f)
                 gr = (1.0f - 1.0f / ratio) * (over + 3.0f) * (over + 3.0f) / 12.0f;
-            const float makeup = kMakeupPerAmount * set.compression;
+            const float makeup = kMakeupPerAmount * comp;
             x *= std::pow (10.0f, (makeup - gr) / 20.0f);
         }
         return x;
@@ -101,6 +107,6 @@ private:
     PreampSettings set;
     Biquad low, mid, high;
     double fs = 48000.0;
-    float env = 0.0f, aAtt = 0.0f, aRel = 0.0f;
+    float env = 0.0f, aAtt = 0.0f, aRel = 0.0f, comp = 0.0f, compCoef = 1.0f;
 };
 } // namespace ssn

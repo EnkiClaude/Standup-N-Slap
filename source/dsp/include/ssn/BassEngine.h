@@ -432,6 +432,8 @@ private:
         bool airborne() const noexcept { return bouncesLeft > 0 && bounceIn > 0; }
     };
     void cancelBounces (Bow& b) noexcept;
+    /** Where the low extension's machine holds the E string (semitones, ≤ 0; 0 without it). */
+    int extensionStop() const noexcept { return params.lowExtension && ! params.fiveString ? gateStop : 0; }
     float limitOutput (float x) const noexcept { return params.softCeiling ? Preamp::ceiling (x) : x; }
     float stringImpedance (size_t s) const noexcept;
     /** A slur keeps the stroke going: only into the same bowing (arco to arco, tremolo to

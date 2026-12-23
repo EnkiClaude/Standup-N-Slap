@@ -101,6 +101,7 @@ void BassEngine::reset() noexcept
 void BassEngine::setParams (const EngineParams& p) noexcept
 {
     const bool modeChanged = p.mode != params.mode;
+    const bool extensionChanged = p.lowExtension != params.lowExtension || p.fiveString != params.fiveString;
     const bool stringChanged = p.material != params.material || p.actionScale != params.actionScale
                                || p.fingerDamping != params.fingerDamping || p.a4Hz != params.a4Hz
                                || p.clickBrightness != params.clickBrightness || p.stringAge != params.stringAge;
@@ -130,10 +131,10 @@ void BassEngine::setParams (const EngineParams& p) noexcept
         body.snapLevels();
     }
     preamp.setSettings (params.preamp);
-    if (stringChanged || modeChanged || ! sympatheticConfigured)
+    if (stringChanged || modeChanged || ! sympatheticConfigured || extensionChanged)
     {
         for (int s = 0; s < kNumStrings; ++s)
-            sympathetic.configure (s, agedMaterial, params.a4Hz);
+            sympathetic.configure (s, agedMaterial, params.a4Hz, s == 0 ? extensionStop() : 0);
         sympatheticConfigured = true;
     }
 
@@ -325,6 +326,7 @@ void BassEngine::noteOn (int midiNote, float velocity, const NoteOptions& option
         {
             bursts.trigger (kGateClack, kGateLevel * params.hammerNoise);
             gateStop = stop;
+            sympathetic.configure (0, agedMaterial, params.a4Hz, extensionStop()); // rests there now
         }
     }
 
@@ -502,14 +504,15 @@ void BassEngine::noteOn (int midiNote, float velocity, const NoteOptions& option
     ex.fingerWidth *= options.variation.width;
     ex.releaseTime *= options.variation.release;
     ex.pullHeight *= options.variation.pull;
+    auto exc = makeExcitation (art, std::max (velocity, 0.05f), ex);
     if (harmonic)
     {
-        // Pluck at the antinode of the partial nearest the usual place, where it speaks best.
+        // Pluck (or slap, snap, thumb) at the antinode of the partial nearest the technique's
+        // own place, where it speaks best (after makeExcitation, which sets some places itself).
         const float seg = stopped / (float) hp.partial;
-        const float k = std::clamp (std::floor (ex.pluckPosition / seg), 0.0f, (float) hp.partial - 1.0f);
-        ex.pluckPosition = (k + 0.5f) * seg;
+        const float k = std::clamp (std::floor (exc.pluck.position / seg), 0.0f, (float) hp.partial - 1.0f);
+        exc.pluck.position = (k + 0.5f) * seg;
     }
-    const auto exc = makeExcitation (art, std::max (velocity, 0.05f), ex);
 
     // A pizz on a bowed string: the bow leaves it at once.
     if (bows[si].held || bows[si].force > 0.0f || bows[si].bouncesLeft > 0)

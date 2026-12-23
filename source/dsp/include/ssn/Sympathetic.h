@@ -43,10 +43,11 @@ public:
         im.fill (0.0f);
     }
 
-    /** Tunes string s (open, i.e. not stopped) for the material and tuning. */
-    void configure (int s, const Material& mat, float a4Hz) noexcept
+    /** Tunes string s (open, i.e. not stopped, or `semitones` from open: the low extension's
+        machine) for the material and tuning. */
+    void configure (int s, const Material& mat, float a4Hz, int semitones = 0) noexcept
     {
-        const auto f0 = (float) midiToHz (kOpenStringMidi[(size_t) s], a4Hz);
+        const auto f0 = (float) midiToHz (kOpenStringMidi[(size_t) s] + semitones, a4Hz);
         const float B = mat.inharmonicity[(size_t) s];
         for (int m = 0; m < kModes; ++m)
         {

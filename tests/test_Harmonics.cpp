@@ -260,3 +260,33 @@ TEST_CASE ("A slapped harmonic (touch over the fingerboard contact) stays stable
         CHECK (late / 3.0 < early / 4.0); // per-second energy falls
     }
 }
+
+TEST_CASE ("Harmonics speak with slap, snap and thumb too", "[harmonics]")
+{
+    // These techniques strike at their own places; for a harmonic the strike moves to an
+    // antinode of its partial (a node, e.g. slap at 0.26 m for E3 on the E string, is silent).
+    auto peak = [] (Articulation art) {
+        BassEngine eng;
+        eng.prepare (kFs);
+        EngineParams p;
+        p.harmonics = true;
+        p.sympathetic = 0.0f;
+        p.articulation = art;
+        eng.setParams (p);
+        NoteOptions o;
+        o.forcedString = 0;
+        eng.noteOn (52, 0.8f, o); // E3: the 4th partial of the open E
+        std::vector<float> out ((size_t) (0.5 * kFs));
+        eng.render (out.data(), (int) out.size());
+        float m = 0.0f;
+        for (size_t i = (size_t) (0.2 * kFs); i < out.size(); ++i) // the ring, not the attack noise
+            m = std::max (m, std::abs (out[i]));
+        return m;
+    };
+    const float pizz = peak (Articulation::pizz);
+    for (auto art : { Articulation::slap, Articulation::snap, Articulation::thumb })
+    {
+        CAPTURE ((int) art);
+        CHECK (peak (art) > 0.3f * pizz);
+    }
+}
