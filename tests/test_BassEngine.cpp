@@ -303,9 +303,11 @@ TEST_CASE ("String Age: old strings lose their highs and sustain, not their atta
         for (size_t i = 0; i < 960; ++i)
             a += (double) out[i] * out[i];
         const double f = ssn::midiToHz (33, 440.0);
+        // Partial 12 where it really is: the Standard string is stiff (B = 1.2e-4 on the A).
+        const double partial12 = 12.0 * f * (mode == ssn::EngineMode::standard ? std::sqrt (1.0 + 1.2e-4 * 143.0) : 1.0);
         return Measure { 10.0 * std::log10 (a / 960.0),
                          ssn::test::toDb (ssn::test::toneAmplitude (out, (size_t) (1.5 * fs), 4800, f, fs)),
-                         ssn::test::toDb (ssn::test::toneAmplitude (out, (size_t) (0.6 * fs), 4800, 12.0 * f, fs)) };
+                         ssn::test::toDb (ssn::test::toneAmplitude (out, (size_t) (0.6 * fs), 4800, partial12, fs)) };
     };
     for (int mode = 0; mode < 2; ++mode)
     {
@@ -529,4 +531,54 @@ TEST_CASE ("Engine review fixes (2): double stops, slaps before plucks, harmonic
         };
         CHECK (run (true) > 0.7f * run (false));
     }
+}
+
+TEST_CASE ("Soft notes are darker than hard ones, in both engines at the same level", "[engine][velocity]")
+{
+    constexpr double fs = 48000.0;
+    auto play = [] (ssn::EngineMode mode, ssn::Articulation art, float velocity) {
+        auto e = std::make_unique<ssn::BassEngine>();
+        e->prepare (fs);
+        ssn::EngineParams p;
+        p.mode = mode;
+        p.articulation = art;
+        e->setParams (p);
+        e->noteOn (33, velocity);
+        std::vector<float> out ((size_t) (0.5 * fs));
+        e->render (out.data(), (int) out.size());
+        return out;
+    };
+    // Partials 10-20 (0.55-1.1 kHz) against the first four, over the first 150 ms.
+    auto tilt = [] (const std::vector<float>& x, bool stiff) {
+        double lo = 0.0, hi = 0.0;
+        for (int m = 1; m <= 20; ++m)
+        {
+            const double f = m * ssn::midiToHz (33, 440.0) * (stiff ? std::sqrt (1.0 + 1.2e-4 * (m * m - 1)) : 1.0);
+            const double a = ssn::test::toneAmplitude (x, 480, 7200, f, fs);
+            if (m <= 4)
+                lo += a * a;
+            else if (m >= 10)
+                hi += a * a;
+        }
+        return 10.0 * std::log10 (hi / lo);
+    };
+    auto rmsDb = [] (const std::vector<float>& x) {
+        double e = 0.0;
+        for (float v : x)
+            e += (double) v * v;
+        return 10.0 * std::log10 (e / (double) x.size());
+    };
+    double level[2] {};
+    for (int m = 0; m < 2; ++m)
+    {
+        CAPTURE (m);
+        const auto mode = (ssn::EngineMode) m;
+        const bool stiff = mode == ssn::EngineMode::standard;
+        const auto soft = play (mode, ssn::Articulation::pizz, 0.35f), hard = play (mode, ssn::Articulation::pizz, 0.85f);
+        INFO ("tilt soft " << tilt (soft, stiff) << " dB, hard " << tilt (hard, stiff) << " dB");
+        CHECK (tilt (hard, stiff) - tilt (soft, stiff) > 3.5); // the old, flatter velocity curve gave 1.3
+        level[m] = rmsDb (hard);
+    }
+    INFO ("levels " << level[0] << ", " << level[1] << " dB");
+    CHECK (std::abs (level[0] - level[1]) < 4.0); // switching engines keeps the level (was 17 dB)
 }

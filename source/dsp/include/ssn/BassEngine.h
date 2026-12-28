@@ -301,12 +301,14 @@ public:
     /** Eco harmonics [est]: the pluck × this amplitude, with a wide (soft) contact for a
         nearly pure tone. */
     static constexpr float kEcoHarmonicAmplitude = 0.5f;
-    static constexpr float kEcoHarmonicWidth = 9.0f;
-    /** Eco col legno [est]: the pluck × this amplitude with a narrow contact, and the stick's
-        click at this gain (the Eco output runs hotter than the Standard engine's body). */
+    static constexpr float kEcoHarmonicWidth = 36.0f;
+    /** Eco col legno [est]: the pluck × this amplitude with a narrow contact. */
     static constexpr float kEcoStickAmplitude = 0.2f;
-    static constexpr float kEcoStickWidth = 0.3f;
-    static constexpr float kEcoBurstGain = 0.1f;
+    static constexpr float kEcoStickWidth = 1.2f;
+    /** Eco pluck → output, set so that switching engines keeps the level (pizz within about
+        ±5 dB over the range), and the louder slap and snap [est]. */
+    static constexpr float kEcoPluckGain = 0.063f;
+    static constexpr float kEcoSlapFloor = 0.6f, kEcoSlapWeight = 1.6f, kEcoSnapWeight = 2.2f;
     static constexpr float kBurstGain = 0.02f;
     /** Bow speed at full velocity and expression, and the slowest stroke (m/s) [est: players
         bow at about 0.05–0.5 m/s; Schoonderwaldt 2009 for violin and viola]. */
@@ -361,7 +363,7 @@ public:
     static constexpr float kStickForceMin = 0.6f, kStickForceMax = 3.0f;
     /** Eco engine: bowed bridge force (N) → output, set so a bowed note sits as loud as the
         Eco pluck of the same velocity, as arco and pizz do in the Standard engine. */
-    static constexpr float kEcoBowGain = 0.045f;
+    static constexpr float kEcoBowGain = 0.0045f;
     static constexpr float kTouchResistance = 1.5f;
     static constexpr float kTouchResistanceBowed = 6.0f; ///< a bowed harmonic needs a firmer touch [est]
     static constexpr float kTouchWidth = 0.008f;

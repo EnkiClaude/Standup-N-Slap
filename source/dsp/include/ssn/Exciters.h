@@ -54,6 +54,12 @@ struct Excitation
     float muteSigma = 0.0f; ///< damping applied right after the pluck (ghost notes), 1/s
 };
 
+/** Finger release time against velocity, × the Attack Softness setting: a soft pluck rolls off
+    the pad slowly, a hard one snaps off the tip. 1 at velocity 0.8. Fitted to the two-dynamic
+    corpus pizz (VSCO 2 CE, same notes soft and loud): about 4 ms at 0.35 and 1 ms at 0.85, which
+    gives the measured darkening of soft notes (docs/design/velocity-tone.md). */
+inline float releaseByVelocity (float v) noexcept { return std::exp (2.67f * (0.8f - std::max (v, 0.2f))); }
+
 /** Velocity (0..1) → physical excitation. Values follow the Phase 1 prototypes
     (research/prototypes/common.py), which were checked against the reference corpus. */
 inline Excitation makeExcitation (Articulation a, float v, const ExciterSettings& s) noexcept
@@ -73,7 +79,7 @@ inline Excitation makeExcitation (Articulation a, float v, const ExciterSettings
             // Wider, softer, slower; the thumb presses down a little more.
             p.position = std::max (0.2f, s.pluckPosition - 0.08f);
             p.width = std::min (0.12f, s.fingerWidth * 1.8f);
-            p.releaseTime = 2.5f * s.releaseTime * (1.4f - 0.6f * v);
+            p.releaseTime = 2.3f * s.releaseTime * releaseByVelocity (v);
             const float amp = 0.002f + 0.007f * std::pow (v, 1.3f);
             const float vf = std::min (1.0f, s.pluckAngle + 0.15f);
             setHV (amp * std::sqrt (1.0f - vf * vf), amp * vf);
@@ -105,8 +111,8 @@ inline Excitation makeExcitation (Articulation a, float v, const ExciterSettings
         case Articulation::count:
         {
             p.position = s.pluckPosition;
-            p.width = s.fingerWidth * (1.3f - 0.5f * v); // harder = more fingertip, less pad
-            p.releaseTime = s.releaseTime * (1.5f - v);
+            p.width = s.fingerWidth * (1.3f - 0.9f * v); // harder = more fingertip, less pad
+            p.releaseTime = s.releaseTime * releaseByVelocity (v);
             const float amp = 0.0015f + 0.0065f * std::pow (v, 1.3f); // ≈ 2–8 mm
             // Hard pizz pulls the string a little towards the player too: buzz on hard attacks.
             const float vf = std::min (1.0f, s.pluckAngle + 0.25f * v * v * v);

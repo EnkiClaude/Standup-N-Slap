@@ -69,7 +69,7 @@ On the left, a picture of the bass shows the strings vibrating as you play. A fi
 | Pluck Pos. | 15–60 cm from the bridge (40 cm) | Near the bridge is tight and bright; near the end of the fingerboard is round and fat. |
 | Off Board | 0–100 % (15 %) | How much of the pull goes away from the fingerboard rather than across it. More gives more fingerboard contact and buzz. |
 | Softness | 0.5–12 ms (1.2 ms) | How long the finger takes to release the string. Short is bright and hard; long is soft and dark. |
-| Finger Width | 0.5–12 cm (4 cm) | Contact width of the finger. Wider is darker and fatter. |
+| Finger Width | 0.5–12 cm (4 cm) | Contact width of the finger. Wider is darker and fatter. Playing harder narrows it, and playing softer releases the string more slowly, so soft notes are darker. |
 | Rest Stroke | 0–100 % (50 %) | After a pizz the finger lands on the next lower string: a soft thump, and that string is damped. |
 
 **Slap**

@@ -9,6 +9,8 @@ namespace ssn
 namespace
 {
     constexpr double kPi = 3.14159265358979323846;
+    constexpr float kMaxAmplitude = 4.0f;
+    constexpr float kRetain = 0.2f; ///< of the old vibration, after a new pluck
 }
 
 void WaveguideString::prepare (double fs, float lowestFrequencyHz)
@@ -100,7 +102,7 @@ void WaveguideString::updateLoop (bool keepDelay) noexcept
     lossGain = (float) std::min (perPeriod / lpMag, 0.99999);
 }
 
-void WaveguideString::pluck (float frequencyHz, float amplitude, float fingerWidthScale) noexcept
+void WaveguideString::pluck (float frequencyHz, float amplitude, float fingerWidthScale, float releaseTime) noexcept
 {
     if (buffer.empty())
         return;
@@ -114,8 +116,9 @@ void WaveguideString::pluck (float frequencyHz, float amplitude, float fingerWid
     const auto len = (size_t) n;
 
     // Re-stopping the string damps whatever was still vibrating.
+    const float lost = (1.0f - kRetain) * buffer[(writeIndex - (uint32_t) n) & mask]; // from the next output
     for (auto& s : buffer)
-        s *= 0.2f;
+        s *= kRetain;
 
     // Triangle over one loop period, peak at β: harmonic amplitudes ∝ sin(nπβ)/n²,
     // i.e. the pluck-position comb filter.
@@ -127,9 +130,10 @@ void WaveguideString::pluck (float frequencyHz, float amplitude, float fingerWid
         scratch[i] = x < peakPos ? x / peakPos : ((float) n - x) / ((float) n - peakPos);
     }
 
-    // Soft finger: two passes of a circular box filter of the contact width
-    // (≈ triangular kernel), i.e. a spatial low-pass on the pluck shape.
-    const int width = std::max (1, (int) (params.fingerWidth * fingerWidthScale * (float) n));
+    // Soft finger: two passes of a circular box filter (≈ triangular kernel as wide as the
+    // contact), a spatial low-pass on the pluck shape. The loop is two string lengths, so each
+    // box is a quarter of the width.
+    const int width = std::max (1, (int) (0.25f * params.fingerWidth * fingerWidthScale * (float) n));
     if (width > 1)
     {
         const int lo = -width / 2, hi = lo + width - 1;
@@ -148,6 +152,29 @@ void WaveguideString::pluck (float frequencyHz, float amplitude, float fingerWid
         }
     }
 
+    // Finite release: a one-pole low-pass at 1/(π·release) over the periodic shape. The first lap
+    // finds the state it settles to, the second one filters.
+    if (releaseTime > 0.0f)
+    {
+        const float pole = std::exp (-2.0f / (releaseTime * (float) sampleRate));
+        float y = 0.0f;
+        for (size_t i = 0; i < len; ++i)
+            y = scratch[i] + pole * (y - scratch[i]);
+        y /= 1.0f - std::pow (pole, (float) n);
+        for (size_t i = 0; i < len; ++i)
+        {
+            y = scratch[i] + pole * (y - scratch[i]);
+            scratch[i] = y;
+        }
+    }
+
+    // The bridge feels the string's slope (a force), not its displacement: the loop carries that,
+    // harmonics ∝ sin(nπβ)/n, as the Standard engine's bridge drive does.
+    const float last = scratch[len - 1];
+    for (size_t i = len - 1; i > 0; --i)
+        scratch[i] -= scratch[i - 1];
+    scratch[0] -= last;
+
     // Remove DC and normalise.
     float mean = 0.0f, peak = 1e-9f;
     for (size_t i = 0; i < len; ++i)
@@ -156,9 +183,22 @@ void WaveguideString::pluck (float frequencyHz, float amplitude, float fingerWid
     for (size_t i = 0; i < len; ++i)
         peak = std::max (peak, std::abs (scratch[i] - mean));
 
-    const float gain = std::clamp (amplitude, 0.0f, 1.0f) / peak;
+    const float gain = std::clamp (amplitude, 0.0f, kMaxAmplitude) / peak;
+    // Enter the loop where the shape makes up for the vibration just lost (from silence: at a
+    // zero crossing). Any other start is a step in the output: a click on every note.
+    size_t start = 0;
+    float best = 1.0e9f;
     for (size_t i = 0; i < len; ++i)
-        buffer[(writeIndex - (uint32_t) n + (uint32_t) i) & mask] += (scratch[i] - mean) * gain;
+    {
+        const float off = std::abs ((scratch[i] - mean) * gain - lost);
+        if (off < best)
+        {
+            best = off;
+            start = i;
+        }
+    }
+    for (size_t i = 0; i < len; ++i)
+        buffer[(writeIndex - (uint32_t) n + (uint32_t) i) & mask] += (scratch[(start + i) % len] - mean) * gain;
 
     envelope = std::max (envelope, amplitude);
     active = true;

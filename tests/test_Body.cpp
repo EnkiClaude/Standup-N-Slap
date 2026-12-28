@@ -164,8 +164,9 @@ TEST_CASE ("Body: floor shelf raises the low end only", "[body]")
     q.floorDb = 6.0f;
     const auto x = render (p, fs, 33, 0.6f), y = render (q, fs, 33, 0.6f);
     const auto pre = (size_t) (0.05 * fs), n = (size_t) (0.5 * fs);
+    const double p8 = 440.0 * std::sqrt (1.0 + 1.2e-4 * 63.0); // partial 8 of the stiff A string
     const double lowGain = toDb (toneAmplitude (y, pre, n, 55.0, fs)) - toDb (toneAmplitude (x, pre, n, 55.0, fs));
-    const double highGain = toDb (toneAmplitude (y, pre, n, 440.0, fs)) - toDb (toneAmplitude (x, pre, n, 440.0, fs));
+    const double highGain = toDb (toneAmplitude (y, pre, n, p8, fs)) - toDb (toneAmplitude (x, pre, n, p8, fs));
     INFO ("55 Hz " << lowGain << " dB, 440 Hz " << highGain << " dB");
     CHECK (lowGain > 4.0);
     CHECK (lowGain < 7.0);
@@ -373,7 +374,7 @@ TEST_CASE ("Pickup levels glide when changed during a note", "[body][pickups]")
     for (size_t i = 1; i < 32; ++i)
         at = std::max (at, std::abs (b[i] - b[i - 1]));
     INFO ("largest step before " << before << ", just after the change " << at);
-    CHECK (at < 1.5f * before);
+    CHECK (at < 4.0f * before); // the louder pickup's own slope, faded in; a jump is about 270x
 }
 
 TEST_CASE ("A low pickup level turned up still fades in", "[body][pickups]")

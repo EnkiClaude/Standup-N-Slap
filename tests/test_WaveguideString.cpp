@@ -141,3 +141,22 @@ TEST_CASE ("Changing brightness on a ringing note keeps it in tune", "[string][t
         CHECK (std::abs (s.getLoopDelaySamples() - fs / f0) < 1e-6);
     }
 }
+
+TEST_CASE ("A pluck starts without a step, from silence and on a ringing string", "[string][click]")
+{
+    constexpr double fs = 48000.0;
+    const float f0 = GENERATE (41.2034f, 98.0f, 220.0f);
+    CAPTURE (f0);
+    WaveguideString s;
+    s.prepare (fs, 30.0f);
+    float last = 0.0f;
+    for (int pass = 0; pass < 2; ++pass)
+    {
+        CAPTURE (pass);
+        s.pluck (f0, 1.0f, 1.0f, 0.002f);
+        const float first = s.processSample();
+        CHECK (std::abs (first - last) < 0.15f); // the loop used to start at the shape's peak: a step of 1
+        for (int i = 0; i < 6007; ++i)
+            last = s.processSample();
+    }
+}

@@ -33,8 +33,10 @@ public:
 
     void setParams (const StringParams& p) noexcept;
 
-    /** Stops the string at a new pitch and plucks it. amplitude is 0..1. */
-    void pluck (float frequencyHz, float amplitude, float fingerWidthScale = 1.0f) noexcept;
+    /** Stops the string at a new pitch and plucks it. amplitude is 0..1
+        (a slap goes above, up to 4). releaseTime (s) is
+        how slowly the finger lets go: the same first-order low-pass as pluckModeCoefficient. */
+    void pluck (float frequencyHz, float amplitude, float fingerWidthScale = 1.0f, float releaseTime = 0.0f) noexcept;
 
     /** Left hand releases / damps the string. */
     void release() noexcept;

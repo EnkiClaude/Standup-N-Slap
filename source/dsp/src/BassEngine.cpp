@@ -365,22 +365,29 @@ void BassEngine::noteOn (int midiNote, float velocity, const NoteOptions& option
         }
         // Harder plucks: louder, and a narrower effective contact (brighter attack).
         float amplitude = 0.1f + 0.9f * std::pow (velocity, 1.5f);
-        float widthScale = 1.4f - 0.8f * velocity;
+        float widthScale = 1.3f - 0.9f * velocity;
+        // The finger lets go as in the Standard engine: slowly when soft, so soft notes are darker.
+        float releaseTime = makeExcitation (ecoArt, std::max (velocity, 0.05f), params.exciter).pluck.releaseTime;
+        // No fingerboard to snap against here: only the extra weight of a pulled string.
+        if (ecoArt == Articulation::slap || ecoArt == Articulation::snap)
+            amplitude = kEcoSlapFloor + amplitude * (ecoArt == Articulation::snap ? kEcoSnapWeight : kEcoSlapWeight);
         if (harmonic)
         {
             // Harmonic (Eco): no touching finger in this string model; a soft, pure pluck at
             // the harmonic's pitch, on the string the Standard engine would use.
             amplitude *= kEcoHarmonicAmplitude;
             widthScale = kEcoHarmonicWidth;
+            releaseTime = 0.0f; // the wide contact alone sets its tone
         }
         else if (ecoArt == Articulation::colLegno)
         {
             // Col legno: the stick strikes the string, a small, narrow kick, and its click.
             amplitude *= kEcoStickAmplitude;
             widthScale = kEcoStickWidth;
+            releaseTime = 0.0f; // a stick, not a finger
             bursts.trigger (kStickClick, kStickLevel * (0.3f + 0.7f * velocity));
         }
-        eco[si].pluck ((float) midiToHz (midiNote, params.a4Hz), amplitude, widthScale);
+        eco[si].pluck ((float) midiToHz (midiNote, params.a4Hz), amplitude, widthScale, releaseTime);
         heldNote[si] = midiNote;
         heldSince[si] = now;
         return;
@@ -1018,7 +1025,7 @@ void BassEngine::render (float* out, int numSamples, const StemOutputs& stemOut)
                     updateBow (s);
                 bowed += ecoBowed[s].processSample();
             }
-            sum = sum * 0.5f + bowed * kEcoBowGain + kEcoBurstGain * bursts.process();
+            sum = sum * kEcoPluckGain + bowed * kEcoBowGain + kBurstGain * bursts.process();
             out[i] = limitOutput (preamp.process (sum) * g);
             if (stemOut.mic != nullptr)
                 stemOut.mic[i] = limitOutput (sum * g);

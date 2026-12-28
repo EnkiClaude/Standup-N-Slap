@@ -4,6 +4,10 @@ All notable changes are listed here. Versions follow [semantic versioning](https
 
 ## [Unreleased]
 
+### Sound
+- **Velocity changes the tone, not just the level:** soft plucked notes are rounder and darker, hard ones stay bright, fitted to recordings of the same notes played soft and loud (`docs/design/velocity-tone.md`). Presets are about 1-2.5 dB darker in the mids.
+- **Eco engine:** no more click at the start of each plucked note, a tone much closer to the Standard engine's, and the same loudness (it was about 17 dB louder, so projects using Eco will play quieter).
+
 ### Added
 - **Arco (bowing)**, Standard engine. A friction bow acts on the physical string: rosin friction, solved sample by sample, gives Helmholtz stick–slip motion. Bow force is set relative to Schelleng's limit, so every dynamic sounds clean by default; too little pressure whistles and too much crunches, as on a real bass. Strokes alternate down and up, overlapping notes slur under one bow, and the bow lifts at note-off.
   - New controls in a **Bow** panel on the Play page: Bow Position, Bow Pressure, Bow Attack and Rosin Noise.
